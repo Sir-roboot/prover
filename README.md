@@ -24,7 +24,7 @@ Para compilar: `npm run build`; para ejecutar el compilado: `npm start`; para pr
 4. `GET /api/products/<id producto>/price?cost=100` devuelve subtotal 130 antes de impuestos.
 5. `POST /api/quote-requests` con `{"title":"Compra semanal","items":[{"productId":"<id producto>","quantity":10}]}`.
 6. Crear dos proveedores y dos cotizaciones con `POST /api/quote-requests/<id solicitud>/quotes`. Cuerpo: `{"supplierId":"<id proveedor>","items":[{"productId":"<id producto>","quantity":10,"unitCost":100}],"extraCharges":0,"deliveryDays":2,"paymentTerms":"Contado","sourceChannel":"correo"}`.
-7. `GET /api/quote-requests/<id solicitud>/comparison` ordena ofertas por total y muestra condiciones.
+7. `GET /api/quote-requests/<id solicitud>/comparison` ordena ofertas por total y muestra condiciones. `lowestPriceQuoteIds` contiene los IDs de todas las ofertas con el precio mínimo, o una lista vacía si no hay ofertas. Si hay empate, el usuario decide considerando las condiciones; la API no guarda esa decisión.
 
 `POST /api/quotes/<id cotización>/attachment` acepta `multipart/form-data` con campo `file` (PDF, CSV, XLSX, JPG o PNG; 5 MB). `GET /api/quotes/<id cotización>/attachment` lo descarga. El archivo sirve como evidencia, sin lectura automática. `examples/cotizacion-ejemplo.csv` es un archivo de prueba.
 

@@ -116,8 +116,9 @@ app.get('/api/quote-requests/:id/comparison', asyncRoute(async (req, res) => {
   requireId(req.params.id);
   const request = await QuoteRequest.findById(req.params.id);
   if (!request) throw httpError(404, 'Solicitud no encontrada');
-  const quotes = await Quote.find({ requestId: request.id }).populate('supplierId', 'name').sort({ total: 1, deliveryDays: 1 });
-  res.json({ requestId: request.id, title: request.title, quotes, lowestPriceQuoteId: quotes[0]?.id ?? null, note: 'La recomendación considera el precio total; revisa también entrega y pago.' });
+  const quotes = await Quote.find({ requestId: request.id }).populate('supplierId', 'name').sort({ total: 1 });
+  const lowestPriceQuoteIds = quotes.filter(quote => quote.total === quotes[0]?.total).map(quote => quote.id);
+  res.json({ requestId: request.id, title: request.title, quotes, lowestPriceQuoteIds, note: 'El usuario decide entre las ofertas, incluidas las que empatan en precio, considerando también entrega y pago.' });
 }));
 
 const uploadDir = path.join(process.cwd(), 'uploads');
