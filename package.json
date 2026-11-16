@@ -6,7 +6,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "node tests/run-tests.cjs"
   },
   "dependencies": {
     "dotenv": "^16.6.1",
