@@ -17,7 +17,7 @@ export function calculatePrice(cost: number, rule: PricingRule) {
   const taxes = rule.taxes.map(tax => ({ name: tax.name, rate: tax.rate, amount: round(subtotal * tax.rate) }));
   return {
     cost: round(cost), method: rule.method, rate: rule.rate,
-    profit: round(subtotal - cost), subtotal, taxes,
+    profit: round(subtotal - round(cost)), subtotal, taxes,
     finalPrice: round(subtotal + taxes.reduce((sum, tax) => sum + tax.amount, 0)),
   };
 }

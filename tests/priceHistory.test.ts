@@ -182,7 +182,7 @@ test('conserva el precio sugerido y las reglas vigentes al registrar cada cotiza
 
   const productRule = await request(apiApp).patch(`/api/products/${product.id}`).send({ pricing: { method: 'markup', rate: 0.2, taxes: [] } });
   assert.equal(productRule.status, 200);
-  const third = await request(apiApp).post(`/api/quote-requests/${quoteRequest.id}/quotes`).send(quoteBody);
+  const third = await request(apiApp).post(`/api/quote-requests/${quoteRequest.id}/quotes`).send({ ...quoteBody, items: [{ ...quoteBody.items[0], productId: product.id.toUpperCase() }] });
   assert.equal(third.status, 201);
   assert.equal(third.body.items[0].suggestedPrice.finalPrice, 120);
   assert.equal(third.body.items[0].suggestedPrice.source, 'product');

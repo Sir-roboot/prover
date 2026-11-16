@@ -15,6 +15,8 @@ const wanted = [
   ['Consultar decisión persistida', '04_persistencia.png'],
   ['Reabrir solicitud', '05_reapertura.png'],
   ['Cambiar selección a la oferta A', '06_cambio.png'],
+  ['Rechazar partida vacía', '07_error_400.png'],
+  ['Comparar ofertas empatadas', '08_comparacion.png'],
 ];
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
@@ -26,7 +28,7 @@ async function main() {
       const record = evidence.records.find(item => item.label === label);
       if (!record) throw new Error(`Falta el intercambio: ${label}`);
       const requestText = `${record.request.method} ${record.request.endpoint}\n\n${record.request.body === null ? '(sin cuerpo)' : JSON.stringify(record.request.body, null, 2)}`;
-      const responseText = `HTTP ${record.response.status}\n\n${JSON.stringify(record.response.body, null, label === 'Consultar historial de costos' ? 0 : 2)}`;
+      const responseText = `HTTP ${record.response.status}\n\n${JSON.stringify(record.response.body, null, ['Consultar historial de costos', 'Comparar ofertas empatadas'].includes(label) ? 0 : 2)}`;
       const html = `<!doctype html><html lang="es"><meta charset="utf-8"><style>
         * { box-sizing: border-box; } body { margin: 0; padding: 32px; font-family: Arial, sans-serif; color: #18343a; background: #eff6f4; }
         main { max-width: 1120px; margin: auto; background: white; border: 1px solid #cbded9; border-radius: 12px; padding: 28px; }

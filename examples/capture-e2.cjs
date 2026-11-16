@@ -31,6 +31,7 @@ async function main() {
     const supplierB = await call('Crear proveedor B', 'POST', '/api/suppliers', { name: 'Distribuidora Norte', contact: 'norte@ejemplo.mx', channel: 'teléfono' }, 201);
     const department = await call('Crear departamento', 'POST', '/api/departments', { name: 'Bebidas', pricing: { method: 'markup', rate: 0.3, taxes: [] } }, 201);
     const product = await call('Crear producto', 'POST', '/api/products', { name: 'Bebida 1 L', unit: 'pieza', departmentId: department._id }, 201);
+    await call('Rechazar partida vacía', 'POST', '/api/quote-requests', { items: [null] }, 400);
     const items = [{ productId: product._id, quantity: 10 }];
     const purchase = await call('Crear solicitud', 'POST', '/api/quote-requests', { title: 'Compra semanal', items }, 201);
     const other = await call('Crear otra solicitud', 'POST', '/api/quote-requests', { title: 'Otra compra', items }, 201);

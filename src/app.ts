@@ -12,9 +12,10 @@ import quoteLifecycleRouter from './quoteLifecycle';
 const app = express();
 app.use(express.json());
 const asyncRoute = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req, res)).catch(next);
-const validId = (id: string) => mongoose.isValidObjectId(id);
+const validId = (id: unknown) => typeof id === 'string' && mongoose.isObjectIdOrHexString(id);
 const httpError = (status: number, message: string) => Object.assign(new Error(message), { status });
 const requireId = (id: string | string[]) => { if (Array.isArray(id) || !validId(id)) throw httpError(400, 'ID inválido'); };
+const requireBody = (body: unknown) => { if (!body || typeof body !== 'object' || Array.isArray(body)) throw httpError(400, 'Se requiere un objeto JSON'); };
 const allowed = (body: Record<string, unknown>, keys: string[]) => Object.fromEntries(Object.entries(body).filter(([key]) => keys.includes(key)));
 const supplierFields = ['name', 'contact', 'channel'];
 const productFields = ['name', 'unit', 'departmentId', 'pricing'];
@@ -22,6 +23,7 @@ const productFields = ['name', 'unit', 'departmentId', 'pricing'];
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 
 app.post('/api/suppliers', asyncRoute(async (req, res) => {
+  requireBody(req.body);
   const supplier = await Supplier.create(allowed(req.body, supplierFields));
   res.status(201).json(supplier);
 }));
@@ -31,6 +33,7 @@ app.get('/api/suppliers/:id', asyncRoute(async (req, res) => {
   if (!supplier) throw httpError(404, 'Proveedor no encontrado'); res.json(supplier);
 }));
 app.patch('/api/suppliers/:id', asyncRoute(async (req, res) => {
+  requireBody(req.body);
   requireId(req.params.id);
   const supplier = await Supplier.findByIdAndUpdate(req.params.id, allowed(req.body, supplierFields), { new: true, runValidators: true });
   if (!supplier) throw httpError(404, 'Proveedor no encontrado'); res.json(supplier);
@@ -42,15 +45,20 @@ app.delete('/api/suppliers/:id', asyncRoute(async (req, res) => {
   if (!supplier) throw httpError(404, 'Proveedor no encontrado'); res.status(204).end();
 }));
 
-app.post('/api/departments', asyncRoute(async (req, res) => res.status(201).json(await Department.create(allowed(req.body, ['name', 'pricing'])))));
+app.post('/api/departments', asyncRoute(async (req, res) => {
+  requireBody(req.body);
+  res.status(201).json(await Department.create(allowed(req.body, ['name', 'pricing'])));
+}));
 app.get('/api/departments', asyncRoute(async (_req, res) => res.json(await Department.find().sort({ name: 1 }))));
 app.patch('/api/departments/:id', asyncRoute(async (req, res) => {
+  requireBody(req.body);
   requireId(req.params.id);
   const department = await Department.findByIdAndUpdate(req.params.id, allowed(req.body, ['name', 'pricing']), { new: true, runValidators: true });
   if (!department) throw httpError(404, 'Departamento no encontrado'); res.json(department);
 }));
 
 app.post('/api/products', asyncRoute(async (req, res) => {
+  requireBody(req.body);
   if (!validId(req.body.departmentId) || !await Department.exists({ _id: req.body.departmentId })) throw httpError(404, 'Departamento no encontrado');
   res.status(201).json(await Product.create(allowed(req.body, productFields)));
 }));
@@ -60,6 +68,7 @@ app.get('/api/products/:id', asyncRoute(async (req, res) => {
   if (!product) throw httpError(404, 'Producto no encontrado'); res.json(product);
 }));
 app.patch('/api/products/:id', asyncRoute(async (req, res) => {
+  requireBody(req.body);
   requireId(req.params.id);
   if (req.body.departmentId && (!validId(req.body.departmentId) || !await Department.exists({ _id: req.body.departmentId }))) throw httpError(404, 'Departamento no encontrado');
   const product = await Product.findByIdAndUpdate(req.params.id, allowed(req.body, productFields), { new: true, runValidators: true });
@@ -85,7 +94,9 @@ app.get('/api/products/:id/price', asyncRoute(async (req, res) => {
 }));
 
 app.post('/api/quote-requests', asyncRoute(async (req, res) => {
+  requireBody(req.body);
   if (!Array.isArray(req.body.items) || !req.body.items.length) throw httpError(400, 'Se requieren productos');
+  if (req.body.items.some((item: unknown) => !item || typeof item !== 'object' || Array.isArray(item))) throw httpError(400, 'Partidas inválidas');
   const ids = req.body.items.map((item: { productId: string }) => item.productId);
   if (new Set(ids).size !== ids.length || ids.some((id: string) => !validId(id))) throw httpError(400, 'Productos duplicados o inválidos');
   if (await Product.countDocuments({ _id: { $in: ids } }) !== ids.length) throw httpError(404, 'Producto no encontrado');
@@ -98,17 +109,21 @@ app.get('/api/quote-requests/:id', asyncRoute(async (req, res) => {
 }));
 app.post('/api/quote-requests/:id/quotes', asyncRoute(async (req, res) => {
   requireId(req.params.id);
+  requireBody(req.body);
   const request = await QuoteRequest.findById(req.params.id);
   if (!request) throw httpError(404, 'Solicitud no encontrada');
   if (request.status !== 'open') throw httpError(409, 'La solicitud está cerrada');
   if (!validId(req.body.supplierId) || !await Supplier.exists({ _id: req.body.supplierId })) throw httpError(404, 'Proveedor no encontrado');
   const items = req.body.items as { productId: string; quantity: number; unitCost: number }[];
-  if (!Array.isArray(items) || items.length !== request.items.length) throw httpError(400, 'Las partidas no corresponden a la solicitud');
+  if (!Array.isArray(items) || items.some(item => !item || typeof item !== 'object' || Array.isArray(item))) throw httpError(400, 'Partidas inválidas');
+  if (items.length !== request.items.length) throw httpError(400, 'Las partidas no corresponden a la solicitud');
+  if (items.some(item => !validId(item.productId))) throw httpError(400, 'Las partidas no corresponden a la solicitud');
+  const normalizedIds = items.map(item => item.productId.toLowerCase());
   const expected = new Map(request.items.map(item => [String(item.productId), item.quantity]));
-  if (new Set(items.map(item => item.productId)).size !== items.length || items.some(item => !expected.has(item.productId) || expected.get(item.productId) !== item.quantity || !Number.isFinite(item.unitCost) || item.unitCost < 0)) {
+  if (new Set(normalizedIds).size !== items.length || items.some((item, index) => !expected.has(normalizedIds[index]) || expected.get(normalizedIds[index]) !== item.quantity || !Number.isFinite(item.unitCost) || item.unitCost < 0)) {
     throw httpError(400, 'Las partidas no corresponden a la solicitud');
   }
-  const extraCharges = req.body.extraCharges ?? 0;
+  const extraCharges = req.body.extraCharges === undefined ? 0 : req.body.extraCharges;
   if (!Number.isFinite(extraCharges) || extraCharges < 0) throw httpError(400, 'Cargos adicionales inválidos');
   const products = await Product.find({ _id: { $in: items.map(item => item.productId) } });
   const departments = await Department.find({ _id: { $in: products.map(product => product.departmentId) } });
@@ -116,7 +131,7 @@ app.post('/api/quote-requests/:id/quotes', asyncRoute(async (req, res) => {
   const departmentsById = new Map(departments.map(department => [String(department._id), department]));
   const calculatedAt = new Date();
   const itemsWithPrices = items.map(item => {
-    const product = productsById.get(item.productId);
+    const product = productsById.get(item.productId.toLowerCase());
     const department = product && departmentsById.get(String(product.departmentId));
     if (!product || !department) throw httpError(409, 'El producto no tiene una regla de precios válida');
     const selected = product.pricing ?? department.pricing;
@@ -124,7 +139,7 @@ app.post('/api/quote-requests/:id/quotes', asyncRoute(async (req, res) => {
     return { productId: item.productId, quantity: item.quantity, unitCost: item.unitCost, suggestedPrice: { source: product.pricing ? 'product' : 'department', ...calculatePrice(item.unitCost, rule), calculatedAt } };
   });
   const total = Math.round((items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0) + extraCharges + Number.EPSILON) * 100) / 100;
-  const quote = await Quote.create({ ...allowed(req.body, ['supplierId', 'extraCharges', 'deliveryDays', 'paymentTerms', 'sourceChannel']), items: itemsWithPrices, requestId: request.id, total });
+  const quote = await Quote.create({ ...allowed(req.body, ['supplierId', 'deliveryDays', 'paymentTerms', 'sourceChannel']), extraCharges, items: itemsWithPrices, requestId: request.id, total });
   res.status(201).json(quote);
 }));
 app.get('/api/quote-requests/:id/comparison', asyncRoute(async (req, res) => {
@@ -160,9 +175,10 @@ app.get('/api/quotes/:id/attachment', asyncRoute(async (req, res) => {
 app.use('/api/products', priceHistoryRouter);
 app.use('/api/quote-requests', quoteLifecycleRouter);
 
-app.use((error: Error & { status?: number; code?: number; name?: string }, _req: Request, res: Response, _next: NextFunction) => {
+app.use((error: Error & { status?: number; code?: number; name?: string; type?: string }, _req: Request, res: Response, _next: NextFunction) => {
   const status = error.status ?? (error.name === 'ValidationError' || error.name === 'CastError' || error.name === 'MulterError' ? 400 : error.code === 11000 ? 409 : 500);
-  res.status(status).json({ error: status === 500 ? 'Error interno del servidor' : error.message });
+  const message = status === 500 ? 'Error interno del servidor' : error.name === 'CastError' ? 'Dato o ID inválido' : error.type === 'entity.parse.failed' ? 'JSON inválido' : error.message;
+  res.status(status).json({ error: message });
 });
 
 export default app;

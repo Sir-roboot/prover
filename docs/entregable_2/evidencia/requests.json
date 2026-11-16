@@ -1,6 +1,6 @@
 {
-  "database": "prover_e2_evidencia_4efd5b12fa7b",
-  "capturedAt": "2026-11-16T05:21:55.972Z",
+  "database": "prover_e2_evidencia_18eb7b52096e",
+  "capturedAt": "2026-11-16T05:48:09.956Z",
   "records": [
     {
       "label": "Crear proveedor A",
@@ -19,9 +19,9 @@
           "name": "Distribuidora Centro",
           "contact": "centro@ejemplo.mx",
           "channel": "correo",
-          "_id": "6afa92f345da1f570e7e5fcb",
-          "createdAt": "2026-11-16T05:21:55.309Z",
-          "updatedAt": "2026-11-16T05:21:55.309Z",
+          "_id": "6afa99194b74bb71c4bc4a64",
+          "createdAt": "2026-11-16T05:48:09.277Z",
+          "updatedAt": "2026-11-16T05:48:09.277Z",
           "__v": 0
         }
       }
@@ -43,9 +43,9 @@
           "name": "Distribuidora Norte",
           "contact": "norte@ejemplo.mx",
           "channel": "teléfono",
-          "_id": "6afa92f345da1f570e7e5fce",
-          "createdAt": "2026-11-16T05:21:55.558Z",
-          "updatedAt": "2026-11-16T05:21:55.558Z",
+          "_id": "6afa99194b74bb71c4bc4a67",
+          "createdAt": "2026-11-16T05:48:09.504Z",
+          "updatedAt": "2026-11-16T05:48:09.504Z",
           "__v": 0
         }
       }
@@ -73,9 +73,9 @@
             "rate": 0.3,
             "taxes": []
           },
-          "_id": "6afa92f345da1f570e7e5fd0",
-          "createdAt": "2026-11-16T05:21:55.577Z",
-          "updatedAt": "2026-11-16T05:21:55.577Z",
+          "_id": "6afa99194b74bb71c4bc4a69",
+          "createdAt": "2026-11-16T05:48:09.523Z",
+          "updatedAt": "2026-11-16T05:48:09.523Z",
           "__v": 0
         }
       }
@@ -88,7 +88,7 @@
         "body": {
           "name": "Bebida 1 L",
           "unit": "pieza",
-          "departmentId": "6afa92f345da1f570e7e5fd0"
+          "departmentId": "6afa99194b74bb71c4bc4a69"
         }
       },
       "response": {
@@ -96,11 +96,29 @@
         "body": {
           "name": "Bebida 1 L",
           "unit": "pieza",
-          "departmentId": "6afa92f345da1f570e7e5fd0",
-          "_id": "6afa92f345da1f570e7e5fd3",
-          "createdAt": "2026-11-16T05:21:55.606Z",
-          "updatedAt": "2026-11-16T05:21:55.606Z",
+          "departmentId": "6afa99194b74bb71c4bc4a69",
+          "_id": "6afa99194b74bb71c4bc4a6c",
+          "createdAt": "2026-11-16T05:48:09.556Z",
+          "updatedAt": "2026-11-16T05:48:09.556Z",
           "__v": 0
+        }
+      }
+    },
+    {
+      "label": "Rechazar partida vacía",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/quote-requests",
+        "body": {
+          "items": [
+            null
+          ]
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "Partidas inválidas"
         }
       }
     },
@@ -113,7 +131,7 @@
           "title": "Compra semanal",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10
             }
           ]
@@ -125,15 +143,15 @@
           "title": "Compra semanal",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10
             }
           ],
           "status": "open",
-          "_id": "6afa92f345da1f570e7e5fd6",
+          "_id": "6afa99194b74bb71c4bc4a6f",
           "decisionHistory": [],
-          "createdAt": "2026-11-16T05:21:55.639Z",
-          "updatedAt": "2026-11-16T05:21:55.639Z",
+          "createdAt": "2026-11-16T05:48:09.609Z",
+          "updatedAt": "2026-11-16T05:48:09.609Z",
           "__v": 0
         }
       }
@@ -147,7 +165,7 @@
           "title": "Otra compra",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10
             }
           ]
@@ -159,15 +177,15 @@
           "title": "Otra compra",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10
             }
           ],
           "status": "open",
-          "_id": "6afa92f345da1f570e7e5fd9",
+          "_id": "6afa99194b74bb71c4bc4a72",
           "decisionHistory": [],
-          "createdAt": "2026-11-16T05:21:55.659Z",
-          "updatedAt": "2026-11-16T05:21:55.659Z",
+          "createdAt": "2026-11-16T05:48:09.633Z",
+          "updatedAt": "2026-11-16T05:48:09.633Z",
           "__v": 0
         }
       }
@@ -176,12 +194,12 @@
       "label": "Registrar cotización A",
       "request": {
         "method": "POST",
-        "endpoint": "/api/quote-requests/6afa92f345da1f570e7e5fd6/quotes",
+        "endpoint": "/api/quote-requests/6afa99194b74bb71c4bc4a6f/quotes",
         "body": {
-          "supplierId": "6afa92f345da1f570e7e5fcb",
+          "supplierId": "6afa99194b74bb71c4bc4a64",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10,
               "unitCost": 100
             }
@@ -195,11 +213,11 @@
       "response": {
         "status": 201,
         "body": {
-          "requestId": "6afa92f345da1f570e7e5fd6",
-          "supplierId": "6afa92f345da1f570e7e5fcb",
+          "requestId": "6afa99194b74bb71c4bc4a6f",
+          "supplierId": "6afa99194b74bb71c4bc4a64",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10,
               "unitCost": 100,
               "suggestedPrice": {
@@ -211,7 +229,7 @@
                 "subtotal": 130,
                 "taxes": [],
                 "finalPrice": 130,
-                "calculatedAt": "2026-11-16T05:21:55.696Z"
+                "calculatedAt": "2026-11-16T05:48:09.672Z"
               }
             }
           ],
@@ -220,9 +238,9 @@
           "paymentTerms": "7 días",
           "sourceChannel": "correo",
           "total": 1000,
-          "_id": "6afa92f345da1f570e7e5fdf",
-          "createdAt": "2026-11-16T05:21:55.702Z",
-          "updatedAt": "2026-11-16T05:21:55.702Z",
+          "_id": "6afa99194b74bb71c4bc4a78",
+          "createdAt": "2026-11-16T05:48:09.678Z",
+          "updatedAt": "2026-11-16T05:48:09.678Z",
           "__v": 0
         }
       }
@@ -231,7 +249,7 @@
       "label": "Actualizar regla de precios",
       "request": {
         "method": "PATCH",
-        "endpoint": "/api/departments/6afa92f345da1f570e7e5fd0",
+        "endpoint": "/api/departments/6afa99194b74bb71c4bc4a69",
         "body": {
           "pricing": {
             "method": "markup",
@@ -243,15 +261,15 @@
       "response": {
         "status": 200,
         "body": {
-          "_id": "6afa92f345da1f570e7e5fd0",
+          "_id": "6afa99194b74bb71c4bc4a69",
           "name": "Bebidas",
           "pricing": {
             "method": "markup",
             "rate": 0.5,
             "taxes": []
           },
-          "createdAt": "2026-11-16T05:21:55.577Z",
-          "updatedAt": "2026-11-16T05:21:55.716Z",
+          "createdAt": "2026-11-16T05:48:09.523Z",
+          "updatedAt": "2026-11-16T05:48:09.694Z",
           "__v": 0
         }
       }
@@ -260,12 +278,12 @@
       "label": "Registrar cotización B",
       "request": {
         "method": "POST",
-        "endpoint": "/api/quote-requests/6afa92f345da1f570e7e5fd6/quotes",
+        "endpoint": "/api/quote-requests/6afa99194b74bb71c4bc4a6f/quotes",
         "body": {
-          "supplierId": "6afa92f345da1f570e7e5fce",
+          "supplierId": "6afa99194b74bb71c4bc4a67",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10,
               "unitCost": 100
             }
@@ -279,11 +297,11 @@
       "response": {
         "status": 201,
         "body": {
-          "requestId": "6afa92f345da1f570e7e5fd6",
-          "supplierId": "6afa92f345da1f570e7e5fce",
+          "requestId": "6afa99194b74bb71c4bc4a6f",
+          "supplierId": "6afa99194b74bb71c4bc4a67",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10,
               "unitCost": 100,
               "suggestedPrice": {
@@ -295,7 +313,7 @@
                 "subtotal": 150,
                 "taxes": [],
                 "finalPrice": 150,
-                "calculatedAt": "2026-11-16T05:21:55.754Z"
+                "calculatedAt": "2026-11-16T05:48:09.743Z"
               }
             }
           ],
@@ -304,9 +322,9 @@
           "paymentTerms": "contado",
           "sourceChannel": "teléfono",
           "total": 1000,
-          "_id": "6afa92f345da1f570e7e5fe6",
-          "createdAt": "2026-11-16T05:21:55.758Z",
-          "updatedAt": "2026-11-16T05:21:55.758Z",
+          "_id": "6afa99194b74bb71c4bc4a7f",
+          "createdAt": "2026-11-16T05:48:09.745Z",
+          "updatedAt": "2026-11-16T05:48:09.745Z",
           "__v": 0
         }
       }
@@ -315,25 +333,25 @@
       "label": "Comparar ofertas empatadas",
       "request": {
         "method": "GET",
-        "endpoint": "/api/quote-requests/6afa92f345da1f570e7e5fd6/comparison",
+        "endpoint": "/api/quote-requests/6afa99194b74bb71c4bc4a6f/comparison",
         "body": null
       },
       "response": {
         "status": 200,
         "body": {
-          "requestId": "6afa92f345da1f570e7e5fd6",
+          "requestId": "6afa99194b74bb71c4bc4a6f",
           "title": "Compra semanal",
           "quotes": [
             {
-              "_id": "6afa92f345da1f570e7e5fdf",
-              "requestId": "6afa92f345da1f570e7e5fd6",
+              "_id": "6afa99194b74bb71c4bc4a78",
+              "requestId": "6afa99194b74bb71c4bc4a6f",
               "supplierId": {
-                "_id": "6afa92f345da1f570e7e5fcb",
+                "_id": "6afa99194b74bb71c4bc4a64",
                 "name": "Distribuidora Centro"
               },
               "items": [
                 {
-                  "productId": "6afa92f345da1f570e7e5fd3",
+                  "productId": "6afa99194b74bb71c4bc4a6c",
                   "quantity": 10,
                   "unitCost": 100,
                   "suggestedPrice": {
@@ -345,7 +363,7 @@
                     "subtotal": 130,
                     "taxes": [],
                     "finalPrice": 130,
-                    "calculatedAt": "2026-11-16T05:21:55.696Z"
+                    "calculatedAt": "2026-11-16T05:48:09.672Z"
                   }
                 }
               ],
@@ -354,20 +372,20 @@
               "paymentTerms": "7 días",
               "sourceChannel": "correo",
               "total": 1000,
-              "createdAt": "2026-11-16T05:21:55.702Z",
-              "updatedAt": "2026-11-16T05:21:55.702Z",
+              "createdAt": "2026-11-16T05:48:09.678Z",
+              "updatedAt": "2026-11-16T05:48:09.678Z",
               "__v": 0
             },
             {
-              "_id": "6afa92f345da1f570e7e5fe6",
-              "requestId": "6afa92f345da1f570e7e5fd6",
+              "_id": "6afa99194b74bb71c4bc4a7f",
+              "requestId": "6afa99194b74bb71c4bc4a6f",
               "supplierId": {
-                "_id": "6afa92f345da1f570e7e5fce",
+                "_id": "6afa99194b74bb71c4bc4a67",
                 "name": "Distribuidora Norte"
               },
               "items": [
                 {
-                  "productId": "6afa92f345da1f570e7e5fd3",
+                  "productId": "6afa99194b74bb71c4bc4a6c",
                   "quantity": 10,
                   "unitCost": 100,
                   "suggestedPrice": {
@@ -379,7 +397,7 @@
                     "subtotal": 150,
                     "taxes": [],
                     "finalPrice": 150,
-                    "calculatedAt": "2026-11-16T05:21:55.754Z"
+                    "calculatedAt": "2026-11-16T05:48:09.743Z"
                   }
                 }
               ],
@@ -388,14 +406,14 @@
               "paymentTerms": "contado",
               "sourceChannel": "teléfono",
               "total": 1000,
-              "createdAt": "2026-11-16T05:21:55.758Z",
-              "updatedAt": "2026-11-16T05:21:55.758Z",
+              "createdAt": "2026-11-16T05:48:09.745Z",
+              "updatedAt": "2026-11-16T05:48:09.745Z",
               "__v": 0
             }
           ],
           "lowestPriceQuoteIds": [
-            "6afa92f345da1f570e7e5fdf",
-            "6afa92f345da1f570e7e5fe6"
+            "6afa99194b74bb71c4bc4a78",
+            "6afa99194b74bb71c4bc4a7f"
           ],
           "note": "El usuario decide entre las ofertas, incluidas las que empatan en precio, considerando también entrega y pago."
         }
@@ -405,31 +423,31 @@
       "label": "Consultar historial de costos",
       "request": {
         "method": "GET",
-        "endpoint": "/api/products/6afa92f345da1f570e7e5fd3/quote-history",
+        "endpoint": "/api/products/6afa99194b74bb71c4bc4a6c/quote-history",
         "body": null
       },
       "response": {
         "status": 200,
         "body": {
           "product": {
-            "_id": "6afa92f345da1f570e7e5fd3",
+            "_id": "6afa99194b74bb71c4bc4a6c",
             "name": "Bebida 1 L",
             "unit": "pieza",
-            "departmentId": "6afa92f345da1f570e7e5fd0",
-            "createdAt": "2026-11-16T05:21:55.606Z",
-            "updatedAt": "2026-11-16T05:21:55.606Z",
+            "departmentId": "6afa99194b74bb71c4bc4a69",
+            "createdAt": "2026-11-16T05:48:09.556Z",
+            "updatedAt": "2026-11-16T05:48:09.556Z",
             "__v": 0
           },
           "history": [
             {
-              "quoteId": "6afa92f345da1f570e7e5fe6",
-              "date": "2026-11-16T05:21:55.758Z",
+              "quoteId": "6afa99194b74bb71c4bc4a7f",
+              "date": "2026-11-16T05:48:09.745Z",
               "supplier": {
-                "id": "6afa92f345da1f570e7e5fce",
+                "id": "6afa99194b74bb71c4bc4a67",
                 "name": "Distribuidora Norte"
               },
               "request": {
-                "id": "6afa92f345da1f570e7e5fd6",
+                "id": "6afa99194b74bb71c4bc4a6f",
                 "title": "Compra semanal"
               },
               "quantity": 10,
@@ -443,20 +461,20 @@
                 "subtotal": 150,
                 "taxes": [],
                 "finalPrice": 150,
-                "calculatedAt": "2026-11-16T05:21:55.754Z"
+                "calculatedAt": "2026-11-16T05:48:09.743Z"
               },
               "quoteExtraCharges": 0,
               "quoteTotal": 1000
             },
             {
-              "quoteId": "6afa92f345da1f570e7e5fdf",
-              "date": "2026-11-16T05:21:55.702Z",
+              "quoteId": "6afa99194b74bb71c4bc4a78",
+              "date": "2026-11-16T05:48:09.678Z",
               "supplier": {
-                "id": "6afa92f345da1f570e7e5fcb",
+                "id": "6afa99194b74bb71c4bc4a64",
                 "name": "Distribuidora Centro"
               },
               "request": {
-                "id": "6afa92f345da1f570e7e5fd6",
+                "id": "6afa99194b74bb71c4bc4a6f",
                 "title": "Compra semanal"
               },
               "quantity": 10,
@@ -470,13 +488,13 @@
                 "subtotal": 130,
                 "taxes": [],
                 "finalPrice": 130,
-                "calculatedAt": "2026-11-16T05:21:55.696Z"
+                "calculatedAt": "2026-11-16T05:48:09.672Z"
               },
               "quoteExtraCharges": 0,
               "quoteTotal": 1000
             }
           ],
-          "note": "unitCost es el costo unitario capturado. suggestedPrice conserva la regla, los impuestos de venta y el precio sugerido al registrar la cotización; es null para registros anteriores sin cálculo guardado. quoteExtraCharges es un cargo de toda la cotización y no está incluido en unitCost."
+          "note": "unitCost es el costo unitario capturado. suggestedPrice conserva la regla, los impuestos de venta y el precio sugerido al registrar la cotización; es null para registros anteriores sin cálculo guardado. quoteExtraCharges es un cargo de toda la cotización y no está incluido en unitCost. Los nombres de proveedor y solicitud reflejan sus datos actuales."
         }
       }
     },
@@ -484,9 +502,9 @@
       "label": "Rechazar cotización de otra solicitud",
       "request": {
         "method": "POST",
-        "endpoint": "/api/quote-requests/6afa92f345da1f570e7e5fd9/selection",
+        "endpoint": "/api/quote-requests/6afa99194b74bb71c4bc4a72/selection",
         "body": {
-          "quoteId": "6afa92f345da1f570e7e5fdf"
+          "quoteId": "6afa99194b74bb71c4bc4a78"
         }
       },
       "response": {
@@ -500,19 +518,19 @@
       "label": "Seleccionar manualmente la oferta B",
       "request": {
         "method": "POST",
-        "endpoint": "/api/quote-requests/6afa92f345da1f570e7e5fd6/selection",
+        "endpoint": "/api/quote-requests/6afa99194b74bb71c4bc4a6f/selection",
         "body": {
-          "quoteId": "6afa92f345da1f570e7e5fe6"
+          "quoteId": "6afa99194b74bb71c4bc4a7f"
         }
       },
       "response": {
         "status": 200,
         "body": {
-          "_id": "6afa92f345da1f570e7e5fd6",
+          "_id": "6afa99194b74bb71c4bc4a6f",
           "title": "Compra semanal",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10
             }
           ],
@@ -520,14 +538,14 @@
           "decisionHistory": [
             {
               "action": "selected",
-              "quoteId": "6afa92f345da1f570e7e5fe6",
-              "at": "2026-11-16T05:21:55.861Z"
+              "quoteId": "6afa99194b74bb71c4bc4a7f",
+              "at": "2026-11-16T05:48:09.855Z"
             }
           ],
-          "createdAt": "2026-11-16T05:21:55.639Z",
-          "updatedAt": "2026-11-16T05:21:55.861Z",
+          "createdAt": "2026-11-16T05:48:09.609Z",
+          "updatedAt": "2026-11-16T05:48:09.856Z",
           "__v": 0,
-          "selectedQuoteId": "6afa92f345da1f570e7e5fe6"
+          "selectedQuoteId": "6afa99194b74bb71c4bc4a7f"
         }
       }
     },
@@ -535,9 +553,9 @@
       "label": "Rechazar segunda selección",
       "request": {
         "method": "POST",
-        "endpoint": "/api/quote-requests/6afa92f345da1f570e7e5fd6/selection",
+        "endpoint": "/api/quote-requests/6afa99194b74bb71c4bc4a6f/selection",
         "body": {
-          "quoteId": "6afa92f345da1f570e7e5fdf"
+          "quoteId": "6afa99194b74bb71c4bc4a78"
         }
       },
       "response": {
@@ -551,12 +569,12 @@
       "label": "Rechazar oferta tras el cierre",
       "request": {
         "method": "POST",
-        "endpoint": "/api/quote-requests/6afa92f345da1f570e7e5fd6/quotes",
+        "endpoint": "/api/quote-requests/6afa99194b74bb71c4bc4a6f/quotes",
         "body": {
-          "supplierId": "6afa92f345da1f570e7e5fcb",
+          "supplierId": "6afa99194b74bb71c4bc4a64",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10,
               "unitCost": 100
             }
@@ -578,17 +596,17 @@
       "label": "Reabrir solicitud",
       "request": {
         "method": "POST",
-        "endpoint": "/api/quote-requests/6afa92f345da1f570e7e5fd6/reopen",
+        "endpoint": "/api/quote-requests/6afa99194b74bb71c4bc4a6f/reopen",
         "body": null
       },
       "response": {
         "status": 200,
         "body": {
-          "_id": "6afa92f345da1f570e7e5fd6",
+          "_id": "6afa99194b74bb71c4bc4a6f",
           "title": "Compra semanal",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10
             }
           ],
@@ -596,17 +614,17 @@
           "decisionHistory": [
             {
               "action": "selected",
-              "quoteId": "6afa92f345da1f570e7e5fe6",
-              "at": "2026-11-16T05:21:55.861Z"
+              "quoteId": "6afa99194b74bb71c4bc4a7f",
+              "at": "2026-11-16T05:48:09.855Z"
             },
             {
               "action": "reopened",
-              "quoteId": "6afa92f345da1f570e7e5fe6",
-              "at": "2026-11-16T05:21:55.922Z"
+              "quoteId": "6afa99194b74bb71c4bc4a7f",
+              "at": "2026-11-16T05:48:09.906Z"
             }
           ],
-          "createdAt": "2026-11-16T05:21:55.639Z",
-          "updatedAt": "2026-11-16T05:21:55.923Z",
+          "createdAt": "2026-11-16T05:48:09.609Z",
+          "updatedAt": "2026-11-16T05:48:09.906Z",
           "__v": 0
         }
       }
@@ -615,19 +633,19 @@
       "label": "Cambiar selección a la oferta A",
       "request": {
         "method": "POST",
-        "endpoint": "/api/quote-requests/6afa92f345da1f570e7e5fd6/selection",
+        "endpoint": "/api/quote-requests/6afa99194b74bb71c4bc4a6f/selection",
         "body": {
-          "quoteId": "6afa92f345da1f570e7e5fdf"
+          "quoteId": "6afa99194b74bb71c4bc4a78"
         }
       },
       "response": {
         "status": 200,
         "body": {
-          "_id": "6afa92f345da1f570e7e5fd6",
+          "_id": "6afa99194b74bb71c4bc4a6f",
           "title": "Compra semanal",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10
             }
           ],
@@ -635,24 +653,24 @@
           "decisionHistory": [
             {
               "action": "selected",
-              "quoteId": "6afa92f345da1f570e7e5fe6",
-              "at": "2026-11-16T05:21:55.861Z"
+              "quoteId": "6afa99194b74bb71c4bc4a7f",
+              "at": "2026-11-16T05:48:09.855Z"
             },
             {
               "action": "reopened",
-              "quoteId": "6afa92f345da1f570e7e5fe6",
-              "at": "2026-11-16T05:21:55.922Z"
+              "quoteId": "6afa99194b74bb71c4bc4a7f",
+              "at": "2026-11-16T05:48:09.906Z"
             },
             {
               "action": "selected",
-              "quoteId": "6afa92f345da1f570e7e5fdf",
-              "at": "2026-11-16T05:21:55.948Z"
+              "quoteId": "6afa99194b74bb71c4bc4a78",
+              "at": "2026-11-16T05:48:09.929Z"
             }
           ],
-          "createdAt": "2026-11-16T05:21:55.639Z",
-          "updatedAt": "2026-11-16T05:21:55.948Z",
+          "createdAt": "2026-11-16T05:48:09.609Z",
+          "updatedAt": "2026-11-16T05:48:09.929Z",
           "__v": 0,
-          "selectedQuoteId": "6afa92f345da1f570e7e5fdf"
+          "selectedQuoteId": "6afa99194b74bb71c4bc4a78"
         }
       }
     },
@@ -660,17 +678,17 @@
       "label": "Consultar decisión persistida",
       "request": {
         "method": "GET",
-        "endpoint": "/api/quote-requests/6afa92f345da1f570e7e5fd6",
+        "endpoint": "/api/quote-requests/6afa99194b74bb71c4bc4a6f",
         "body": null
       },
       "response": {
         "status": 200,
         "body": {
-          "_id": "6afa92f345da1f570e7e5fd6",
+          "_id": "6afa99194b74bb71c4bc4a6f",
           "title": "Compra semanal",
           "items": [
             {
-              "productId": "6afa92f345da1f570e7e5fd3",
+              "productId": "6afa99194b74bb71c4bc4a6c",
               "quantity": 10
             }
           ],
@@ -678,30 +696,30 @@
           "decisionHistory": [
             {
               "action": "selected",
-              "quoteId": "6afa92f345da1f570e7e5fe6",
-              "at": "2026-11-16T05:21:55.861Z"
+              "quoteId": "6afa99194b74bb71c4bc4a7f",
+              "at": "2026-11-16T05:48:09.855Z"
             },
             {
               "action": "reopened",
-              "quoteId": "6afa92f345da1f570e7e5fe6",
-              "at": "2026-11-16T05:21:55.922Z"
+              "quoteId": "6afa99194b74bb71c4bc4a7f",
+              "at": "2026-11-16T05:48:09.906Z"
             },
             {
               "action": "selected",
-              "quoteId": "6afa92f345da1f570e7e5fdf",
-              "at": "2026-11-16T05:21:55.948Z"
+              "quoteId": "6afa99194b74bb71c4bc4a78",
+              "at": "2026-11-16T05:48:09.929Z"
             }
           ],
-          "createdAt": "2026-11-16T05:21:55.639Z",
-          "updatedAt": "2026-11-16T05:21:55.948Z",
+          "createdAt": "2026-11-16T05:48:09.609Z",
+          "updatedAt": "2026-11-16T05:48:09.929Z",
           "__v": 0,
-          "selectedQuoteId": "6afa92f345da1f570e7e5fdf"
+          "selectedQuoteId": "6afa99194b74bb71c4bc4a78"
         }
       }
     }
   ],
   "persisted": {
     "status": "closed",
-    "selectedQuoteId": "6afa92f345da1f570e7e5fdf"
+    "selectedQuoteId": "6afa99194b74bb71c4bc4a78"
   }
 }

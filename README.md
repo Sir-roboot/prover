@@ -2,6 +2,8 @@
 
 Backend para que una PYME registre proveedores, configure precios de venta, compare cotizaciones recibidas por diferentes canales y tome una decisión de compra. Avance local del entregable 2 del proyecto integrador TDS, Otoño 2026.
 
+Al preparar el Entregable 2, el repositorio remoto público contenía el Entregable 1 y los cambios nuevos estaban en commits locales, pendientes de la revisión y autorización del estudiante para subirlos.
+
 ## Requisitos
 
 Node.js 20+, npm, MongoDB 7 (o Docker). Los datos de cotizaciones se capturan manualmente; el adjunto se guarda localmente en `uploads/`. No se extraen datos automáticamente del archivo.

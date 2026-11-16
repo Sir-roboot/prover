@@ -38,9 +38,13 @@ replace_once('</style>', '''
     figure.e2 img { display: block; width: auto; max-width: 100%; max-height: 210mm; margin: 0 auto; }
     figure.e2 figcaption { margin-top: 2mm; color: #5b6b70; font-size: 8pt; }
   </style>''')
-replace_once('<h2>1. Descripción general</h2>', '''<div class="notice"><strong>Actualización del Entregable 2:</strong> se conserva la información previa y se añaden selección manual de cotización, cierre de solicitud e historial de costos. El código de esta actualización y sus commits están preparados localmente para revisión; todavía no se ha publicado el avance nuevo.</div>
+replace_once('<h2>1. Descripción general</h2>', '''<div class="notice"><strong>Actualización del Entregable 2:</strong> se conserva la información previa y se añaden selección manual de cotización, cierre de solicitud e historial de costos. Al preparar este reporte, el código y los commits de la actualización estaban en la copia local, pendientes de revisión y publicación.</div>
   <h2>1. Descripción general</h2>''')
 replace_once('La API aún no guarda esa elección.', 'En el Entregable 2 la API registra esa elección y cierra la solicitud.')
+replace_once('El código está publicado en el repositorio público indicado en la sección 8.', 'El código del Entregable 1 está publicado en el repositorio público indicado en la sección 8; al preparar este reporte, el avance del Entregable 2 estaba en la copia local pendiente de revisión y publicación.')
+replace_once('El commit inicial contiene el código ejecutable, las pruebas y el README.', 'El commit inicial contiene el código ejecutable, las pruebas y el README del Entregable 1. Al preparar este reporte, los commits del Entregable 2 estaban solo en la copia local, pendientes de revisión y publicación.')
+replace_once('Los endpoints siguientes están implementados. La evidencia de la sección 7 muestra respuestas observadas de los flujos principales.', 'Los endpoints siguientes corresponden a la base del Entregable 1. Los endpoints nuevos y modificados de esta entrega se documentan en la sección 10.4. La evidencia de la sección 7 conserva respuestas de los flujos principales.')
+replace_once('<td>Solicitud; 201, 400.</td>', '<td>Solicitud; 201, 400, 404.</td>')
 replace_once('El precio sugerido se calcula al consultar, con desglose; aún no se guarda un historial de esos cálculos.', 'El precio sugerido se calcula al consultar, con desglose. Al registrar una nueva cotización se guarda además el precio sugerido con las reglas de ese momento; las consultas independientes no se guardan.')
 replace_once('Dos pruebas automatizadas de las fórmulas de precio; pruebas de integración automatizadas y más reglas quedarán para después. Mínimo un módulo de cada tipo por integrante en el proyecto completo.', 'Pruebas automatizadas de cálculo, comparación, selección e historial, incluyendo integración con MongoDB; quedan pendientes más reglas y cobertura para el proyecto completo.')
 replace_once('Precios ahora; integración después', 'Unitarias e integración local')
@@ -88,7 +92,7 @@ section = '''
   <h3>10.3 Feature nueva: historial de costos y precios sugeridos</h3>
   <p><strong>Problema y alcance.</strong> El comprador necesita conocer tanto el costo cotizado como el precio de venta sugerido en ese momento. Al registrar una cotización, el backend calcula y guarda por partida el precio sugerido, la fecha de cálculo y las reglas vigentes, además del costo unitario.</p>
   <p><strong>Reglas.</strong> El historial devuelve el costo, precio sugerido, cantidad, fecha, cotización, proveedor y solicitud, ordenados por fecha descendente. Si cambian las reglas después, la sugerencia anterior permanece intacta. La fecha corresponde al registro en PROVEr; no necesariamente a la fecha en que el proveedor emitió su oferta. Las cotizaciones anteriores a esta función muestran <code>suggestedPrice: null</code> porque no se puede reconstruir con certeza el precio sugerido original. Las consultas independientes del cálculo actual no crean un registro histórico.</p>
-  <p>Los impuestos guardados son los de venta configurados para el cálculo sugerido; no se infieren impuestos de compra. Los cargos adicionales y el total corresponden a toda la cotización y no se suman al costo unitario. Si no hay cotizaciones, el historial es una lista vacía.</p>
+  <p>Los impuestos guardados son los de venta configurados para el cálculo sugerido; no se infieren impuestos de compra. Los cargos adicionales y el total corresponden a toda la cotización y no se suman al costo unitario. Los nombres de proveedor y solicitud reflejan sus datos actuales, mientras que el costo y la sugerencia son históricos. Si no hay cotizaciones, el historial es una lista vacía.</p>
   <div class="diagram">Comprador / cliente HTTP → POST /api/quote-requests/:id/quotes
 → valida proveedor, partidas y costos → lee Product y Department
 → pricing.calculatePrice(cost, reglas vigentes) por partida
@@ -115,12 +119,14 @@ section = '''
   </tbody></table>
 
   <h3>10.5 Evidencia funcional nueva</h3>
-  <p>Se ejecutó el backend mediante Supertest conectado a MongoDB local en Docker, con datos ficticios y una base independiente. Se registraron 18 intercambios HTTP; el JSON completo acompaña este documento en <code>evidencia/requests.json</code>. Las capturas muestran un visor local generado a partir de ese registro real; no son capturas de Postman. Las fechas del JSON están en UTC.</p>
-  <p>El escenario creó dos proveedores y una solicitud con dos ofertas de $1,000. La primera guardó $130 de precio sugerido para un costo unitario de $100; tras cambiar la regla, la segunda guardó $150, sin alterar la primera. La comparación devolvió ambos IDs; se eligió la oferta B, se reabrió la solicitud y después se eligió la oferta A. El historial conservó los tres eventos. Una oferta de otra solicitud produjo HTTP 409.</p>
+  <p>Se ejecutó el backend mediante Supertest, un cliente HTTP automatizado, conectado a MongoDB local en Docker, con datos ficticios y una base independiente. Se registraron 19 intercambios HTTP; el JSON completo acompaña este documento en <code>evidencia/requests.json</code>. Las capturas muestran un visor local generado a partir de ese registro real; no son capturas de Postman. El flujo puede reproducirse con <code>node examples/capture-e2.cjs docs/entregable_2/evidencia/requests.json</code>, después de compilar. Las fechas del JSON están en UTC.</p>
+  <p>El escenario creó dos proveedores y una solicitud con dos ofertas de $1,000. La primera guardó $130 de precio sugerido para un costo unitario de $100; tras cambiar la regla, la segunda guardó $150, sin alterar la primera. La comparación devolvió ambos IDs; se eligió la oferta B, se reabrió la solicitud y después se eligió la oferta A. El historial conservó los tres eventos. Una selección con una cotización de otra solicitud produjo HTTP 409.</p>
 '''
 
 items = [
     ('Consultar historial de costos', '01_historial.png', 'Historial de las dos cotizaciones, precios sugeridos y cargos adicionales.'),
+    ('Comparar ofertas empatadas', '08_comparacion.png', 'Las dos ofertas con el menor total se devuelven sin elegir automáticamente.'),
+    ('Rechazar partida vacía', '07_error_400.png', 'Caso de error: una partida vacía se rechaza con HTTP 400.'),
     ('Rechazar cotización de otra solicitud', '02_error_409.png', 'Caso de error: la cotización pertenece a una solicitud distinta.'),
     ('Seleccionar manualmente la oferta B', '03_seleccion.png', 'La oferta B se seleccionó manualmente y la solicitud quedó cerrada.'),
     ('Reabrir solicitud', '05_reapertura.png', 'La solicitud se reabrió y se conservó la decisión anterior.'),
@@ -135,13 +141,13 @@ for label, filename, caption in items:
 
 section += '''
   <h3>10.6 Pruebas, problemas y decisiones</h3>
-  <p>La compilación TypeScript pasó y se ejecutaron 23 pruebas automatizadas sin fallos ni omisiones, con MongoDB disponible. Cubren precios, empate, validación de IDs, solicitudes inexistentes, historial vacío, conservación de sugerencias después de cambiar reglas, selección, pertenencia, cierre, dos selecciones simultáneas y reapertura. El flujo registrado también comprobó una oferta rechazada después del cierre y verificó el documento persistido en MongoDB.</p>
+  <p>La compilación TypeScript pasó y se ejecutaron 28 pruebas automatizadas sin fallos ni omisiones, con MongoDB disponible. Cubren precios, redondeo, empate, cuerpos y partidas inválidas, validación de IDs, solicitudes inexistentes, historial vacío, conservación de sugerencias después de cambiar reglas, selección, pertenencia, cierre, dos selecciones simultáneas y reapertura. El flujo registrado también comprobó una oferta rechazada después del cierre y verificó el documento persistido en MongoDB.</p>
   <p>En Windows el comando anterior de pruebas dependía de que el shell expandiera <code>tests/*.test.ts</code>; se sustituyó por un lanzador Node que enumera los archivos, sin añadir dependencias. Durante la revisión se identificó un límite de concurrencia: la selección es atómica frente a otra selección, pero el alta de una oferta y el cierre de la solicitud son operaciones separadas. Si ocurren simultáneamente podría registrarse una oferta durante el cierre. Se requiere resolver y probar ese caso antes de un uso concurrente real.</p>
   <p>Las dudas y decisiones se registran en <code>docs/DECISIONES_ENTREGABLE_2.md</code>: el estudiante eligió permitir reaperturas y guardar la sugerencia al cotizar; quedan para revisión la estimación y los filtros de productos. Estos últimos permanecen pendientes hasta definir el frontend, por decisión del estudiante.</p>
 
   <h2>11. Conclusión parcial y trabajo pendiente</h2>
   <p>El backend demuestra un avance funcional desde la base del Entregable 1: el comprador consulta el historial, compara ofertas y registra su elección manual para cerrar la solicitud. Las funcionalidades nuevas persisten información y cuentan con evidencia de éxito y de error.</p>
-  <p>Faltan autenticación y permisos, separación entre empresas, integración externa, archivos en la nube, notificaciones, ampliación de pruebas, resolución de la carrera entre captura y cierre, CI/CD y despliegue. La versión actual es solo una demostración local; el repositorio remoto se actualizará después de la revisión y autorización del estudiante.</p>
+  <p>Faltan autenticación y permisos, separación entre empresas, integración externa, archivos en la nube, notificaciones, ampliación de pruebas, resolución de la carrera entre captura y cierre, CI/CD y despliegue. La versión actual es solo una demostración local; al preparar este reporte, la actualización del repositorio remoto estaba pendiente de revisión y autorización del estudiante.</p>
 '''
 
 replace_once('<h2>Anexo. Transparencia sobre el uso de IA</h2>', section + '\n  <h2>Anexo. Transparencia sobre el uso de IA</h2>')
