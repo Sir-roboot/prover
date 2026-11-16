@@ -1,0 +1,76 @@
+import express, { NextFunction, Request, Response } from 'express';
+import mongoose from 'mongoose';
+import { Product, Quote } from './models';
+
+const asyncRoute = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req, res)).catch(next);
+const httpError = (status: number, message: string) => Object.assign(new Error(message), { status });
+
+type QuoteWithReferences = {
+  _id: unknown;
+  createdAt?: Date;
+  extraCharges?: number;
+  total?: number;
+  supplierId?: unknown;
+  requestId?: unknown;
+  items: { productId: unknown; quantity: number; unitCost: number }[];
+};
+
+const referenceId = (reference: unknown) => {
+  if (reference === null || reference === undefined) return null;
+  if (typeof reference === 'object' && '_id' in reference) {
+    const id = (reference as { _id?: unknown })._id;
+    return id === null || id === undefined ? null : String(id);
+  }
+  return mongoose.isObjectIdOrHexString(reference) ? String(reference) : null;
+};
+
+const referenceLabel = (reference: unknown, field: 'name' | 'title') => {
+  if (!reference || typeof reference !== 'object') return null;
+  const value = (reference as Record<string, unknown>)[field];
+  return typeof value === 'string' ? value : null;
+};
+
+const router = express.Router();
+
+router.get('/:id/quote-history', asyncRoute(async (req, res) => {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw httpError(400, 'ID inválido');
+  const product = await Product.findById(id);
+  if (!product) throw httpError(404, 'Producto no encontrado');
+
+  const quotes = await Quote.find({ 'items.productId': product._id })
+    .populate('supplierId', 'name')
+    .populate('requestId', 'title')
+    .sort({ createdAt: -1, _id: -1 });
+
+  const history = (quotes as unknown as QuoteWithReferences[]).flatMap(quote =>
+    quote.items
+      .filter(item => String(item.productId) === String(product._id))
+      .map(item => {
+        const supplierId = referenceId(quote.supplierId);
+        const requestId = referenceId(quote.requestId);
+        return {
+          quoteId: String(quote._id),
+          date: quote.createdAt ? new Date(quote.createdAt).toISOString() : null,
+          supplier: supplierId ? { id: supplierId, name: referenceLabel(quote.supplierId, 'name') } : null,
+          request: requestId ? { id: requestId, title: referenceLabel(quote.requestId, 'title') } : null,
+          quantity: item.quantity,
+          unitCost: item.unitCost,
+          quoteExtraCharges: quote.extraCharges ?? 0,
+          quoteTotal: quote.total ?? null,
+        };
+      }));
+
+  res.json({
+    product,
+    history,
+    note: 'unitCost es el costo unitario capturado en la partida de la cotización. quoteExtraCharges es el cargo adicional de toda la cotización y no está incluido en unitCost. Quote no almacena impuestos por partida: los impuestos solo existen en las reglas de precios y no se calculan ni se inventan en este historial.',
+  });
+}));
+
+router.use((error: Error & { status?: number; code?: number; name?: string }, _req: Request, res: Response, _next: NextFunction) => {
+  const status = error.status ?? (error.name === 'ValidationError' || error.name === 'CastError' ? 400 : error.code === 11000 ? 409 : 500);
+  res.status(status).json({ error: status === 500 ? 'Error interno del servidor' : error.message });
+});
+
+export default router;

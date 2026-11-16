@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { Supplier, Department, Product, QuoteRequest, Quote } from './models';
 import { calculatePrice, PricingRule } from './pricing';
+import priceHistoryRouter from './priceHistory';
 
 const app = express();
 app.use(express.json());
@@ -141,6 +142,8 @@ app.get('/api/quotes/:id/attachment', asyncRoute(async (req, res) => {
   if (!quote.attachment) throw httpError(404, 'La cotización no tiene adjunto');
   res.download(path.join(uploadDir, path.basename(quote.attachment)));
 }));
+
+app.use('/api/products', priceHistoryRouter);
 
 app.use((error: Error & { status?: number; code?: number; name?: string }, _req: Request, res: Response, _next: NextFunction) => {
   const status = error.status ?? (error.name === 'ValidationError' || error.name === 'CastError' || error.name === 'MulterError' ? 400 : error.code === 11000 ? 409 : 500);
