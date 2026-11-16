@@ -52,7 +52,7 @@ replace_once('En las siguientes entregas se fortalecerán la arquitectura MVC,',
 section = '''
   <h2>10. Entregable 2: avance funcional del producto</h2>
   <p>Se mantiene el enfoque <strong>100 % backend</strong> con Node.js, Express, TypeScript y MongoDB/Mongoose. El cliente que inicia las peticiones es el encargado de compras o un cliente HTTP que actúa en su nombre; esta versión aún no comprueba su identidad. Se conservan proveedores, productos, cálculo de precios y cotizaciones del primer entregable.</p>
-  <p>Desde el Entregable 1 se incorporaron: la comparación que informa todas las ofertas empatadas con el precio mínimo; la selección manual persistida de una cotización y el cierre de la solicitud; y la consulta del historial de costos unitarios capturados en cotizaciones. También se agregaron pruebas de integración con MongoDB para los dos flujos nuevos.</p>
+  <p>Desde el Entregable 1 se incorporaron: la comparación que informa todas las ofertas empatadas con el precio mínimo; la selección manual persistida, cierre y reapertura de la solicitud con historial de decisiones; y la consulta del historial de costos unitarios capturados en cotizaciones. También se agregaron pruebas de integración con MongoDB para los flujos nuevos.</p>
 
   <h3>10.1 Estimación del avance</h3>
   <p>Se estima un <strong>50 % aproximado</strong> como una referencia de alcance, no como una medición de esfuerzo ni una garantía de preparación para producción. Para hacer explícita la estimación se agruparon diez capacidades: cinco están cubiertas en el alcance local demostrado y cinco continúan pendientes o parciales. Los grupos tienen tamaños y esfuerzos distintos, por lo que el porcentaje debe revisarse conforme se definan las siguientes entregas.</p>
@@ -71,7 +71,7 @@ section = '''
 
   <h3>10.2 Feature nueva: elección de cotización y cierre</h3>
   <p><strong>Problema y alcance.</strong> Después de comparar, el comprador necesita dejar constancia de su decisión. El usuario puede escoger cualquier oferta válida de la solicitud, incluso una empatada o una que no sea la más barata. El sistema guarda la referencia seleccionada y pasa la solicitud a <code>closed</code>; no decide por el usuario.</p>
-  <p><strong>Reglas.</strong> La solicitud y la cotización deben existir; la oferta debe pertenecer a esa solicitud y esta debe estar abierta. Dos elecciones simultáneas no pueden cerrar la misma solicitud: la actualización exige que todavía esté abierta. Una solicitud cerrada no admite una segunda selección y, en el flujo secuencial, rechaza nuevas ofertas. No se implementan reapertura ni cambio de elección.</p>
+  <p><strong>Reglas.</strong> La solicitud y la cotización deben existir; la oferta debe pertenecer a esa solicitud y esta debe estar abierta. Dos elecciones simultáneas no pueden cerrar la misma solicitud: la actualización exige que todavía esté abierta. Una solicitud cerrada puede reabrirse y el usuario puede elegir otra cotización; <code>decisionHistory</code> conserva las selecciones y reaperturas con fecha. Al reabrir se elimina la selección activa, no el historial. Estos cambios son internos: no envían ni cancelan pedidos a proveedores. Todavía no se registra quién hizo cada cambio porque no hay autenticación.</p>
   <div class="diagram">Comprador / cliente HTTP
 → POST /api/quote-requests/:id/selection { quoteId }
 → Express / router quoteLifecycle: valida IDs y cuerpo
@@ -80,6 +80,8 @@ section = '''
 → guarda selectedQuoteId y status: closed
 → 200 solicitud actualizada | 400 IDs inválidos | 404 recurso inexistente
   | 409 oferta ajena, solicitud cerrada o selección simultánea perdida
+→ POST /api/quote-requests/:id/reopen: abre y registra el cambio
+→ otra selección guarda la nueva oferta sin borrar el historial
 → GET /api/quote-requests/:id permite verificar la persistencia</div>
 
   <h3>10.3 Feature nueva: historial de costos cotizados</h3>
@@ -97,20 +99,23 @@ section = '''
   <h3>10.4 Endpoints nuevos y comportamiento modificado</h3>
   <table><thead><tr><th>Método y ruta</th><th>Entrada y resultado</th><th>HTTP relevante</th></tr></thead><tbody>
     <tr><td><code>POST /api/quote-requests/:id/selection</code></td><td><code>{ quoteId }</code>; devuelve la solicitud cerrada y la oferta elegida.</td><td>200, 400, 404, 409, 500.</td></tr>
+    <tr><td><code>POST /api/quote-requests/:id/reopen</code></td><td>Sin cuerpo; reabre y registra la acción en el historial.</td><td>200, 400, 404, 409, 500.</td></tr>
     <tr><td><code>GET /api/products/:id/quote-history</code></td><td>Sin cuerpo; devuelve producto e historial de costos cotizados.</td><td>200, 400, 404, 500.</td></tr>
     <tr><td><code>GET /api/quote-requests/:id/comparison</code></td><td><code>lowestPriceQuoteIds</code> incluye todos los mínimos, sin seleccionar un ganador.</td><td>200, 400, 404, 500.</td></tr>
     <tr><td><code>GET /api/quote-requests/:id</code></td><td>Consulta el estado y <code>selectedQuoteId</code> guardados.</td><td>200, 400, 404, 500.</td></tr>
   </tbody></table>
 
   <h3>10.5 Evidencia funcional nueva</h3>
-  <p>Se ejecutó el backend mediante Supertest conectado a MongoDB local en Docker, con datos ficticios y una base independiente. Se registraron 15 intercambios HTTP; el JSON completo acompaña este documento en <code>evidencia/requests.json</code>. Las capturas muestran un visor local generado a partir de ese registro real; no son capturas de Postman. Las fechas del JSON están en UTC.</p>
-  <p>El escenario creó dos proveedores y una solicitud con dos ofertas de $1,000. La comparación devolvió ambos IDs; después se eligió manualmente la oferta B. La selección quedó guardada y una oferta de otra solicitud produjo HTTP 409.</p>
+  <p>Se ejecutó el backend mediante Supertest conectado a MongoDB local en Docker, con datos ficticios y una base independiente. Se registraron 17 intercambios HTTP; el JSON completo acompaña este documento en <code>evidencia/requests.json</code>. Las capturas muestran un visor local generado a partir de ese registro real; no son capturas de Postman. Las fechas del JSON están en UTC.</p>
+  <p>El escenario creó dos proveedores y una solicitud con dos ofertas de $1,000. La comparación devolvió ambos IDs; se eligió la oferta B, se reabrió la solicitud y después se eligió la oferta A. El historial conservó los tres eventos. Una oferta de otra solicitud produjo HTTP 409.</p>
 '''
 
 items = [
     ('Consultar historial de costos', '01_historial.png', 'Historial de las dos cotizaciones y separación de cargos adicionales.'),
     ('Rechazar cotización de otra solicitud', '02_error_409.png', 'Caso de error: la cotización pertenece a una solicitud distinta.'),
     ('Seleccionar manualmente la oferta B', '03_seleccion.png', 'La oferta B se seleccionó manualmente y la solicitud quedó cerrada.'),
+    ('Reabrir solicitud', '05_reapertura.png', 'La solicitud se reabrió y se conservó la decisión anterior.'),
+    ('Cambiar selección a la oferta A', '06_cambio.png', 'La nueva selección quedó registrada sin borrar el historial.'),
     ('Consultar decisión persistida', '04_persistencia.png', 'Consulta posterior de la solicitud y de la selección guardada.'),
 ]
 for label, filename, caption in items:
@@ -121,9 +126,9 @@ for label, filename, caption in items:
 
 section += '''
   <h3>10.6 Pruebas, problemas y decisiones</h3>
-  <p>La compilación TypeScript pasó y se ejecutaron 20 pruebas automatizadas sin fallos ni omisiones, con MongoDB disponible. Cubren precios, empate, validación de IDs, solicitudes inexistentes, historial vacío, orden y costo unitario, selección, pertenencia, cierre y dos selecciones simultáneas. El flujo registrado también comprobó una oferta rechazada después del cierre y verificó el documento persistido en MongoDB.</p>
+  <p>La compilación TypeScript pasó y se ejecutaron 22 pruebas automatizadas sin fallos ni omisiones, con MongoDB disponible. Cubren precios, empate, validación de IDs, solicitudes inexistentes, historial vacío, orden y costo unitario, selección, pertenencia, cierre, dos selecciones simultáneas, reapertura y conservación del historial. El flujo registrado también comprobó una oferta rechazada después del cierre y verificó el documento persistido en MongoDB.</p>
   <p>En Windows el comando anterior de pruebas dependía de que el shell expandiera <code>tests/*.test.ts</code>; se sustituyó por un lanzador Node que enumera los archivos, sin añadir dependencias. Durante la revisión se identificó un límite de concurrencia: la selección es atómica frente a otra selección, pero el alta de una oferta y el cierre de la solicitud son operaciones separadas. Si ocurren simultáneamente podría registrarse una oferta durante el cierre. Se requiere resolver y probar ese caso antes de un uso concurrente real.</p>
-  <p>Las dudas y opciones escogidas por defecto se registran en <code>docs/DECISIONES_ENTREGABLE_2.md</code>: reapertura de solicitudes, historial de cálculos de venta, estimación y filtros de productos. Estos últimos permanecen pendientes hasta definir el frontend, por decisión del estudiante.</p>
+  <p>Las dudas y decisiones se registran en <code>docs/DECISIONES_ENTREGABLE_2.md</code>: el estudiante eligió permitir reaperturas; quedan para revisión el historial de cálculos de venta, la estimación y los filtros de productos. Estos últimos permanecen pendientes hasta definir el frontend, por decisión del estudiante.</p>
 
   <h2>11. Conclusión parcial y trabajo pendiente</h2>
   <p>El backend demuestra un avance funcional desde la base del Entregable 1: el comprador consulta el historial, compara ofertas y registra su elección manual para cerrar la solicitud. Las funcionalidades nuevas persisten información y cuentan con evidencia de éxito y de error.</p>

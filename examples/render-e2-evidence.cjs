@@ -13,6 +13,8 @@ const wanted = [
   ['Rechazar cotización de otra solicitud', '02_error_409.png'],
   ['Seleccionar manualmente la oferta B', '03_seleccion.png'],
   ['Consultar decisión persistida', '04_persistencia.png'],
+  ['Reabrir solicitud', '05_reapertura.png'],
+  ['Cambiar selección a la oferta A', '06_cambio.png'],
 ];
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 

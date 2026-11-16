@@ -29,11 +29,18 @@ const requestItem = new Schema({
   quantity: { type: Number, required: true, min: 0.001 },
 }, { _id: false });
 
+const decisionEvent = new Schema({
+  action: { type: String, enum: ['selected', 'reopened'], required: true },
+  quoteId: { type: Schema.Types.ObjectId, ref: 'Quote', default: undefined },
+  at: { type: Date, required: true },
+}, { _id: false });
+
 export const QuoteRequest = mongoose.model('QuoteRequest', new Schema({
   title: { type: String, required: true, trim: true },
   items: { type: [requestItem], required: true, validate: [(v: unknown[]) => v.length > 0, 'Se requiere al menos un producto'] },
   status: { type: String, enum: ['open', 'closed'], default: 'open' },
   selectedQuoteId: { type: Schema.Types.ObjectId, ref: 'Quote', default: undefined },
+  decisionHistory: { type: [decisionEvent], default: [] },
 }, { timestamps: true }));
 
 const quoteItem = new Schema({

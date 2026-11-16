@@ -44,7 +44,11 @@ test('selecciona manualmente una cotización y responde la solicitud actualizada
   assert.equal(response.body.selectedQuoteId, quoteId);
   assert.equal(response.body.title, 'Compra');
   assert.deepEqual(filter, { _id: requestId, status: 'open' });
-  assert.deepEqual(update, { $set: { status: 'closed', selectedQuoteId: quoteId } });
+  assert.deepEqual(update?.$set, { status: 'closed', selectedQuoteId: quoteId });
+  const entry = (update?.$push as { decisionHistory: { action: string; quoteId: string; at: Date } }).decisionHistory;
+  assert.equal(entry.action, 'selected');
+  assert.equal(entry.quoteId, quoteId);
+  assert.ok(entry.at instanceof Date);
 });
 
 test('rechaza con 400 identificadores inválidos o ausentes', async () => {
@@ -260,4 +264,37 @@ test('las solicitudes existentes siguen sin el campo opcional de selección', as
 
   assert.equal(stored?.status, 'open');
   assert.equal(Object.prototype.hasOwnProperty.call(stored, 'selectedQuoteId'), false);
+});
+
+test('reabre una solicitud y conserva el historial al cambiar la cotización elegida', async t => {
+  if (!connected) return t.skip('MongoDB no disponible en 127.0.0.1:27017');
+  const { quoteRequest, quotes } = await seedScenario([100, 110]);
+  assert.equal((await selectQuote(quoteRequest.id, { quoteId: quotes[0].id })).status, 200);
+
+  const reopened = await request(apiApp).post(`/api/quote-requests/${quoteRequest.id}/reopen`);
+  assert.equal(reopened.status, 200);
+  assert.equal(reopened.body.status, 'open');
+  assert.equal(reopened.body.selectedQuoteId, undefined);
+  assert.equal((await request(apiApp).post(`/api/quote-requests/${quoteRequest.id}/reopen`)).status, 409);
+
+  const changed = await selectQuote(quoteRequest.id, { quoteId: quotes[1].id });
+  assert.equal(changed.status, 200);
+  const stored = await QuoteRequest.findById(quoteRequest.id).lean();
+  assert.equal(stored?.status, 'closed');
+  assert.equal(String(stored?.selectedQuoteId), quotes[1].id);
+  assert.deepEqual(stored?.decisionHistory.map(event => event.action), ['selected', 'reopened', 'selected']);
+  assert.deepEqual(stored?.decisionHistory.map(event => String(event.quoteId)), [quotes[0].id, quotes[0].id, quotes[1].id]);
+  assert.ok(stored?.decisionHistory.every(event => event.at instanceof Date));
+});
+
+test('valida errores y conserva la cotización de una solicitud cerrada antes del historial', async t => {
+  if (!connected) return t.skip('MongoDB no disponible en 127.0.0.1:27017');
+  assert.equal((await request(apiApp).post('/api/quote-requests/invalido/reopen')).status, 400);
+  assert.equal((await request(apiApp).post(`/api/quote-requests/${new mongoose.Types.ObjectId()}/reopen`)).status, 404);
+  const { quoteRequest, quotes } = await seedScenario([100]);
+  await QuoteRequest.collection.updateOne({ _id: quoteRequest._id }, { $set: { status: 'closed', selectedQuoteId: new mongoose.Types.ObjectId(quotes[0].id) }, $unset: { decisionHistory: '' } });
+  const response = await request(apiApp).post(`/api/quote-requests/${quoteRequest.id}/reopen`);
+  assert.equal(response.status, 200);
+  assert.equal(response.body.decisionHistory[0].action, 'reopened');
+  assert.equal(response.body.decisionHistory[0].quoteId, quotes[0].id);
 });

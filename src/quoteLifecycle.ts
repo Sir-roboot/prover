@@ -25,10 +25,36 @@ router.post('/:id/selection', asyncRoute(async (req, res) => {
   // Actualización condicional atómica: solo una selección puede cerrar la solicitud.
   const updated = await QuoteRequest.findOneAndUpdate(
     { _id: request._id, status: 'open' },
-    { $set: { status: 'closed', selectedQuoteId: quote._id } },
+    {
+      $set: { status: 'closed', selectedQuoteId: quote._id },
+      $push: { decisionHistory: { action: 'selected', quoteId: quote._id, at: new Date() } },
+    },
     { new: true, runValidators: true },
   );
   if (!updated) throw httpError(409, 'La solicitud ya fue cerrada por otra selección');
+  res.json(updated);
+}));
+
+// Reabrir no envía ni cancela pedidos: solo permite corregir la decisión interna.
+router.post('/:id/reopen', asyncRoute(async (req, res) => {
+  const { id } = req.params;
+  requireId(id);
+  const request = await QuoteRequest.findById(id);
+  if (!request) throw httpError(404, 'Solicitud no encontrada');
+  if (request.status !== 'closed') throw httpError(409, 'La solicitud ya está abierta');
+
+  const previousQuote = request.selectedQuoteId;
+  const event = {
+    action: 'reopened' as const,
+    ...(previousQuote ? { quoteId: previousQuote } : {}),
+    at: new Date(),
+  };
+  const updated = await QuoteRequest.findOneAndUpdate(
+    { _id: request._id, status: 'closed', selectedQuoteId: previousQuote ?? null },
+    { $set: { status: 'open' }, $unset: { selectedQuoteId: 1 }, $push: { decisionHistory: event } },
+    { new: true, runValidators: true },
+  );
+  if (!updated) throw httpError(409, 'La solicitud cambió; vuelve a consultarla');
   res.json(updated);
 }));
 

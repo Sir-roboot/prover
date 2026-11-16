@@ -27,7 +27,8 @@ Para compilar: `npm run build`; para ejecutar el compilado: `npm start`; para la
 7. `GET /api/quote-requests/<id solicitud>/comparison` ordena ofertas por total y muestra condiciones. `lowestPriceQuoteIds` contiene los IDs de todas las ofertas con el precio mínimo, o una lista vacía si no hay ofertas. Si hay empate, el usuario decide considerando las condiciones.
 8. `GET /api/products/<id producto>/quote-history` devuelve los costos unitarios capturados en cotizaciones, ordenados desde la más reciente, con proveedor, solicitud y cargos adicionales a nivel de cotización. No infiere impuestos por partida.
 9. `POST /api/quote-requests/<id solicitud>/selection` con `{"quoteId":"<id cotización>"}` registra la elección manual y cierra la solicitud. Devuelve la solicitud actualizada con `selectedQuoteId` y `status: "closed"`. Responde 400 por IDs inválidos, 404 si no existe la solicitud o la oferta y 409 si la oferta pertenece a otra solicitud o la solicitud ya estaba cerrada. No selecciona automáticamente la oferta más barata.
-10. `GET /api/quote-requests/<id solicitud>` permite verificar la decisión persistida. En una solicitud cerrada los intentos posteriores de registrar ofertas se rechazan con 409.
+10. `POST /api/quote-requests/<id solicitud>/reopen` reabre una solicitud cerrada y retira la selección activa para permitir elegir otra cotización. Devuelve 400 si el ID es inválido, 404 si la solicitud no existe y 409 si ya está abierta o cambió durante la operación.
+11. `GET /api/quote-requests/<id solicitud>` permite verificar la decisión actual y `decisionHistory`, con las selecciones y reaperturas y sus fechas. La reapertura no envía ni cancela pedidos a proveedores; aún no hay identidad de usuario para atribuir los eventos. En una solicitud cerrada los intentos posteriores de registrar ofertas se rechazan con 409.
 
 El flujo completo de ejemplo y los resultados reales están en `docs/entregable_2/evidencia/requests.json`; el reporte incremental y las capturas están en `docs/entregable_2/`. Para regenerar las peticiones con MongoDB local, compilar y ejecutar `node examples/capture-e2.cjs docs/entregable_2/evidencia/requests.json`. El comando crea y conserva una base de datos de ejemplo con nombre único; no utiliza datos reales. Regenerar las capturas requiere la instalación de Playwright y Microsoft Edge disponible en el espacio de trabajo original.
 
@@ -39,7 +40,7 @@ El flujo completo de ejemplo y los resultados reales están en `docs/entregable_
 
 Esta versión está pensada para demostración local de una sola empresa. Aún no hay autenticación ni aislamiento entre empresas: no debe exponerse públicamente como servicio real. Google Auth, API REST externa, sockets, almacenamiento de archivos en la nube, ampliación de pruebas de integración, CI/CD y despliegue permanecen pendientes para el proyecto completo. Los impuestos son configurados por el usuario y el cálculo no representa asesoría fiscal.
 
-La selección se protege contra dos decisiones simultáneas mediante una actualización condicional. El registro de una oferta y el cierre se hacen en operaciones separadas: si ocurren exactamente al mismo tiempo, todavía puede existir una carrera; debe resolverse antes de un uso concurrente real. No hay reapertura ni cambio de una selección cerrada.
+La selección se protege contra dos decisiones simultáneas mediante una actualización condicional. El registro de una oferta y el cierre se hacen en operaciones separadas: si ocurren exactamente al mismo tiempo, todavía puede existir una carrera; debe resolverse antes de un uso concurrente real.
 
 ## Uso de IA
 
