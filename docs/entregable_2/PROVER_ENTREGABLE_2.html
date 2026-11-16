@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>PROVEr · Entregable 2</title>
+  <style>
+    @page { size: letter; margin: 17mm 16mm 17mm 16mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #1b2930; font-family: Aptos, Calibri, Arial, sans-serif; font-size: 10pt; line-height: 1.42; }
+    h1, h2, h3 { color: #123f44; line-height: 1.18; break-after: avoid; }
+    h1 { font-size: 28pt; margin: 0 0 8mm; }
+    h2 { font-size: 16pt; margin: 9mm 0 3mm; border-bottom: 1px solid #b6c9c8; padding-bottom: 2mm; }
+    h3 { font-size: 11pt; margin: 5mm 0 2mm; }
+    p { margin: 0 0 3mm; }
+    ul { margin: 2mm 0 4mm; padding-left: 6mm; }
+    li { margin-bottom: 1.5mm; }
+    table { width: 100%; border-collapse: collapse; font-size: 8.7pt; margin: 3mm 0 5mm; break-inside: auto; }
+    th, td { border: 1px solid #cedbd9; padding: 2.2mm; vertical-align: top; }
+    th { background: #e7f0ee; color: #123f44; text-align: left; }
+    tr { break-inside: avoid; }
+    code { font-family: Consolas, monospace; font-size: 8.5pt; }
+    .cover { min-height: 244mm; display: flex; flex-direction: column; justify-content: space-between; break-after: page; }
+    .eyebrow { color: #487278; text-transform: uppercase; letter-spacing: 1.5px; font-weight: bold; }
+    .subtitle { color: #315b62; font-size: 16pt; margin-bottom: 12mm; }
+    .cover-box { border-left: 5px solid #167c75; padding: 6mm 8mm; background: #eff6f4; }
+    .muted { color: #5b6b70; }
+    .notice { border: 1px solid #d9a94f; background: #fff8e9; padding: 3mm 4mm; margin: 4mm 0; }
+    .diagram { border: 1px solid #b6c9c8; background: #f5f9f8; padding: 4mm; margin: 3mm 0 5mm; font-family: Consolas, monospace; font-size: 8.2pt; white-space: pre-wrap; line-height: 1.45; break-inside: avoid; }
+    .http-evidence { border: 1px solid #b6c9c8; background: #f5f9f8; padding: 3mm; margin: 2mm 0 5mm; font-family: Consolas, monospace; font-size: 7.5pt; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.35; }
+    .tag { display: inline-block; background: #e7f0ee; color: #14564f; border-radius: 3px; padding: 0.5mm 2mm; font-size: 8pt; font-weight: bold; }
+    .small { font-size: 8.5pt; }
+    .page-break { break-before: page; }
+    .footer-note { margin-top: 7mm; color: #617074; font-size: 8pt; }
+  
+    .e2-code { border: 1px solid #b6c9c8; background: #f5f9f8; padding: 3mm; margin: 2mm 0 5mm; font: 7.8pt/1.35 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    figure.e2 { margin: 4mm 0 7mm; break-inside: avoid; }
+    figure.e2 img { display: block; width: auto; max-width: 100%; max-height: 210mm; margin: 0 auto; }
+    figure.e2 figcaption { margin-top: 2mm; color: #5b6b70; font-size: 8pt; }
+  </style>
+</head>
+<body>
+  <section class="cover">
+    <div>
+      <p class="eyebrow">ITESO · Tecnologías de desarrollo en el servidor</p>
+      <h1>PROVEr</h1>
+      <p class="subtitle">Sistema de apoyo a compras, proveedores y cotizaciones para PYMEs</p>
+      <div class="cover-box">
+        <p><strong>Proyecto integrador · Entregable 2 de 4</strong></p>
+        <p>Avance funcional del producto</p>
+        <p class="muted">Documento incremental · Versión intermedia del backend</p>
+      </div>
+    </div>
+    <div>
+      <p><strong>Integrante:</strong> Santiago Ortiz Soto</p>
+      <p><strong>Grupo:</strong> O2026_ESI3944O</p>
+      <p><strong>Periodo:</strong> Otoño 2026</p>
+      <p><strong>Fecha:</strong> 15 de noviembre de 2026</p>
+    </div>
+  </section>
+
+  <div class="notice"><strong>Actualización del Entregable 2:</strong> se conserva la información previa y se añaden selección manual de cotización, cierre de solicitud e historial de costos. El código de esta actualización y sus commits están preparados localmente para revisión; todavía no se ha publicado el avance nuevo.</div>
+  <h2>1. Descripción general</h2>
+  <h3>1.1 Problema y usuarios</h3>
+  <p>Pequeños negocios que revenden productos o dependen de insumos de terceros reciben precios y condiciones por medios dispersos: correo, archivos PDF, hojas de cálculo, fotografías de tickets, mensajes, llamadas o visitas del repartidor. Esto dificulta conservar un historial, comparar proveedores para un pedido y calcular un precio de venta consistente.</p>
+  <p>PROVEr centraliza esa información para el <strong>encargado de compras o dueño</strong> y los <strong>trabajadores autorizados</strong> que preparan pedidos o registran cotizaciones. Como casos ilustrativos se usarán una abarrotera y una licorería; el diseño no depende de un giro específico. Los proveedores son actores externos y no necesitan adoptar PROVEr ni cambiar su forma de vender.</p>
+  <h3>1.2 Propósito, alcance y justificación</h3>
+  <p>El propósito es que una PYME pueda saber cuánto costaría abastecerse, cómo han cambiado los precios ofrecidos y qué precio de venta sugerir según reglas que ella misma configura. La decisión de compra permanece en manos del usuario: el sistema muestra datos comparables y una recomendación explicable.</p>
+  <p>La primera versión implementada cubre un catálogo de proveedores, un catálogo de productos con reglas de precio y el registro y comparación de cotizaciones para un mismo pedido. Permite capturar manualmente la información recibida por cualquier canal y conservar un documento adjunto como evidencia. No incluye inventario ni pretende determinar automáticamente obligaciones fiscales. El usuario indica impuestos y porcentajes de ganancia aplicables por departamento o producto.</p>
+  <p>La propuesta es útil incluso si un proveedor solo vende mediante su aplicación o si un repartidor levanta el pedido en persona: PROVEr funciona como registro y apoyo a la decisión del comprador. A futuro podría automatizar la importación de CSV/Excel y la lectura de mensajes, PDFs o fotografías cuando el canal y la calidad de los datos lo permitan.</p>
+  <div class="notice"><strong>Estado verificado:</strong> se compilaron las fuentes, pasaron dos pruebas de cálculo y se ejecutaron con MongoDB los flujos de proveedores, productos/precios y cotizaciones. El código está publicado en el repositorio público indicado en la sección 8.</div>
+
+  <h2>2. Relación con los requisitos del curso</h2>
+  <table>
+    <thead><tr><th>Requisito</th><th>Cómo lo cubrirá PROVEr</th><th>Feature / momento</th></tr></thead>
+    <tbody>
+      <tr><td>Node.js, Express, TypeScript y API REST</td><td>Rutas HTTP para proveedores, productos, solicitudes y cotizaciones; JSON y códigos HTTP documentados.</td><td>Las tres features · primera entrega</td></tr>
+      <tr><td>MVC, persistencia y llaves</td><td>Express maneja HTTP; los modelos Mongoose persisten proveedores, departamentos, productos, solicitudes y cotizaciones; un servicio separado calcula precios. Los ObjectId relacionan las entidades. La separación de rutas y controladores se ampliará después.</td><td>Base funcional actual</td></tr>
+      <tr><td>Dos CRUD completos por integrante, además de usuarios</td><td>Al trabajar una sola persona, se implementaron crear, leer, actualizar y eliminar proveedores y productos.</td><td>Proveedores y productos</td></tr>
+      <tr><td>Tres entidades persistidas, además de usuarios</td><td>Como mínimo: proveedores, productos y cotizaciones; las solicitudes permiten agrupar ofertas comparables.</td><td>Modelo de datos</td></tr>
+      <tr><td>Autenticación y autorización</td><td>Identidad de trabajador/administrador y separación de datos por empresa; Google Auth como requisito del proyecto completo.</td><td>Etapa posterior</td></tr>
+      <tr><td>API REST externa</td><td>Integración futura con un servicio externo útil al flujo de compras, por definir y documentar antes de implementarlo.</td><td>Etapa posterior</td></tr>
+      <tr><td>Sockets y archivos en la nube</td><td>Avisos en tiempo real sobre nuevas cotizaciones y resguardo de documentos de proveedores en almacenamiento externo.</td><td>Etapas posteriores</td></tr>
+      <tr><td>Pruebas y calidad</td><td>Pruebas automatizadas de cálculo, comparación, selección e historial, incluyendo integración con MongoDB; quedan pendientes más reglas y cobertura para el proyecto completo.</td><td>Unitarias e integración local</td></tr>
+      <tr><td>Configuración, CI/CD y despliegue</td><td>Existe <code>.env.example</code>, README y configuración Docker para MongoDB. El pipeline y hosting se incorporarán después.</td><td>Base inicial y etapas posteriores</td></tr>
+    </tbody>
+  </table>
+  <p class="small">La guía del curso establece el alcance del proyecto completo. La consigna específica del Entregable 1 exige, además de esta documentación, tres features ya funcionales y demostrables.</p>
+
+  <h2>3. Arquitectura general</h2>
+  <p>El backend usa Node.js, Express y TypeScript. El cliente de esta entrega es una herramienta HTTP; la interfaz web se desarrollará después. Mongoose almacena los datos en MongoDB. El cálculo de precios está separado de las rutas HTTP. La estructura actual es una base MVC simplificada: las rutas originales permanecen en <code>app.ts</code> y los flujos nuevos se agrupan en routers separados. Las integraciones externas se agregarán sin cambiar el modelo central de cotizaciones.</p>
+  <div class="diagram">Trabajador / administrador (cliente HTTP; interfaz web futura)
+                         │ request JSON / archivo
+                         ▼
+       Express: rutas → controladores → servicios/reglas
+                              │                │
+             ┌────────────────┼────────────────┼────────────────┐
+             ▼                ▼                ▼                ▼
+       Proveedores       Productos       Solicitudes       Cotizaciones
+                        + precios         de compra        + comparación
+             └────────────────┴────────────────┴────────────────┘
+                                      │ modelos Mongoose y ObjectId
+                                      ▼
+                                   MongoDB
+
+  Extensiones futuras: Google Auth · almacenamiento en nube · correo/
+  integración externa · notificaciones Socket.IO · pruebas y CI/CD</div>
+  <h3>3.1 Datos y relaciones principales</h3>
+  <table>
+    <thead><tr><th>Entidad</th><th>Datos esenciales</th><th>Relación</th></tr></thead>
+    <tbody>
+      <tr><td>Organización (futura)</td><td>Nombre y configuración general.</td><td>Permitirá separar datos de varias PYMEs; no existe en la primera versión.</td></tr>
+      <tr><td>Proveedor</td><td>Nombre, contacto y canal habitual.</td><td>Puede emitir muchas cotizaciones.</td></tr>
+      <tr><td>Departamento</td><td>Nombre, impuestos y método/porcentaje de ganancia por defecto.</td><td>Agrupa productos.</td></tr>
+      <tr><td>Producto</td><td>Nombre, unidad, departamento obligatorio y reglas propias opcionales.</td><td>Refiere a un departamento.</td></tr>
+      <tr><td>Solicitud de compra</td><td>Lista de productos, cantidades, fecha y estado.</td><td>Agrupa las ofertas que se compararán.</td></tr>
+      <tr><td>Cotización</td><td>Proveedor, solicitud, partidas, importes, condiciones, fecha y referencia al adjunto.</td><td>Refiere a una solicitud y a un proveedor.</td></tr>
+    </tbody>
+  </table>
+  <p>El impuesto y método de ganancia definidos directamente en un producto prevalecen sobre los de su departamento. El precio sugerido se calcula al consultar, con desglose; aún no se guarda un historial de esos cálculos. En la cotización se registra el costo unitario informado por el usuario y, por separado, los cargos adicionales. El usuario debe ingresar importes comparables, pues esta versión no interpreta impuestos incluidos en documentos del proveedor.</p>
+  <p>Para un costo base <code>C</code> y porcentaje <code>p</code>: <strong>recargo sobre costo</strong> = <code>C × (1 + p)</code>; <strong>margen sobre venta</strong> = <code>C ÷ (1 − p)</code>, con <code>0 ≤ p &lt; 1</code>. Después se desglosan los impuestos de venta configurados por el usuario. Ejemplo ilustrativo con costo de $100 y 30 %: $130 con recargo o $142.86 con margen, ambos antes de impuestos.</p>
+  <h3>3.2 Estructura actual del repositorio</h3>
+  <div class="diagram">proveedor_cotiza_s11/
+  src/
+    app.ts          # Rutas, controladores HTTP y manejo de errores
+    models.ts       # Esquemas Mongoose y relaciones
+    pricing.ts      # Regla de negocio de precios
+    priceHistory.ts # Historial de costos cotizados
+    quoteLifecycle.ts # Selección de oferta y cierre
+    server.ts       # Conexión a MongoDB e inicio de Express
+  tests/            # Pruebas unitarias e integración
+  examples/         # CSV de ejemplo para adjuntar
+  README.md         # Instalación y flujo de demostración
+  .env.example      # Variables de entorno sin secretos
+  docker-compose.yml</div>
+
+  <h2>4. Features de la primera entrega</h2>
+  <table>
+    <thead><tr><th>Feature</th><th>WHY: necesidad</th><th>WHAT: flujo implementado</th><th>Estado actual</th></tr></thead>
+    <tbody>
+      <tr><td><strong>1. Proveedores</strong></td><td>Unificar contactos y formas de compra que hoy están dispersos.</td><td>Crear, listar, consultar, editar y eliminar proveedores; registrar canal de contacto.</td><td>Funcional: creación 201 verificada.</td></tr>
+      <tr><td><strong>2. Productos y precios</strong></td><td>Calcular precios de venta de forma consistente y entendible.</td><td>CRUD de productos; configurar reglas por departamento o producto; mostrar desglose de precio sugerido.</td><td>Funcional: creación 201 y cálculo 200 verificados.</td></tr>
+      <tr><td><strong>3. Cotizaciones y comparación</strong></td><td>Comparar ofertas recibidas por distintos medios y conservar su historial.</td><td>Crear solicitud de compra; capturar ofertas y adjuntos; comparar totales y condiciones para esa solicitud.</td><td>Funcional: dos ofertas 201, comparación 200 y adjunto 200 verificados.</td></tr>
+    </tbody>
+  </table>
+  <p>La comparación muestra precio total, cargos adicionales, plazo de entrega y forma de pago. Señala todas las ofertas con el menor precio, sin decidir entre las que empatan; el usuario elige tras revisar las condiciones. En el Entregable 2 la API registra esa elección y cierra la solicitud. Los adjuntos se guardan localmente en <code>uploads/</code> con límite de 5 MB; el almacenamiento en la nube queda para entregas posteriores.</p>
+
+  <h2>5. Recorridos de requests implementados</h2>
+  <h3>5.1 Registrar un proveedor</h3>
+  <div class="diagram">Cliente → POST /api/suppliers { name, contact, channel }
+→ Express / controlador HTTP → modelo Supplier → MongoDB
+→ respuesta 201 { _id, name, contact, channel } → cliente
+Errores: 400 datos inválidos.</div>
+  <h3>5.2 Obtener precio sugerido para un producto</h3>
+  <div class="diagram">Cliente → GET /api/products/:id/price?cost=100
+→ Express / controlador HTTP (valida ID y costo) → servicio de precios
+→ modelos Product y Department → MongoDB (lee reglas y precedencia)
+→ calcula recargo o margen; desglosa impuestos configurados
+→ respuesta 200 { cost, method, rate, profit, subtotal, taxes, finalPrice }
+→ cliente. Errores previstos: 400 entrada inválida; 404 producto inexistente.</div>
+  <h3>5.3 Registrar y comparar cotizaciones</h3>
+  <div class="diagram">Cliente → POST /api/quote-requests/:id/quotes { supplierId, items,
+          deliveryDays, paymentTerms, extraCharges }
+→ Express / controlador HTTP (verifica solicitud, proveedor y partidas)
+→ modelos Quote/QuoteRequest → MongoDB
+→ respuesta 201 { _id, requestId, supplierId, total, ... } → cliente
+
+Cliente → GET /api/quote-requests/:id/comparison
+→ Express / controlador HTTP → modelos Quote/QuoteRequest → MongoDB
+→ respuesta 200 { requestId, quotes, lowestPriceQuoteIds } → cliente
+Errores: 400 datos inválidos; 404 referencia inexistente;
+409 solicitud cerrada.</div>
+
+  <h2>6. API implementada</h2>
+  <p>Los endpoints siguientes están implementados. La evidencia de la sección 7 muestra respuestas observadas de los flujos principales.</p>
+  <table>
+    <thead><tr><th>Método</th><th>Endpoint</th><th>Propósito</th><th>Request</th><th>Response / HTTP</th></tr></thead>
+    <tbody>
+      <tr><td>POST</td><td><code>/api/suppliers</code></td><td>Crear proveedor.</td><td>JSON: nombre, contacto, canal.</td><td>Proveedor; 201, 400.</td></tr>
+      <tr><td>GET</td><td><code>/api/suppliers</code></td><td>Listar proveedores.</td><td>Sin cuerpo.</td><td>Lista; 200.</td></tr>
+      <tr><td>GET</td><td><code>/api/suppliers/:id</code></td><td>Consultar proveedor.</td><td>ID en ruta.</td><td>Proveedor; 200, 404.</td></tr>
+      <tr><td>PATCH</td><td><code>/api/suppliers/:id</code></td><td>Editar proveedor.</td><td>Campos modificados.</td><td>Proveedor; 200, 400, 404.</td></tr>
+      <tr><td>DELETE</td><td><code>/api/suppliers/:id</code></td><td>Eliminar proveedor.</td><td>ID en ruta.</td><td>Sin cuerpo; 204, 404, 409 si tiene historial que debe conservarse.</td></tr>
+      <tr><td>POST</td><td><code>/api/departments</code></td><td>Crear departamento y regla de precios.</td><td>Nombre y pricing: method, rate, taxes.</td><td>Departamento; 201, 400, 409.</td></tr>
+      <tr><td>GET</td><td><code>/api/departments</code></td><td>Listar departamentos.</td><td>Sin cuerpo.</td><td>Lista; 200.</td></tr>
+      <tr><td>PATCH</td><td><code>/api/departments/:id</code></td><td>Editar regla.</td><td>Nombre o pricing.</td><td>Departamento; 200, 400, 404.</td></tr>
+      <tr><td>POST</td><td><code>/api/products</code></td><td>Crear producto.</td><td>Nombre, unidad, departamento y reglas opcionales.</td><td>Producto; 201, 400, 404.</td></tr>
+      <tr><td>GET</td><td><code>/api/products</code></td><td>Listar productos.</td><td>Sin cuerpo; filtros por definir.</td><td>Lista; 200.</td></tr>
+      <tr><td>GET</td><td><code>/api/products/:id</code></td><td>Consultar producto.</td><td>ID en ruta.</td><td>Producto; 200, 404.</td></tr>
+      <tr><td>PATCH</td><td><code>/api/products/:id</code></td><td>Editar producto.</td><td>Campos modificados.</td><td>Producto; 200, 400, 404.</td></tr>
+      <tr><td>DELETE</td><td><code>/api/products/:id</code></td><td>Eliminar producto.</td><td>ID en ruta.</td><td>Sin cuerpo; 204, 404, 409 si hay historial que conservar.</td></tr>
+      <tr><td>GET</td><td><code>/api/products/:id/price</code></td><td>Calcular precio.</td><td>Query: costo.</td><td>Desglose; 200, 400, 404.</td></tr>
+      <tr><td>POST</td><td><code>/api/quote-requests</code></td><td>Crear solicitud.</td><td>Productos y cantidades.</td><td>Solicitud; 201, 400.</td></tr>
+      <tr><td>GET</td><td><code>/api/quote-requests</code></td><td>Listar solicitudes.</td><td>Sin cuerpo.</td><td>Lista; 200.</td></tr>
+      <tr><td>GET</td><td><code>/api/quote-requests/:id</code></td><td>Consultar solicitud.</td><td>ID en ruta.</td><td>Solicitud; 200, 400, 404.</td></tr>
+      <tr><td>POST</td><td><code>/api/quote-requests/:id/quotes</code></td><td>Registrar oferta.</td><td>Proveedor, partidas y condiciones.</td><td>Cotización; 201, 400, 404, 409.</td></tr>
+      <tr><td>GET</td><td><code>/api/quote-requests/:id/comparison</code></td><td>Comparar ofertas.</td><td>ID de solicitud.</td><td>Comparación; 200, 404.</td></tr>
+      <tr><td>POST</td><td><code>/api/quotes/:id/attachment</code></td><td>Adjuntar comprobante.</td><td>multipart/form-data: file.</td><td>Nombre de archivo; 200, 400, 404.</td></tr>
+      <tr><td>GET</td><td><code>/api/quotes/:id/attachment</code></td><td>Descargar comprobante.</td><td>ID de cotización.</td><td>Archivo; 200, 404.</td></tr>
+    </tbody>
+  </table>
+  <p><code>GET /api/health</code> devuelve <code>{"status":"ok"}</code> con 200. La identidad de empresa y los permisos se incorporarán con autenticación; esta versión es una demostración local de una sola empresa.</p>
+  <h3>6.1 Extracto de respuesta observada</h3>
+  <p>Extracto de <code>GET /api/products/6ad19c0dff99843bb2c2308d/price?cost=100</code>, con recargo de 30 % y un impuesto de ejemplo configurado por el usuario:</p>
+  <div class="diagram">HTTP 200 OK
+{
+  "source": "department",
+  "cost": 100,
+  "method": "markup",
+  "rate": 0.30,
+  "profit": 30,
+  "subtotal": 130,
+  "taxes": [{ "name": "Impuesto de ejemplo", "rate": 0.16, "amount": 20.8 }],
+  "finalPrice": 150.8
+}</div>
+
+  <h2>7. Evidencia de funcionamiento</h2>
+  <p>La siguiente tabla conserva extractos y resúmenes de una ejecución anterior del backend local conectado a MongoDB mediante Docker. No son transcripciones completas. Los intercambios completos de una ejecución posterior se presentan en la sección 7.1.</p>
+  <table>
+    <thead><tr><th>Feature</th><th>Request ejecutado</th><th>Response y estado observados</th></tr></thead>
+    <tbody>
+      <tr><td>Proveedores</td><td><code>POST /api/suppliers</code><br><code>{"name":"Distribuidora Centro 27ef48","contact":"compras@ejemplo.mx","channel":"correo"}</code></td><td><strong>201 Created</strong><br><code>{"_id":"6ad19c0dff99843bb2c23086","name":"Distribuidora Centro 27ef48","channel":"correo",...}</code></td></tr>
+      <tr><td>Productos y precios</td><td><code>POST /api/products</code> creó “Bebida 1 L 27ef48” con <code>departmentId</code> de “Bebidas 27ef48”.<br><code>GET /api/products/6ad19c0dff99843bb2c2308d/price?cost=100</code></td><td><strong>201 Created</strong> (producto) y <strong>200 OK</strong> (cálculo).<br><code>{"cost":100,"method":"markup","rate":0.3,"profit":30,"subtotal":130,"taxes":[{"amount":20.8}],"finalPrice":150.8}</code></td></tr>
+      <tr><td>Cotizaciones</td><td><code>POST /api/quote-requests</code> creó “Compra semanal 27ef48” por 10 piezas. Dos <code>POST /api/quote-requests/6ad19c0dff99843bb2c23092/quotes</code> registraron ofertas de distintos proveedores. <code>GET /api/quote-requests/6ad19c0dff99843bb2c23092/comparison</code>.</td><td><strong>201 Created</strong> solicitud, <strong>201 Created</strong> por oferta y <strong>200 OK</strong> comparación. Ambas ofertas totalizaron $1,000; una ofreció 1 día de entrega y pago a 7 días, la otra 2 días y contado. El resultado devolvió ambas ofertas ordenadas y el ID <code>6ad19c0dff99843bb2c2309a</code> como primera opción en el empate por precio.</td></tr>
+    </tbody>
+  </table>
+  <p>La prueba anterior refleja el comportamiento original. Posteriormente, la comparación se modificó para devolver todos los identificadores con el precio mínimo y dejar la elección al usuario.</p>
+  <p>Como evidencia adicional, <code>POST /api/quotes/6ad19c0dff99843bb2c2309a/attachment</code> con un CSV de ejemplo devolvió <strong>200 OK</strong>; su descarga con GET devolvió <strong>200 OK</strong> y 50 bytes. Se verificó el CRUD de productos con <strong>201, 200, 200 y 204</strong>, así como el margen configurado en el producto: costo $100, subtotal $142.86. Las dos pruebas automatizadas de recargo y margen pasaron; la compilación TypeScript terminó sin errores.</p>
+  <div class="notice"><strong>Tipo de evidencia:</strong> la tabla anterior presenta extractos y resúmenes históricos. La sección siguiente contiene peticiones y respuestas completas de una nueva ejecución; los adjuntos y el CRUD completo de productos de la tabla anterior no se repitieron en esa captura.</div>
+
+  <!-- EVIDENCIA_HTTP_INICIO -->
+  <h3>7.1 Peticiones y respuestas completas</h3>
+  <p>La siguiente ejecución usó el backend local y MongoDB en Docker con datos de ejemplo y una base independiente. Se muestran la línea y los encabezados de cada petición, su cuerpo cuando existe, el estado y los encabezados de respuesta y el cuerpo completo sin abreviar. Las fechas de los encabezados y del JSON están en UTC.</p>
+  <h3>7.1.1 Crear proveedor A</h3>
+  <p><strong>Petición</strong></p><div class="http-evidence">POST /api/suppliers HTTP/1.1
+
+Host: 127.0.0.1:61003
+
+Accept-Encoding: gzip, deflate
+
+Content-Type: application/json
+
+Content-Length: 80
+
+Connection: close
+
+{&quot;name&quot;:&quot;Distribuidora Centro&quot;,&quot;contact&quot;:&quot;centro@ejemplo.mx&quot;,&quot;channel&quot;:&quot;correo&quot;}</div>
+  <p><strong>Respuesta</strong></p><div class="http-evidence">HTTP/1.1 201 Created
+x-powered-by: Express
+content-type: application/json; charset=utf-8
+content-length: 199
+etag: W/&quot;c7-XaVFojOcSEFrjIdQSl/AG/k1dSM&quot;
+date: Mon, 16 Nov 2026 01:37:39 GMT
+connection: close
+
+{&quot;name&quot;:&quot;Distribuidora Centro&quot;,&quot;contact&quot;:&quot;centro@ejemplo.mx&quot;,&quot;channel&quot;:&quot;correo&quot;,&quot;_id&quot;:&quot;6afa5e633624080fefc76408&quot;,&quot;createdAt&quot;:&quot;2026-11-16T01:37:39.131Z&quot;,&quot;updatedAt&quot;:&quot;2026-11-16T01:37:39.131Z&quot;,&quot;__v&quot;:0}</div>
+  <h3>7.1.2 Crear proveedor B</h3>
+  <p><strong>Petición</strong></p><div class="http-evidence">POST /api/suppliers HTTP/1.1
+
+Host: 127.0.0.1:61011
+
+Accept-Encoding: gzip, deflate
+
+Content-Type: application/json
+
+Content-Length: 81
+
+Connection: close
+
+{&quot;name&quot;:&quot;Distribuidora Norte&quot;,&quot;contact&quot;:&quot;norte@ejemplo.mx&quot;,&quot;channel&quot;:&quot;teléfono&quot;}</div>
+  <p><strong>Respuesta</strong></p><div class="http-evidence">HTTP/1.1 201 Created
+x-powered-by: Express
+content-type: application/json; charset=utf-8
+content-length: 200
+etag: W/&quot;c8-kLr9Wsk2QGY/ktCK7th0qwDeJ2k&quot;
+date: Mon, 16 Nov 2026 01:37:39 GMT
+connection: close
+
+{&quot;name&quot;:&quot;Distribuidora Norte&quot;,&quot;contact&quot;:&quot;norte@ejemplo.mx&quot;,&quot;channel&quot;:&quot;teléfono&quot;,&quot;_id&quot;:&quot;6afa5e633624080fefc7640b&quot;,&quot;createdAt&quot;:&quot;2026-11-16T01:37:39.296Z&quot;,&quot;updatedAt&quot;:&quot;2026-11-16T01:37:39.296Z&quot;,&quot;__v&quot;:0}</div>
+  <h3>7.1.3 Crear departamento</h3>
+  <p><strong>Petición</strong></p><div class="http-evidence">POST /api/departments HTTP/1.1
+
+Host: 127.0.0.1:61013
+
+Accept-Encoding: gzip, deflate
+
+Content-Type: application/json
+
+Content-Length: 112
+
+Connection: close
+
+{&quot;name&quot;:&quot;Bebidas&quot;,&quot;pricing&quot;:{&quot;method&quot;:&quot;markup&quot;,&quot;rate&quot;:0.3,&quot;taxes&quot;:[{&quot;name&quot;:&quot;Impuesto de ejemplo&quot;,&quot;rate&quot;:0.16}]}}</div>
+  <p><strong>Respuesta</strong></p><div class="http-evidence">HTTP/1.1 201 Created
+x-powered-by: Express
+content-type: application/json; charset=utf-8
+content-length: 231
+etag: W/&quot;e7-3huz6YTWaXAEEL1d7FFlepTsrWk&quot;
+date: Mon, 16 Nov 2026 01:37:39 GMT
+connection: close
+
+{&quot;name&quot;:&quot;Bebidas&quot;,&quot;pricing&quot;:{&quot;method&quot;:&quot;markup&quot;,&quot;rate&quot;:0.3,&quot;taxes&quot;:[{&quot;name&quot;:&quot;Impuesto de ejemplo&quot;,&quot;rate&quot;:0.16}]},&quot;_id&quot;:&quot;6afa5e633624080fefc7640d&quot;,&quot;createdAt&quot;:&quot;2026-11-16T01:37:39.309Z&quot;,&quot;updatedAt&quot;:&quot;2026-11-16T01:37:39.309Z&quot;,&quot;__v&quot;:0}</div>
+  <h3>7.1.4 Crear producto</h3>
+  <p><strong>Petición</strong></p><div class="http-evidence">POST /api/products HTTP/1.1
+
+Host: 127.0.0.1:61015
+
+Accept-Encoding: gzip, deflate
+
+Content-Type: application/json
+
+Content-Length: 78
+
+Connection: close
+
+{&quot;name&quot;:&quot;Bebida 1 L&quot;,&quot;unit&quot;:&quot;pieza&quot;,&quot;departmentId&quot;:&quot;6afa5e633624080fefc7640d&quot;}</div>
+  <p><strong>Respuesta</strong></p><div class="http-evidence">HTTP/1.1 201 Created
+x-powered-by: Express
+content-type: application/json; charset=utf-8
+content-length: 197
+etag: W/&quot;c5-4VAjB3fZmklkfg8GkYOIMhlxZMI&quot;
+date: Mon, 16 Nov 2026 01:37:39 GMT
+connection: close
+
+{&quot;name&quot;:&quot;Bebida 1 L&quot;,&quot;unit&quot;:&quot;pieza&quot;,&quot;departmentId&quot;:&quot;6afa5e633624080fefc7640d&quot;,&quot;_id&quot;:&quot;6afa5e633624080fefc76410&quot;,&quot;createdAt&quot;:&quot;2026-11-16T01:37:39.327Z&quot;,&quot;updatedAt&quot;:&quot;2026-11-16T01:37:39.327Z&quot;,&quot;__v&quot;:0}</div>
+  <h3>7.1.5 Calcular precio</h3>
+  <p><strong>Petición</strong></p><div class="http-evidence">GET /api/products/6afa5e633624080fefc76410/price?cost=100 HTTP/1.1
+
+Host: 127.0.0.1:61017
+
+Accept-Encoding: gzip, deflate
+
+Connection: close
+
+(sin cuerpo)</div>
+  <p><strong>Respuesta</strong></p><div class="http-evidence">HTTP/1.1 200 OK
+x-powered-by: Express
+content-type: application/json; charset=utf-8
+content-length: 215
+etag: W/&quot;d7-Mz8K3lICqDvg/d0c2SuLE9SqmeU&quot;
+date: Mon, 16 Nov 2026 01:37:39 GMT
+connection: close
+
+{&quot;productId&quot;:&quot;6afa5e633624080fefc76410&quot;,&quot;source&quot;:&quot;department&quot;,&quot;cost&quot;:100,&quot;method&quot;:&quot;markup&quot;,&quot;rate&quot;:0.3,&quot;profit&quot;:30,&quot;subtotal&quot;:130,&quot;taxes&quot;:[{&quot;name&quot;:&quot;Impuesto de ejemplo&quot;,&quot;rate&quot;:0.16,&quot;amount&quot;:20.8}],&quot;finalPrice&quot;:150.8}</div>
+  <h3>7.1.6 Crear solicitud</h3>
+  <p><strong>Petición</strong></p><div class="http-evidence">POST /api/quote-requests HTTP/1.1
+
+Host: 127.0.0.1:61019
+
+Accept-Encoding: gzip, deflate
+
+Content-Type: application/json
+
+Content-Length: 91
+
+Connection: close
+
+{&quot;title&quot;:&quot;Compra semanal&quot;,&quot;items&quot;:[{&quot;productId&quot;:&quot;6afa5e633624080fefc76410&quot;,&quot;quantity&quot;:10}]}</div>
+  <p><strong>Respuesta</strong></p><div class="http-evidence">HTTP/1.1 201 Created
+x-powered-by: Express
+content-type: application/json; charset=utf-8
+content-length: 226
+etag: W/&quot;e2-Mr7l0uB5yoUcY5uek/t73qIvhcs&quot;
+date: Mon, 16 Nov 2026 01:37:39 GMT
+connection: close
+
+{&quot;title&quot;:&quot;Compra semanal&quot;,&quot;items&quot;:[{&quot;productId&quot;:&quot;6afa5e633624080fefc76410&quot;,&quot;quantity&quot;:10}],&quot;status&quot;:&quot;open&quot;,&quot;_id&quot;:&quot;6afa5e633624080fefc76415&quot;,&quot;createdAt&quot;:&quot;2026-11-16T01:37:39.363Z&quot;,&quot;updatedAt&quot;:&quot;2026-11-16T01:37:39.363Z&quot;,&quot;__v&quot;:0}</div>
+  <h3>7.1.7 Listar solicitudes</h3>
+  <p><strong>Petición</strong></p><div class="http-evidence">GET /api/quote-requests HTTP/1.1
+
+Host: 127.0.0.1:61021
+
+Accept-Encoding: gzip, deflate
+
+Connection: close
+
+(sin cuerpo)</div>
+  <p><strong>Respuesta</strong></p><div class="http-evidence">HTTP/1.1 200 OK
+x-powered-by: Express
+content-type: application/json; charset=utf-8
+content-length: 228
+etag: W/&quot;e4-1rJfW7EgjURYMxsYbduJwWVN/4o&quot;
+date: Mon, 16 Nov 2026 01:37:39 GMT
+connection: close
+
+[{&quot;_id&quot;:&quot;6afa5e633624080fefc76415&quot;,&quot;title&quot;:&quot;Compra semanal&quot;,&quot;items&quot;:[{&quot;productId&quot;:&quot;6afa5e633624080fefc76410&quot;,&quot;quantity&quot;:10}],&quot;status&quot;:&quot;open&quot;,&quot;createdAt&quot;:&quot;2026-11-16T01:37:39.363Z&quot;,&quot;updatedAt&quot;:&quot;2026-11-16T01:37:39.363Z&quot;,&quot;__v&quot;:0}]</div>
+  <h3>7.1.8 Consultar solicitud</h3>
+  <p><strong>Petición</strong></p><div class="http-evidence">GET /api/quote-requests/6afa5e633624080fefc76415 HTTP/1.1
+
+Host: 127.0.0.1:61023
+
+Accept-Encoding: gzip, deflate
+
+Connection: close
+
+(sin cuerpo)</div>
+  <p><strong>Respuesta</strong></p><div class="http-evidence">HTTP/1.1 200 OK
+x-powered-by: Express
+content-type: application/json; charset=utf-8
+content-length: 226
+etag: W/&quot;e2-pjRvGe1QUK966WFgM3IJ7JrhcHY&quot;
+date: Mon, 16 Nov 2026 01:37:39 GMT
+connection: close
+
+{&quot;_id&quot;:&quot;6afa5e633624080fefc76415&quot;,&quot;title&quot;:&quot;Compra semanal&quot;,&quot;items&quot;:[{&quot;productId&quot;:&quot;6afa5e633624080fefc76410&quot;,&quot;quantity&quot;:10}],&quot;status&quot;:&quot;open&quot;,&quot;createdAt&quot;:&quot;2026-11-16T01:37:39.363Z&quot;,&quot;updatedAt&quot;:&quot;2026-11-16T01:37:39.363Z&quot;,&quot;__v&quot;:0}</div>
+  <h3>7.1.9 Registrar cotización A</h3>
+  <p><strong>Petición</strong></p><div class="http-evidence">POST /api/quote-requests/6afa5e633624080fefc76415/quotes HTTP/1.1
+
+Host: 127.0.0.1:61025
+
+Accept-Encoding: gzip, deflate
+
+Content-Type: application/json
+
+Content-Length: 205
+
+Connection: close
+
+{&quot;supplierId&quot;:&quot;6afa5e633624080fefc76408&quot;,&quot;items&quot;:[{&quot;productId&quot;:&quot;6afa5e633624080fefc76410&quot;,&quot;quantity&quot;:10,&quot;unitCost&quot;:100}],&quot;deliveryDays&quot;:1,&quot;paymentTerms&quot;:&quot;7 días&quot;,&quot;extraCharges&quot;:0,&quot;sourceChannel&quot;:&quot;correo&quot;}</div>
+  <p><strong>Respuesta</strong></p><div class="http-evidence">HTTP/1.1 201 Created
+x-powered-by: Express
+content-type: application/json; charset=utf-8
+content-length: 376
+etag: W/&quot;178-+lmDM0L3LnQR4QAAEAG9AIRRUyg&quot;
+date: Mon, 16 Nov 2026 01:37:39 GMT
+connection: close
+
+{&quot;requestId&quot;:&quot;6afa5e633624080fefc76415&quot;,&quot;supplierId&quot;:&quot;6afa5e633624080fefc76408&quot;,&quot;items&quot;:[{&quot;productId&quot;:&quot;6afa5e633624080fefc76410&quot;,&quot;quantity&quot;:10,&quot;unitCost&quot;:100}],&quot;extraCharges&quot;:0,&quot;deliveryDays&quot;:1,&quot;paymentTerms&quot;:&quot;7 días&quot;,&quot;sourceChannel&quot;:&quot;correo&quot;,&quot;total&quot;:1000,&quot;_id&quot;:&quot;6afa5e633624080fefc7641b&quot;,&quot;createdAt&quot;:&quot;2026-11-16T01:37:39.399Z&quot;,&quot;updatedAt&quot;:&quot;2026-11-16T01:37:39.399Z&quot;,&quot;__v&quot;:0}</div>
+  <h3>7.1.10 Registrar cotización B</h3>
+  <p><strong>Petición</strong></p><div class="http-evidence">POST /api/quote-requests/6afa5e633624080fefc76415/quotes HTTP/1.1
+
+Host: 127.0.0.1:61027
+
+Accept-Encoding: gzip, deflate
+
+Content-Type: application/json
+
+Content-Length: 208
+
+Connection: close
+
+{&quot;supplierId&quot;:&quot;6afa5e633624080fefc7640b&quot;,&quot;items&quot;:[{&quot;productId&quot;:&quot;6afa5e633624080fefc76410&quot;,&quot;quantity&quot;:10,&quot;unitCost&quot;:100}],&quot;deliveryDays&quot;:2,&quot;paymentTerms&quot;:&quot;contado&quot;,&quot;extraCharges&quot;:0,&quot;sourceChannel&quot;:&quot;teléfono&quot;}</div>
+  <p><strong>Respuesta</strong></p><div class="http-evidence">HTTP/1.1 201 Created
+x-powered-by: Express
+content-type: application/json; charset=utf-8
+content-length: 379
+etag: W/&quot;17b-OJ6eqBv/YmJ6pqdJ0GEvEbaHAkc&quot;
+date: Mon, 16 Nov 2026 01:37:39 GMT
+connection: close
+
+{&quot;requestId&quot;:&quot;6afa5e633624080fefc76415&quot;,&quot;supplierId&quot;:&quot;6afa5e633624080fefc7640b&quot;,&quot;items&quot;:[{&quot;productId&quot;:&quot;6afa5e633624080fefc76410&quot;,&quot;quantity&quot;:10,&quot;unitCost&quot;:100}],&quot;extraCharges&quot;:0,&quot;deliveryDays&quot;:2,&quot;paymentTerms&quot;:&quot;contado&quot;,&quot;sourceChannel&quot;:&quot;teléfono&quot;,&quot;total&quot;:1000,&quot;_id&quot;:&quot;6afa5e633624080fefc7641f&quot;,&quot;createdAt&quot;:&quot;2026-11-16T01:37:39.417Z&quot;,&quot;updatedAt&quot;:&quot;2026-11-16T01:37:39.417Z&quot;,&quot;__v&quot;:0}</div>
+  <h3>7.1.11 Comparar cotizaciones</h3>
+  <p><strong>Petición</strong></p><div class="http-evidence">GET /api/quote-requests/6afa5e633624080fefc76415/comparison HTTP/1.1
+
+Host: 127.0.0.1:61029
+
+Accept-Encoding: gzip, deflate
+
+Connection: close
+
+(sin cuerpo)</div>
+  <p><strong>Respuesta</strong></p><div class="http-evidence">HTTP/1.1 200 OK
+x-powered-by: Express
+content-type: application/json; charset=utf-8
+content-length: 1107
+etag: W/&quot;453-N4emxZInbFEp3mnTjSokx6Oe3dk&quot;
+date: Mon, 16 Nov 2026 01:37:39 GMT
+connection: close
+
+{&quot;requestId&quot;:&quot;6afa5e633624080fefc76415&quot;,&quot;title&quot;:&quot;Compra semanal&quot;,&quot;quotes&quot;:[{&quot;_id&quot;:&quot;6afa5e633624080fefc7641b&quot;,&quot;requestId&quot;:&quot;6afa5e633624080fefc76415&quot;,&quot;supplierId&quot;:{&quot;_id&quot;:&quot;6afa5e633624080fefc76408&quot;,&quot;name&quot;:&quot;Distribuidora Centro&quot;},&quot;items&quot;:[{&quot;productId&quot;:&quot;6afa5e633624080fefc76410&quot;,&quot;quantity&quot;:10,&quot;unitCost&quot;:100}],&quot;extraCharges&quot;:0,&quot;deliveryDays&quot;:1,&quot;paymentTerms&quot;:&quot;7 días&quot;,&quot;sourceChannel&quot;:&quot;correo&quot;,&quot;total&quot;:1000,&quot;createdAt&quot;:&quot;2026-11-16T01:37:39.399Z&quot;,&quot;updatedAt&quot;:&quot;2026-11-16T01:37:39.399Z&quot;,&quot;__v&quot;:0},{&quot;_id&quot;:&quot;6afa5e633624080fefc7641f&quot;,&quot;requestId&quot;:&quot;6afa5e633624080fefc76415&quot;,&quot;supplierId&quot;:{&quot;_id&quot;:&quot;6afa5e633624080fefc7640b&quot;,&quot;name&quot;:&quot;Distribuidora Norte&quot;},&quot;items&quot;:[{&quot;productId&quot;:&quot;6afa5e633624080fefc76410&quot;,&quot;quantity&quot;:10,&quot;unitCost&quot;:100}],&quot;extraCharges&quot;:0,&quot;deliveryDays&quot;:2,&quot;paymentTerms&quot;:&quot;contado&quot;,&quot;sourceChannel&quot;:&quot;teléfono&quot;,&quot;total&quot;:1000,&quot;createdAt&quot;:&quot;2026-11-16T01:37:39.417Z&quot;,&quot;updatedAt&quot;:&quot;2026-11-16T01:37:39.417Z&quot;,&quot;__v&quot;:0}],&quot;lowestPriceQuoteIds&quot;:[&quot;6afa5e633624080fefc7641b&quot;,&quot;6afa5e633624080fefc7641f&quot;],&quot;note&quot;:&quot;El usuario decide entre las ofertas, incluidas las que empatan en precio, considerando también entrega y pago.&quot;}</div>
+  <!-- EVIDENCIA_HTTP_FIN -->
+
+  <h2>8. Repositorio de GitHub</h2>
+  <p><strong>URL pública:</strong> <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a>. El commit inicial contiene el código ejecutable, las pruebas y el README.</p>
+  <h3>8.1 Contenido mínimo esperado</h3>
+  <ul>
+    <li>Backend ejecutable de las tres features, modelos Mongoose, reglas de precio y pruebas.</li>
+    <li><code>README.md</code> con instalación, configuración y flujo de demostración.</li>
+    <li><code>.env.example</code> sin contraseñas, tokens ni otros secretos.</li>
+    <li>Commit inicial con mensaje descriptivo; el historial crecerá en las siguientes entregas.</li>
+  </ul>
+
+  <h2>9. Conclusión del Entregable 1</h2>
+  <p>PROVEr ofrece una primera base funcional para PYMEs que compran a proveedores con canales de venta heterogéneos. Se demostraron creación de proveedores, cálculo de precio por departamento y registro/comparación de cotizaciones con MongoDB. El comprador puede usar estos resultados sin exigir que sus proveedores cambien de canal.</p>
+  <p>Al cierre del Entregable 1 se planteó fortalecer en las siguientes entregas la arquitectura MVC, la autenticación con Google y los permisos por empresa; después podrán añadirse importación de CSV/Excel, lectura de otros documentos, archivos en la nube, integración con una API externa concreta, avisos en tiempo real, pruebas de integración, CI/CD y despliegue. Esta versión solo es apta para demostración local: aún no tiene autenticación ni separación entre empresas.</p>
+
+  
+  <h2>10. Entregable 2: avance funcional del producto</h2>
+  <p>Se mantiene el enfoque <strong>100 % backend</strong> con Node.js, Express, TypeScript y MongoDB/Mongoose. El cliente que inicia las peticiones es el encargado de compras o un cliente HTTP que actúa en su nombre; esta versión aún no comprueba su identidad. Se conservan proveedores, productos, cálculo de precios y cotizaciones del primer entregable.</p>
+  <p>Desde el Entregable 1 se incorporaron: la comparación que informa todas las ofertas empatadas con el precio mínimo; la selección manual persistida de una cotización y el cierre de la solicitud; y la consulta del historial de costos unitarios capturados en cotizaciones. También se agregaron pruebas de integración con MongoDB para los dos flujos nuevos.</p>
+
+  <h3>10.1 Estimación del avance</h3>
+  <p>Se estima un <strong>50 % aproximado</strong> como una referencia de alcance, no como una medición de esfuerzo ni una garantía de preparación para producción. Para hacer explícita la estimación se agruparon diez capacidades: cinco están cubiertas en el alcance local demostrado y cinco continúan pendientes o parciales. Los grupos tienen tamaños y esfuerzos distintos, por lo que el porcentaje debe revisarse conforme se definan las siguientes entregas.</p>
+  <table><thead><tr><th>Capacidad</th><th>Estado</th></tr></thead><tbody>
+    <tr><td>1. CRUD de proveedores</td><td>Implementado.</td></tr>
+    <tr><td>2. Productos y reglas de precios</td><td>Implementado; el usuario configura impuestos y ganancias.</td></tr>
+    <tr><td>3. Solicitudes, cotizaciones y comparación</td><td>Implementado para captura manual y ofertas comparables.</td></tr>
+    <tr><td>4. Elección manual y cierre</td><td>Implementado en esta entrega.</td></tr>
+    <tr><td>5. Historial de costos cotizados</td><td>Implementado en esta entrega.</td></tr>
+    <tr><td>6. Identidad, Google Auth y roles</td><td>Pendiente.</td></tr>
+    <tr><td>7. Separación de datos por empresa</td><td>Pendiente.</td></tr>
+    <tr><td>8. API externa e importación de datos</td><td>Pendiente; la integración concreta aún no está definida.</td></tr>
+    <tr><td>9. Notificaciones en tiempo real y archivos en la nube</td><td>Pendiente; actualmente los adjuntos son locales.</td></tr>
+    <tr><td>10. Calidad ampliada, CI/CD y despliegue</td><td>Parcial: hay pruebas unitarias e integración local; faltan cobertura ampliada, pipeline y despliegue.</td></tr>
+  </tbody></table>
+
+  <h3>10.2 Feature nueva: elección de cotización y cierre</h3>
+  <p><strong>Problema y alcance.</strong> Después de comparar, el comprador necesita dejar constancia de su decisión. El usuario puede escoger cualquier oferta válida de la solicitud, incluso una empatada o una que no sea la más barata. El sistema guarda la referencia seleccionada y pasa la solicitud a <code>closed</code>; no decide por el usuario.</p>
+  <p><strong>Reglas.</strong> La solicitud y la cotización deben existir; la oferta debe pertenecer a esa solicitud y esta debe estar abierta. Dos elecciones simultáneas no pueden cerrar la misma solicitud: la actualización exige que todavía esté abierta. Una solicitud cerrada no admite una segunda selección y, en el flujo secuencial, rechaza nuevas ofertas. No se implementan reapertura ni cambio de elección.</p>
+  <div class="diagram">Comprador / cliente HTTP
+→ POST /api/quote-requests/:id/selection { quoteId }
+→ Express / router quoteLifecycle: valida IDs y cuerpo
+→ QuoteRequest + Quote / MongoDB: comprueba existencia y pertenencia
+→ findOneAndUpdate({ _id, status: open })
+→ guarda selectedQuoteId y status: closed
+→ 200 solicitud actualizada | 400 IDs inválidos | 404 recurso inexistente
+  | 409 oferta ajena, solicitud cerrada o selección simultánea perdida
+→ GET /api/quote-requests/:id permite verificar la persistencia</div>
+
+  <h3>10.3 Feature nueva: historial de costos cotizados</h3>
+  <p><strong>Problema y alcance.</strong> El comprador necesita observar los costos ofrecidos por distintos proveedores a lo largo del tiempo. El historial se construye con partidas ya registradas en <code>Quote</code>, sin capturar un segundo precio ni inventar datos del documento del proveedor.</p>
+  <p><strong>Reglas.</strong> Se devuelve el costo unitario, la cantidad, fecha, cotización, proveedor y solicitud, ordenados por fecha descendente. Los cargos adicionales y el total corresponden a toda la cotización y se muestran por separado; no se suman al costo unitario ni se infieren impuestos por partida. Si no hay cotizaciones, el historial es una lista vacía.</p>
+  <div class="diagram">Comprador / cliente HTTP
+→ GET /api/products/:id/quote-history
+→ Express / router priceHistory: valida ID
+→ Product / MongoDB: comprueba que el producto exista
+→ Quote / MongoDB: busca partidas y consulta proveedor y solicitud
+→ lógica: conserva partidas del producto y ordena por fecha descendente
+→ 200 { product, history, note } | 400 ID inválido | 404 producto inexistente
+  | 500 error interno</div>
+
+  <h3>10.4 Endpoints nuevos y comportamiento modificado</h3>
+  <table><thead><tr><th>Método y ruta</th><th>Entrada y resultado</th><th>HTTP relevante</th></tr></thead><tbody>
+    <tr><td><code>POST /api/quote-requests/:id/selection</code></td><td><code>{ quoteId }</code>; devuelve la solicitud cerrada y la oferta elegida.</td><td>200, 400, 404, 409, 500.</td></tr>
+    <tr><td><code>GET /api/products/:id/quote-history</code></td><td>Sin cuerpo; devuelve producto e historial de costos cotizados.</td><td>200, 400, 404, 500.</td></tr>
+    <tr><td><code>GET /api/quote-requests/:id/comparison</code></td><td><code>lowestPriceQuoteIds</code> incluye todos los mínimos, sin seleccionar un ganador.</td><td>200, 400, 404, 500.</td></tr>
+    <tr><td><code>GET /api/quote-requests/:id</code></td><td>Consulta el estado y <code>selectedQuoteId</code> guardados.</td><td>200, 400, 404, 500.</td></tr>
+  </tbody></table>
+
+  <h3>10.5 Evidencia funcional nueva</h3>
+  <p>Se ejecutó el backend mediante Supertest conectado a MongoDB local en Docker, con datos ficticios y una base independiente. Se registraron 15 intercambios HTTP; el JSON completo acompaña este documento en <code>evidencia/requests.json</code>. Las capturas muestran un visor local generado a partir de ese registro real; no son capturas de Postman. Las fechas del JSON están en UTC.</p>
+  <p>El escenario creó dos proveedores y una solicitud con dos ofertas de $1,000. La comparación devolvió ambos IDs; después se eligió manualmente la oferta B. La selección quedó guardada y una oferta de otra solicitud produjo HTTP 409.</p>
+  <h3>Consultar historial de costos</h3>
+  <div class="e2-code">GET /api/products/6afa86e2bb9be96a15bcf345/quote-history
+(sin cuerpo)
+
+HTTP 200
+{
+  &quot;product&quot;: {
+    &quot;_id&quot;: &quot;6afa86e2bb9be96a15bcf345&quot;,
+    &quot;name&quot;: &quot;Bebida 1 L&quot;,
+    &quot;unit&quot;: &quot;pieza&quot;,
+    &quot;departmentId&quot;: &quot;6afa86e2bb9be96a15bcf342&quot;,
+    &quot;createdAt&quot;: &quot;2026-11-16T04:30:26.622Z&quot;,
+    &quot;updatedAt&quot;: &quot;2026-11-16T04:30:26.622Z&quot;,
+    &quot;__v&quot;: 0
+  },
+  &quot;history&quot;: [
+    {
+      &quot;quoteId&quot;: &quot;6afa86e2bb9be96a15bcf353&quot;,
+      &quot;date&quot;: &quot;2026-11-16T04:30:26.758Z&quot;,
+      &quot;supplier&quot;: {
+        &quot;id&quot;: &quot;6afa86e2bb9be96a15bcf340&quot;,
+        &quot;name&quot;: &quot;Distribuidora Norte&quot;
+      },
+      &quot;request&quot;: {
+        &quot;id&quot;: &quot;6afa86e2bb9be96a15bcf348&quot;,
+        &quot;title&quot;: &quot;Compra semanal&quot;
+      },
+      &quot;quantity&quot;: 10,
+      &quot;unitCost&quot;: 100,
+      &quot;quoteExtraCharges&quot;: 0,
+      &quot;quoteTotal&quot;: 1000
+    },
+    {
+      &quot;quoteId&quot;: &quot;6afa86e2bb9be96a15bcf34f&quot;,
+      &quot;date&quot;: &quot;2026-11-16T04:30:26.734Z&quot;,
+      &quot;supplier&quot;: {
+        &quot;id&quot;: &quot;6afa86e2bb9be96a15bcf33d&quot;,
+        &quot;name&quot;: &quot;Distribuidora Centro&quot;
+      },
+      &quot;request&quot;: {
+        &quot;id&quot;: &quot;6afa86e2bb9be96a15bcf348&quot;,
+        &quot;title&quot;: &quot;Compra semanal&quot;
+      },
+      &quot;quantity&quot;: 10,
+      &quot;unitCost&quot;: 100,
+      &quot;quoteExtraCharges&quot;: 0,
+      &quot;quoteTotal&quot;: 1000
+    }
+  ],
+  &quot;note&quot;: &quot;unitCost es el costo unitario capturado en la partida de la cotización. quoteExtraCharges es el cargo adicional de toda la cotización y no está incluido en unitCost. Quote no almacena impuestos por partida: los impuestos solo existen en las reglas de precios y no se calculan ni se inventan en este historial.&quot;
+}</div>
+  <figure class="e2"><img src="evidencia/01_historial.png" alt="Historial de las dos cotizaciones y separación de cargos adicionales."><figcaption>Historial de las dos cotizaciones y separación de cargos adicionales.</figcaption></figure>
+  <h3>Rechazar cotización de otra solicitud</h3>
+  <div class="e2-code">POST /api/quote-requests/6afa86e2bb9be96a15bcf34b/selection
+{
+  &quot;quoteId&quot;: &quot;6afa86e2bb9be96a15bcf34f&quot;
+}
+
+HTTP 409
+{
+  &quot;error&quot;: &quot;La cotización pertenece a otra solicitud&quot;
+}</div>
+  <figure class="e2"><img src="evidencia/02_error_409.png" alt="Caso de error: la cotización pertenece a una solicitud distinta."><figcaption>Caso de error: la cotización pertenece a una solicitud distinta.</figcaption></figure>
+  <h3>Seleccionar manualmente la oferta B</h3>
+  <div class="e2-code">POST /api/quote-requests/6afa86e2bb9be96a15bcf348/selection
+{
+  &quot;quoteId&quot;: &quot;6afa86e2bb9be96a15bcf353&quot;
+}
+
+HTTP 200
+{
+  &quot;_id&quot;: &quot;6afa86e2bb9be96a15bcf348&quot;,
+  &quot;title&quot;: &quot;Compra semanal&quot;,
+  &quot;items&quot;: [
+    {
+      &quot;productId&quot;: &quot;6afa86e2bb9be96a15bcf345&quot;,
+      &quot;quantity&quot;: 10
+    }
+  ],
+  &quot;status&quot;: &quot;closed&quot;,
+  &quot;createdAt&quot;: &quot;2026-11-16T04:30:26.665Z&quot;,
+  &quot;updatedAt&quot;: &quot;2026-11-16T04:30:26.865Z&quot;,
+  &quot;__v&quot;: 0,
+  &quot;selectedQuoteId&quot;: &quot;6afa86e2bb9be96a15bcf353&quot;
+}</div>
+  <figure class="e2"><img src="evidencia/03_seleccion.png" alt="La oferta B se seleccionó manualmente y la solicitud quedó cerrada."><figcaption>La oferta B se seleccionó manualmente y la solicitud quedó cerrada.</figcaption></figure>
+  <h3>Consultar decisión persistida</h3>
+  <div class="e2-code">GET /api/quote-requests/6afa86e2bb9be96a15bcf348
+(sin cuerpo)
+
+HTTP 200
+{
+  &quot;_id&quot;: &quot;6afa86e2bb9be96a15bcf348&quot;,
+  &quot;title&quot;: &quot;Compra semanal&quot;,
+  &quot;items&quot;: [
+    {
+      &quot;productId&quot;: &quot;6afa86e2bb9be96a15bcf345&quot;,
+      &quot;quantity&quot;: 10
+    }
+  ],
+  &quot;status&quot;: &quot;closed&quot;,
+  &quot;createdAt&quot;: &quot;2026-11-16T04:30:26.665Z&quot;,
+  &quot;updatedAt&quot;: &quot;2026-11-16T04:30:26.865Z&quot;,
+  &quot;__v&quot;: 0,
+  &quot;selectedQuoteId&quot;: &quot;6afa86e2bb9be96a15bcf353&quot;
+}</div>
+  <figure class="e2"><img src="evidencia/04_persistencia.png" alt="Consulta posterior de la solicitud y de la selección guardada."><figcaption>Consulta posterior de la solicitud y de la selección guardada.</figcaption></figure>
+
+  <h3>10.6 Pruebas, problemas y decisiones</h3>
+  <p>La compilación TypeScript pasó y se ejecutaron 20 pruebas automatizadas sin fallos ni omisiones, con MongoDB disponible. Cubren precios, empate, validación de IDs, solicitudes inexistentes, historial vacío, orden y costo unitario, selección, pertenencia, cierre y dos selecciones simultáneas. El flujo registrado también comprobó una oferta rechazada después del cierre y verificó el documento persistido en MongoDB.</p>
+  <p>En Windows el comando anterior de pruebas dependía de que el shell expandiera <code>tests/*.test.ts</code>; se sustituyó por un lanzador Node que enumera los archivos, sin añadir dependencias. Durante la revisión se identificó un límite de concurrencia: la selección es atómica frente a otra selección, pero el alta de una oferta y el cierre de la solicitud son operaciones separadas. Si ocurren simultáneamente podría registrarse una oferta durante el cierre. Se requiere resolver y probar ese caso antes de un uso concurrente real.</p>
+  <p>Las dudas y opciones escogidas por defecto se registran en <code>docs/DECISIONES_ENTREGABLE_2.md</code>: reapertura de solicitudes, historial de cálculos de venta, estimación y filtros de productos. Estos últimos permanecen pendientes hasta definir el frontend, por decisión del estudiante.</p>
+
+  <h2>11. Conclusión parcial y trabajo pendiente</h2>
+  <p>El backend demuestra un avance funcional desde la base del Entregable 1: el comprador consulta el historial, compara ofertas y registra su elección manual para cerrar la solicitud. Las funcionalidades nuevas persisten información y cuentan con evidencia de éxito y de error.</p>
+  <p>Faltan autenticación y permisos, separación entre empresas, integración externa, archivos en la nube, notificaciones, ampliación de pruebas, resolución de la carrera entre captura y cierre, CI/CD y despliegue. La versión actual es solo una demostración local; el repositorio remoto se actualizará después de la revisión y autorización del estudiante.</p>
+
+  <h2>Anexo. Transparencia sobre el uso de IA</h2>
+  <p>Se utilizaron Codex (OpenAI) y DeepSeek mediante Cline como apoyo para organizar la propuesta de PROVEr, interpretar los criterios del curso, generar y revisar código, redactar pruebas y documentar los flujos. El prompt/propósito fue preparar el Entregable 1 a partir de la guía del curso, la consigna de Canvas y las decisiones del estudiante. El estudiante debe revisar, ejecutar y comprender el código y este documento antes de presentarlos.</p>
+  <p class="footer-note">Fuentes de requisitos proporcionadas por el estudiante: Guía de aprendizaje TDS O2026, sección 5; consignas “Entregable 1 de 4 proyecto integrador TDS” y “Entregable 2 de 4 proyecto integrador TDS”; y TV Hub, ejemplo académico de formato. Este documento debe conservarse y actualizarse en las siguientes entregas.</p>
+</body>
+</html>

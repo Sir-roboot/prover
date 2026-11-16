@@ -1,6 +1,6 @@
 # PROVEr
 
-Backend para que una PYME registre proveedores, configure precios de venta y compare cotizaciones recibidas por diferentes canales. Primera versión del proyecto integrador TDS, Otoño 2026.
+Backend para que una PYME registre proveedores, configure precios de venta, compare cotizaciones recibidas por diferentes canales y tome una decisión de compra. Avance local del entregable 2 del proyecto integrador TDS, Otoño 2026.
 
 ## Requisitos
 
@@ -14,7 +14,7 @@ Node.js 20+, npm, MongoDB 7 (o Docker). Los datos de cotizaciones se capturan ma
 4. `npm run dev`
 5. Probar `GET http://localhost:3000/api/health`.
 
-Para compilar: `npm run build`; para ejecutar el compilado: `npm start`; para pruebas de cálculo: `npm test`.
+Para compilar: `npm run build`; para ejecutar el compilado: `npm start`; para las pruebas: `npm test`. Las pruebas de integración necesitan MongoDB local en `127.0.0.1:27017`; si no está disponible se marcan como omitidas. La suite usa bases de prueba con nombre único, que elimina al terminar.
 
 ## Flujo mínimo para demostrar las tres features
 
@@ -24,16 +24,23 @@ Para compilar: `npm run build`; para ejecutar el compilado: `npm start`; para pr
 4. `GET /api/products/<id producto>/price?cost=100` devuelve subtotal 130 antes de impuestos.
 5. `POST /api/quote-requests` con `{"title":"Compra semanal","items":[{"productId":"<id producto>","quantity":10}]}`.
 6. Crear dos proveedores y dos cotizaciones con `POST /api/quote-requests/<id solicitud>/quotes`. Cuerpo: `{"supplierId":"<id proveedor>","items":[{"productId":"<id producto>","quantity":10,"unitCost":100}],"extraCharges":0,"deliveryDays":2,"paymentTerms":"Contado","sourceChannel":"correo"}`.
-7. `GET /api/quote-requests/<id solicitud>/comparison` ordena ofertas por total y muestra condiciones. `lowestPriceQuoteIds` contiene los IDs de todas las ofertas con el precio mínimo, o una lista vacía si no hay ofertas. Si hay empate, el usuario decide considerando las condiciones; la API no guarda esa decisión.
+7. `GET /api/quote-requests/<id solicitud>/comparison` ordena ofertas por total y muestra condiciones. `lowestPriceQuoteIds` contiene los IDs de todas las ofertas con el precio mínimo, o una lista vacía si no hay ofertas. Si hay empate, el usuario decide considerando las condiciones.
+8. `GET /api/products/<id producto>/quote-history` devuelve los costos unitarios capturados en cotizaciones, ordenados desde la más reciente, con proveedor, solicitud y cargos adicionales a nivel de cotización. No infiere impuestos por partida.
+9. `POST /api/quote-requests/<id solicitud>/selection` con `{"quoteId":"<id cotización>"}` registra la elección manual y cierra la solicitud. Devuelve la solicitud actualizada con `selectedQuoteId` y `status: "closed"`. Responde 400 por IDs inválidos, 404 si no existe la solicitud o la oferta y 409 si la oferta pertenece a otra solicitud o la solicitud ya estaba cerrada. No selecciona automáticamente la oferta más barata.
+10. `GET /api/quote-requests/<id solicitud>` permite verificar la decisión persistida. En una solicitud cerrada los intentos posteriores de registrar ofertas se rechazan con 409.
+
+El flujo completo de ejemplo y los resultados reales están en `docs/entregable_2/evidencia/requests.json`; el reporte incremental y las capturas están en `docs/entregable_2/`. Para regenerar las peticiones con MongoDB local, compilar y ejecutar `node examples/capture-e2.cjs docs/entregable_2/evidencia/requests.json`. El comando crea y conserva una base de datos de ejemplo con nombre único; no utiliza datos reales. Regenerar las capturas requiere la instalación de Playwright y Microsoft Edge disponible en el espacio de trabajo original.
 
 `POST /api/quotes/<id cotización>/attachment` acepta `multipart/form-data` con campo `file` (PDF, CSV, XLSX, JPG o PNG; 5 MB). `GET /api/quotes/<id cotización>/attachment` lo descarga. El archivo sirve como evidencia, sin lectura automática. `examples/cotizacion-ejemplo.csv` es un archivo de prueba.
 
 ## Arquitectura y alcance
 
-`src/app.ts` contiene rutas y controladores HTTP; `src/models.ts` define los modelos Mongoose; `src/pricing.ts` contiene la regla de negocio de precios; `src/server.ts` conecta MongoDB e inicia Express. La API responde JSON y usa 400, 404, 409 y 500 según el error. Los IDs son ObjectId de MongoDB.
+`src/app.ts` contiene rutas y controladores HTTP; `src/models.ts` define los modelos Mongoose; `src/pricing.ts` contiene la regla de negocio de precios; `src/priceHistory.ts` y `src/quoteLifecycle.ts` encapsulan los nuevos flujos; `src/server.ts` conecta MongoDB e inicia Express. La API responde JSON y usa 400, 404, 409 y 500 según el error. Los IDs son ObjectId de MongoDB.
 
-Esta versión está pensada para demostración local de una sola empresa. Aún no hay autenticación ni aislamiento entre empresas: no debe exponerse públicamente como servicio real. Google Auth, API REST externa, sockets, almacenamiento de archivos en la nube, pruebas de integración, CI/CD y despliegue forman parte de las siguientes entregas del proyecto completo. Los impuestos son configurados por el usuario y el cálculo no representa asesoría fiscal.
+Esta versión está pensada para demostración local de una sola empresa. Aún no hay autenticación ni aislamiento entre empresas: no debe exponerse públicamente como servicio real. Google Auth, API REST externa, sockets, almacenamiento de archivos en la nube, ampliación de pruebas de integración, CI/CD y despliegue permanecen pendientes para el proyecto completo. Los impuestos son configurados por el usuario y el cálculo no representa asesoría fiscal.
+
+La selección se protege contra dos decisiones simultáneas mediante una actualización condicional. El registro de una oferta y el cierre se hacen en operaciones separadas: si ocurren exactamente al mismo tiempo, todavía puede existir una carrera; debe resolverse antes de un uso concurrente real. No hay reapertura ni cambio de una selección cerrada.
 
 ## Uso de IA
 
-Se utilizó Codex (OpenAI) para apoyar la estructura del backend, el diseño de endpoints y la redacción inicial de pruebas y documentación, a partir de la guía TDS y decisiones del estudiante. El estudiante debe revisar, ejecutar y comprender el código antes de entregarlo.
+Se utilizaron Codex (OpenAI) y DeepSeek mediante Cline para apoyar el diseño, la implementación y revisión de código, pruebas y documentación, a partir de la guía TDS y decisiones del estudiante. El estudiante debe revisar, ejecutar y comprender el código antes de entregarlo.

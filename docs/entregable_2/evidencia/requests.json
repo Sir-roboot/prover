@@ -1,0 +1,504 @@
+{
+  "database": "prover_e2_evidencia_95db52fbb091",
+  "capturedAt": "2026-11-16T04:30:26.924Z",
+  "records": [
+    {
+      "label": "Crear proveedor A",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/suppliers",
+        "body": {
+          "name": "Distribuidora Centro",
+          "contact": "centro@ejemplo.mx",
+          "channel": "correo"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "name": "Distribuidora Centro",
+          "contact": "centro@ejemplo.mx",
+          "channel": "correo",
+          "_id": "6afa86e2bb9be96a15bcf33d",
+          "createdAt": "2026-11-16T04:30:26.292Z",
+          "updatedAt": "2026-11-16T04:30:26.292Z",
+          "__v": 0
+        }
+      }
+    },
+    {
+      "label": "Crear proveedor B",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/suppliers",
+        "body": {
+          "name": "Distribuidora Norte",
+          "contact": "norte@ejemplo.mx",
+          "channel": "teléfono"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "name": "Distribuidora Norte",
+          "contact": "norte@ejemplo.mx",
+          "channel": "teléfono",
+          "_id": "6afa86e2bb9be96a15bcf340",
+          "createdAt": "2026-11-16T04:30:26.569Z",
+          "updatedAt": "2026-11-16T04:30:26.569Z",
+          "__v": 0
+        }
+      }
+    },
+    {
+      "label": "Crear departamento",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/departments",
+        "body": {
+          "name": "Bebidas",
+          "pricing": {
+            "method": "markup",
+            "rate": 0.3,
+            "taxes": []
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "name": "Bebidas",
+          "pricing": {
+            "method": "markup",
+            "rate": 0.3,
+            "taxes": []
+          },
+          "_id": "6afa86e2bb9be96a15bcf342",
+          "createdAt": "2026-11-16T04:30:26.588Z",
+          "updatedAt": "2026-11-16T04:30:26.588Z",
+          "__v": 0
+        }
+      }
+    },
+    {
+      "label": "Crear producto",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/products",
+        "body": {
+          "name": "Bebida 1 L",
+          "unit": "pieza",
+          "departmentId": "6afa86e2bb9be96a15bcf342"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "name": "Bebida 1 L",
+          "unit": "pieza",
+          "departmentId": "6afa86e2bb9be96a15bcf342",
+          "_id": "6afa86e2bb9be96a15bcf345",
+          "createdAt": "2026-11-16T04:30:26.622Z",
+          "updatedAt": "2026-11-16T04:30:26.622Z",
+          "__v": 0
+        }
+      }
+    },
+    {
+      "label": "Crear solicitud",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/quote-requests",
+        "body": {
+          "title": "Compra semanal",
+          "items": [
+            {
+              "productId": "6afa86e2bb9be96a15bcf345",
+              "quantity": 10
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "title": "Compra semanal",
+          "items": [
+            {
+              "productId": "6afa86e2bb9be96a15bcf345",
+              "quantity": 10
+            }
+          ],
+          "status": "open",
+          "_id": "6afa86e2bb9be96a15bcf348",
+          "createdAt": "2026-11-16T04:30:26.665Z",
+          "updatedAt": "2026-11-16T04:30:26.665Z",
+          "__v": 0
+        }
+      }
+    },
+    {
+      "label": "Crear otra solicitud",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/quote-requests",
+        "body": {
+          "title": "Otra compra",
+          "items": [
+            {
+              "productId": "6afa86e2bb9be96a15bcf345",
+              "quantity": 10
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "title": "Otra compra",
+          "items": [
+            {
+              "productId": "6afa86e2bb9be96a15bcf345",
+              "quantity": 10
+            }
+          ],
+          "status": "open",
+          "_id": "6afa86e2bb9be96a15bcf34b",
+          "createdAt": "2026-11-16T04:30:26.701Z",
+          "updatedAt": "2026-11-16T04:30:26.701Z",
+          "__v": 0
+        }
+      }
+    },
+    {
+      "label": "Registrar cotización A",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/quote-requests/6afa86e2bb9be96a15bcf348/quotes",
+        "body": {
+          "supplierId": "6afa86e2bb9be96a15bcf33d",
+          "items": [
+            {
+              "productId": "6afa86e2bb9be96a15bcf345",
+              "quantity": 10,
+              "unitCost": 100
+            }
+          ],
+          "extraCharges": 0,
+          "deliveryDays": 1,
+          "paymentTerms": "7 días",
+          "sourceChannel": "correo"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "requestId": "6afa86e2bb9be96a15bcf348",
+          "supplierId": "6afa86e2bb9be96a15bcf33d",
+          "items": [
+            {
+              "productId": "6afa86e2bb9be96a15bcf345",
+              "quantity": 10,
+              "unitCost": 100
+            }
+          ],
+          "extraCharges": 0,
+          "deliveryDays": 1,
+          "paymentTerms": "7 días",
+          "sourceChannel": "correo",
+          "total": 1000,
+          "_id": "6afa86e2bb9be96a15bcf34f",
+          "createdAt": "2026-11-16T04:30:26.734Z",
+          "updatedAt": "2026-11-16T04:30:26.734Z",
+          "__v": 0
+        }
+      }
+    },
+    {
+      "label": "Registrar cotización B",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/quote-requests/6afa86e2bb9be96a15bcf348/quotes",
+        "body": {
+          "supplierId": "6afa86e2bb9be96a15bcf340",
+          "items": [
+            {
+              "productId": "6afa86e2bb9be96a15bcf345",
+              "quantity": 10,
+              "unitCost": 100
+            }
+          ],
+          "extraCharges": 0,
+          "deliveryDays": 2,
+          "paymentTerms": "contado",
+          "sourceChannel": "teléfono"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "requestId": "6afa86e2bb9be96a15bcf348",
+          "supplierId": "6afa86e2bb9be96a15bcf340",
+          "items": [
+            {
+              "productId": "6afa86e2bb9be96a15bcf345",
+              "quantity": 10,
+              "unitCost": 100
+            }
+          ],
+          "extraCharges": 0,
+          "deliveryDays": 2,
+          "paymentTerms": "contado",
+          "sourceChannel": "teléfono",
+          "total": 1000,
+          "_id": "6afa86e2bb9be96a15bcf353",
+          "createdAt": "2026-11-16T04:30:26.758Z",
+          "updatedAt": "2026-11-16T04:30:26.758Z",
+          "__v": 0
+        }
+      }
+    },
+    {
+      "label": "Comparar ofertas empatadas",
+      "request": {
+        "method": "GET",
+        "endpoint": "/api/quote-requests/6afa86e2bb9be96a15bcf348/comparison",
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "requestId": "6afa86e2bb9be96a15bcf348",
+          "title": "Compra semanal",
+          "quotes": [
+            {
+              "_id": "6afa86e2bb9be96a15bcf34f",
+              "requestId": "6afa86e2bb9be96a15bcf348",
+              "supplierId": {
+                "_id": "6afa86e2bb9be96a15bcf33d",
+                "name": "Distribuidora Centro"
+              },
+              "items": [
+                {
+                  "productId": "6afa86e2bb9be96a15bcf345",
+                  "quantity": 10,
+                  "unitCost": 100
+                }
+              ],
+              "extraCharges": 0,
+              "deliveryDays": 1,
+              "paymentTerms": "7 días",
+              "sourceChannel": "correo",
+              "total": 1000,
+              "createdAt": "2026-11-16T04:30:26.734Z",
+              "updatedAt": "2026-11-16T04:30:26.734Z",
+              "__v": 0
+            },
+            {
+              "_id": "6afa86e2bb9be96a15bcf353",
+              "requestId": "6afa86e2bb9be96a15bcf348",
+              "supplierId": {
+                "_id": "6afa86e2bb9be96a15bcf340",
+                "name": "Distribuidora Norte"
+              },
+              "items": [
+                {
+                  "productId": "6afa86e2bb9be96a15bcf345",
+                  "quantity": 10,
+                  "unitCost": 100
+                }
+              ],
+              "extraCharges": 0,
+              "deliveryDays": 2,
+              "paymentTerms": "contado",
+              "sourceChannel": "teléfono",
+              "total": 1000,
+              "createdAt": "2026-11-16T04:30:26.758Z",
+              "updatedAt": "2026-11-16T04:30:26.758Z",
+              "__v": 0
+            }
+          ],
+          "lowestPriceQuoteIds": [
+            "6afa86e2bb9be96a15bcf34f",
+            "6afa86e2bb9be96a15bcf353"
+          ],
+          "note": "El usuario decide entre las ofertas, incluidas las que empatan en precio, considerando también entrega y pago."
+        }
+      }
+    },
+    {
+      "label": "Consultar historial de costos",
+      "request": {
+        "method": "GET",
+        "endpoint": "/api/products/6afa86e2bb9be96a15bcf345/quote-history",
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "product": {
+            "_id": "6afa86e2bb9be96a15bcf345",
+            "name": "Bebida 1 L",
+            "unit": "pieza",
+            "departmentId": "6afa86e2bb9be96a15bcf342",
+            "createdAt": "2026-11-16T04:30:26.622Z",
+            "updatedAt": "2026-11-16T04:30:26.622Z",
+            "__v": 0
+          },
+          "history": [
+            {
+              "quoteId": "6afa86e2bb9be96a15bcf353",
+              "date": "2026-11-16T04:30:26.758Z",
+              "supplier": {
+                "id": "6afa86e2bb9be96a15bcf340",
+                "name": "Distribuidora Norte"
+              },
+              "request": {
+                "id": "6afa86e2bb9be96a15bcf348",
+                "title": "Compra semanal"
+              },
+              "quantity": 10,
+              "unitCost": 100,
+              "quoteExtraCharges": 0,
+              "quoteTotal": 1000
+            },
+            {
+              "quoteId": "6afa86e2bb9be96a15bcf34f",
+              "date": "2026-11-16T04:30:26.734Z",
+              "supplier": {
+                "id": "6afa86e2bb9be96a15bcf33d",
+                "name": "Distribuidora Centro"
+              },
+              "request": {
+                "id": "6afa86e2bb9be96a15bcf348",
+                "title": "Compra semanal"
+              },
+              "quantity": 10,
+              "unitCost": 100,
+              "quoteExtraCharges": 0,
+              "quoteTotal": 1000
+            }
+          ],
+          "note": "unitCost es el costo unitario capturado en la partida de la cotización. quoteExtraCharges es el cargo adicional de toda la cotización y no está incluido en unitCost. Quote no almacena impuestos por partida: los impuestos solo existen en las reglas de precios y no se calculan ni se inventan en este historial."
+        }
+      }
+    },
+    {
+      "label": "Rechazar cotización de otra solicitud",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/quote-requests/6afa86e2bb9be96a15bcf34b/selection",
+        "body": {
+          "quoteId": "6afa86e2bb9be96a15bcf34f"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "La cotización pertenece a otra solicitud"
+        }
+      }
+    },
+    {
+      "label": "Seleccionar manualmente la oferta B",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/quote-requests/6afa86e2bb9be96a15bcf348/selection",
+        "body": {
+          "quoteId": "6afa86e2bb9be96a15bcf353"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "_id": "6afa86e2bb9be96a15bcf348",
+          "title": "Compra semanal",
+          "items": [
+            {
+              "productId": "6afa86e2bb9be96a15bcf345",
+              "quantity": 10
+            }
+          ],
+          "status": "closed",
+          "createdAt": "2026-11-16T04:30:26.665Z",
+          "updatedAt": "2026-11-16T04:30:26.865Z",
+          "__v": 0,
+          "selectedQuoteId": "6afa86e2bb9be96a15bcf353"
+        }
+      }
+    },
+    {
+      "label": "Rechazar segunda selección",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/quote-requests/6afa86e2bb9be96a15bcf348/selection",
+        "body": {
+          "quoteId": "6afa86e2bb9be96a15bcf34f"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "La solicitud está cerrada"
+        }
+      }
+    },
+    {
+      "label": "Rechazar oferta tras el cierre",
+      "request": {
+        "method": "POST",
+        "endpoint": "/api/quote-requests/6afa86e2bb9be96a15bcf348/quotes",
+        "body": {
+          "supplierId": "6afa86e2bb9be96a15bcf33d",
+          "items": [
+            {
+              "productId": "6afa86e2bb9be96a15bcf345",
+              "quantity": 10,
+              "unitCost": 100
+            }
+          ],
+          "extraCharges": 0,
+          "deliveryDays": 1,
+          "paymentTerms": "contado",
+          "sourceChannel": "correo"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "La solicitud está cerrada"
+        }
+      }
+    },
+    {
+      "label": "Consultar decisión persistida",
+      "request": {
+        "method": "GET",
+        "endpoint": "/api/quote-requests/6afa86e2bb9be96a15bcf348",
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "_id": "6afa86e2bb9be96a15bcf348",
+          "title": "Compra semanal",
+          "items": [
+            {
+              "productId": "6afa86e2bb9be96a15bcf345",
+              "quantity": 10
+            }
+          ],
+          "status": "closed",
+          "createdAt": "2026-11-16T04:30:26.665Z",
+          "updatedAt": "2026-11-16T04:30:26.865Z",
+          "__v": 0,
+          "selectedQuoteId": "6afa86e2bb9be96a15bcf353"
+        }
+      }
+    }
+  ],
+  "persisted": {
+    "status": "closed",
+    "selectedQuoteId": "6afa86e2bb9be96a15bcf353"
+  }
+}
