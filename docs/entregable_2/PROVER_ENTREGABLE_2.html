@@ -55,10 +55,11 @@
       <p><strong>Grupo:</strong> O2026_ESI3944O</p>
       <p><strong>Periodo:</strong> Otoño 2026</p>
       <p><strong>Fecha:</strong> 15 de noviembre de 2026</p>
+      <p><strong>Repositorio:</strong> <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a></p>
     </div>
   </section>
 
-  <div class="notice"><strong>Actualización del Entregable 2:</strong> se conserva la información previa y se añaden selección manual de cotización, cierre de solicitud e historial de costos. Al preparar este reporte, el código y los commits de la actualización estaban en la copia local, pendientes de revisión y publicación.</div>
+  <div class="notice"><strong>Actualización del Entregable 2:</strong> se conserva la información previa y se añaden selección manual de cotización, cierre de solicitud e historial de costos. El código del avance está disponible en el repositorio público del proyecto.</div>
   <h2>1. Descripción general</h2>
   <h3>1.1 Problema y usuarios</h3>
   <p>Pequeños negocios que revenden productos o dependen de insumos de terceros reciben precios y condiciones por medios dispersos: correo, archivos PDF, hojas de cálculo, fotografías de tickets, mensajes, llamadas o visitas del repartidor. Esto dificulta conservar un historial, comparar proveedores para un pedido y calcular un precio de venta consistente.</p>
@@ -67,7 +68,7 @@
   <p>El propósito es que una PYME pueda saber cuánto costaría abastecerse, cómo han cambiado los precios ofrecidos y qué precio de venta sugerir según reglas que ella misma configura. La decisión de compra permanece en manos del usuario: el sistema muestra datos comparables y una recomendación explicable.</p>
   <p>La primera versión implementada cubre un catálogo de proveedores, un catálogo de productos con reglas de precio y el registro y comparación de cotizaciones para un mismo pedido. Permite capturar manualmente la información recibida por cualquier canal y conservar un documento adjunto como evidencia. No incluye inventario ni pretende determinar automáticamente obligaciones fiscales. El usuario indica impuestos y porcentajes de ganancia aplicables por departamento o producto.</p>
   <p>La propuesta es útil incluso si un proveedor solo vende mediante su aplicación o si un repartidor levanta el pedido en persona: PROVEr funciona como registro y apoyo a la decisión del comprador. A futuro podría automatizar la importación de CSV/Excel y la lectura de mensajes, PDFs o fotografías cuando el canal y la calidad de los datos lo permitan.</p>
-  <div class="notice"><strong>Estado verificado:</strong> se compilaron las fuentes, pasaron dos pruebas de cálculo y se ejecutaron con MongoDB los flujos de proveedores, productos/precios y cotizaciones. El código del Entregable 1 está publicado en el repositorio público indicado en la sección 8; al preparar este reporte, el avance del Entregable 2 estaba en la copia local pendiente de revisión y publicación.</div>
+  <div class="notice"><strong>Estado verificado:</strong> se compilaron las fuentes, pasaron dos pruebas de cálculo y se ejecutaron con MongoDB los flujos de proveedores, productos/precios y cotizaciones. El código de los Entregables 1 y 2 está publicado en el repositorio público indicado en la sección 8.</div>
 
   <h2>2. Relación con los requisitos del curso</h2>
   <table>
@@ -470,7 +471,7 @@ connection: close
   <!-- EVIDENCIA_HTTP_FIN -->
 
   <h2>8. Repositorio de GitHub</h2>
-  <p><strong>URL pública:</strong> <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a>. El commit inicial contiene el código ejecutable, las pruebas y el README del Entregable 1. Al preparar este reporte, los commits del Entregable 2 estaban solo en la copia local, pendientes de revisión y publicación.</p>
+  <p><strong>URL pública:</strong> <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a>. El repositorio contiene el código ejecutable, las pruebas y el README, junto con el avance y la documentación del Entregable 2.</p>
   <h3>8.1 Contenido mínimo esperado</h3>
   <ul>
     <li>Backend ejecutable de las tres features, modelos Mongoose, reglas de precio y pruebas.</li>
@@ -881,7 +882,7 @@ HTTP 200
 
   <h2>11. Conclusión parcial y trabajo pendiente</h2>
   <p>El backend demuestra un avance funcional desde la base del Entregable 1: el comprador consulta el historial, compara ofertas y registra su elección manual para cerrar la solicitud. Las funcionalidades nuevas persisten información y cuentan con evidencia de éxito y de error.</p>
-  <p>Faltan autenticación y permisos, separación entre empresas, integración externa, archivos en la nube, notificaciones, ampliación de pruebas, resolución de la carrera entre captura y cierre, CI/CD y despliegue. La versión actual es solo una demostración local; al preparar este reporte, la actualización del repositorio remoto estaba pendiente de revisión y autorización del estudiante.</p>
+  <p>Faltan autenticación y permisos, separación entre empresas, integración externa, archivos en la nube, notificaciones, ampliación de pruebas, resolución de la carrera entre captura y cierre, CI/CD y despliegue. La versión actual es solo una demostración local.</p>
 
 </body>
 </html>

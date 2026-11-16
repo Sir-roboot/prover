@@ -32,17 +32,18 @@ replace_once('Proyecto integrador · Entregable 1 de 4', 'Proyecto integrador ·
 replace_once('Definición, arquitectura y base funcional', 'Avance funcional del producto')
 replace_once('Documento incremental · Primera versión del backend', 'Documento incremental · Versión intermedia del backend')
 replace_once('15 de octubre de 2026', '15 de noviembre de 2026')
+replace_once('<p><strong>Fecha:</strong> 15 de noviembre de 2026</p>', '<p><strong>Fecha:</strong> 15 de noviembre de 2026</p>\n      <p><strong>Repositorio:</strong> <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a></p>')
 replace_once('</style>', '''
     .e2-code { border: 1px solid #b6c9c8; background: #f5f9f8; padding: 3mm; margin: 2mm 0 5mm; font: 7.8pt/1.35 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
     figure.e2 { margin: 4mm 0 7mm; break-inside: avoid; }
     figure.e2 img { display: block; width: auto; max-width: 100%; max-height: 210mm; margin: 0 auto; }
     figure.e2 figcaption { margin-top: 2mm; color: #5b6b70; font-size: 8pt; }
   </style>''')
-replace_once('<h2>1. Descripción general</h2>', '''<div class="notice"><strong>Actualización del Entregable 2:</strong> se conserva la información previa y se añaden selección manual de cotización, cierre de solicitud e historial de costos. Al preparar este reporte, el código y los commits de la actualización estaban en la copia local, pendientes de revisión y publicación.</div>
+replace_once('<h2>1. Descripción general</h2>', '''<div class="notice"><strong>Actualización del Entregable 2:</strong> se conserva la información previa y se añaden selección manual de cotización, cierre de solicitud e historial de costos. El código del avance está disponible en el repositorio público del proyecto.</div>
   <h2>1. Descripción general</h2>''')
 replace_once('La API aún no guarda esa elección.', 'En el Entregable 2 la API registra esa elección y cierra la solicitud.')
-replace_once('El código está publicado en el repositorio público indicado en la sección 8.', 'El código del Entregable 1 está publicado en el repositorio público indicado en la sección 8; al preparar este reporte, el avance del Entregable 2 estaba en la copia local pendiente de revisión y publicación.')
-replace_once('El commit inicial contiene el código ejecutable, las pruebas y el README.', 'El commit inicial contiene el código ejecutable, las pruebas y el README del Entregable 1. Al preparar este reporte, los commits del Entregable 2 estaban solo en la copia local, pendientes de revisión y publicación.')
+replace_once('El código está publicado en el repositorio público indicado en la sección 8.', 'El código de los Entregables 1 y 2 está publicado en el repositorio público indicado en la sección 8.')
+replace_once('El commit inicial contiene el código ejecutable, las pruebas y el README.', 'El repositorio contiene el código ejecutable, las pruebas y el README, junto con el avance y la documentación del Entregable 2.')
 replace_once('Los endpoints siguientes están implementados. La evidencia de la sección 7 muestra respuestas observadas de los flujos principales.', 'Los endpoints siguientes corresponden a la base del Entregable 1. Los endpoints nuevos y modificados de esta entrega se documentan en la sección 10.4. La evidencia de la sección 7 conserva respuestas de los flujos principales.')
 replace_once('<td>Solicitud; 201, 400.</td>', '<td>Solicitud; 201, 400, 404.</td>')
 replace_once('El precio sugerido se calcula al consultar, con desglose; aún no se guarda un historial de esos cálculos.', 'El precio sugerido se calcula al consultar, con desglose. Al registrar una nueva cotización se guarda además el precio sugerido con las reglas de ese momento; las consultas independientes no se guardan.')
@@ -147,7 +148,7 @@ section += '''
 
   <h2>11. Conclusión parcial y trabajo pendiente</h2>
   <p>El backend demuestra un avance funcional desde la base del Entregable 1: el comprador consulta el historial, compara ofertas y registra su elección manual para cerrar la solicitud. Las funcionalidades nuevas persisten información y cuentan con evidencia de éxito y de error.</p>
-  <p>Faltan autenticación y permisos, separación entre empresas, integración externa, archivos en la nube, notificaciones, ampliación de pruebas, resolución de la carrera entre captura y cierre, CI/CD y despliegue. La versión actual es solo una demostración local; al preparar este reporte, la actualización del repositorio remoto estaba pendiente de revisión y autorización del estudiante.</p>
+  <p>Faltan autenticación y permisos, separación entre empresas, integración externa, archivos en la nube, notificaciones, ampliación de pruebas, resolución de la carrera entre captura y cierre, CI/CD y despliegue. La versión actual es solo una demostración local.</p>
 '''
 
 annex = '<h2>Anexo. Transparencia sobre el uso de IA</h2>'
