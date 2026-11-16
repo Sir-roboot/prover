@@ -43,10 +43,23 @@ export const QuoteRequest = mongoose.model('QuoteRequest', new Schema({
   decisionHistory: { type: [decisionEvent], default: [] },
 }, { timestamps: true }));
 
+const suggestedPriceSnapshot = new Schema({
+  source: { type: String, enum: ['product', 'department'], required: true },
+  cost: { type: Number, required: true },
+  method: { type: String, enum: ['markup', 'margin'], required: true },
+  rate: { type: Number, required: true },
+  profit: { type: Number, required: true },
+  subtotal: { type: Number, required: true },
+  taxes: [{ _id: false, name: { type: String, required: true }, rate: { type: Number, required: true }, amount: { type: Number, required: true } }],
+  finalPrice: { type: Number, required: true },
+  calculatedAt: { type: Date, required: true },
+}, { _id: false });
+
 const quoteItem = new Schema({
   productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
   quantity: { type: Number, required: true, min: 0.001 },
   unitCost: { type: Number, required: true, min: 0 },
+  suggestedPrice: { type: suggestedPriceSnapshot, default: undefined },
 }, { _id: false });
 
 export const Quote = mongoose.model('Quote', new Schema({

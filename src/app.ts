@@ -110,8 +110,21 @@ app.post('/api/quote-requests/:id/quotes', asyncRoute(async (req, res) => {
   }
   const extraCharges = req.body.extraCharges ?? 0;
   if (!Number.isFinite(extraCharges) || extraCharges < 0) throw httpError(400, 'Cargos adicionales inválidos');
+  const products = await Product.find({ _id: { $in: items.map(item => item.productId) } });
+  const departments = await Department.find({ _id: { $in: products.map(product => product.departmentId) } });
+  const productsById = new Map(products.map(product => [String(product._id), product]));
+  const departmentsById = new Map(departments.map(department => [String(department._id), department]));
+  const calculatedAt = new Date();
+  const itemsWithPrices = items.map(item => {
+    const product = productsById.get(item.productId);
+    const department = product && departmentsById.get(String(product.departmentId));
+    if (!product || !department) throw httpError(409, 'El producto no tiene una regla de precios válida');
+    const selected = product.pricing ?? department.pricing;
+    const rule: PricingRule = { method: selected.method, rate: selected.rate, taxes: selected.taxes.map(tax => ({ name: tax.name, rate: tax.rate })) };
+    return { productId: item.productId, quantity: item.quantity, unitCost: item.unitCost, suggestedPrice: { source: product.pricing ? 'product' : 'department', ...calculatePrice(item.unitCost, rule), calculatedAt } };
+  });
   const total = Math.round((items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0) + extraCharges + Number.EPSILON) * 100) / 100;
-  const quote = await Quote.create({ ...allowed(req.body, ['supplierId', 'items', 'extraCharges', 'deliveryDays', 'paymentTerms', 'sourceChannel']), requestId: request.id, total });
+  const quote = await Quote.create({ ...allowed(req.body, ['supplierId', 'extraCharges', 'deliveryDays', 'paymentTerms', 'sourceChannel']), items: itemsWithPrices, requestId: request.id, total });
   res.status(201).json(quote);
 }));
 app.get('/api/quote-requests/:id/comparison', asyncRoute(async (req, res) => {

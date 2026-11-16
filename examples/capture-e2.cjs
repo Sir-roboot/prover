@@ -36,13 +36,18 @@ async function main() {
     const other = await call('Crear otra solicitud', 'POST', '/api/quote-requests', { title: 'Otra compra', items }, 201);
     const quotedItems = [{ productId: product._id, quantity: 10, unitCost: 100 }];
     const offerA = await call('Registrar cotización A', 'POST', `/api/quote-requests/${purchase._id}/quotes`, { supplierId: supplierA._id, items: quotedItems, extraCharges: 0, deliveryDays: 1, paymentTerms: '7 días', sourceChannel: 'correo' }, 201);
+    assert.equal(offerA.items[0].suggestedPrice.finalPrice, 130);
+    await call('Actualizar regla de precios', 'PATCH', `/api/departments/${department._id}`, { pricing: { method: 'markup', rate: 0.5, taxes: [] } }, 200);
     const offerB = await call('Registrar cotización B', 'POST', `/api/quote-requests/${purchase._id}/quotes`, { supplierId: supplierB._id, items: quotedItems, extraCharges: 0, deliveryDays: 2, paymentTerms: 'contado', sourceChannel: 'teléfono' }, 201);
+    assert.equal(offerB.items[0].suggestedPrice.finalPrice, 150);
     const comparison = await call('Comparar ofertas empatadas', 'GET', `/api/quote-requests/${purchase._id}/comparison`, undefined, 200);
     assert.deepEqual(new Set(comparison.lowestPriceQuoteIds), new Set([offerA._id, offerB._id]));
     const history = await call('Consultar historial de costos', 'GET', `/api/products/${product._id}/quote-history`, undefined, 200);
     assert.equal(history.history.length, 2);
     assert.ok(history.history.every(entry => entry.unitCost === 100));
     assert.deepEqual(new Set(history.history.map(entry => entry.quoteId)), new Set([offerA._id, offerB._id]));
+    assert.equal(history.history.find(entry => entry.quoteId === offerA._id).suggestedPrice.finalPrice, 130);
+    assert.equal(history.history.find(entry => entry.quoteId === offerB._id).suggestedPrice.finalPrice, 150);
     await call('Rechazar cotización de otra solicitud', 'POST', `/api/quote-requests/${other._id}/selection`, { quoteId: offerA._id }, 409);
     await call('Seleccionar manualmente la oferta B', 'POST', `/api/quote-requests/${purchase._id}/selection`, { quoteId: offerB._id }, 200);
     await call('Rechazar segunda selección', 'POST', `/api/quote-requests/${purchase._id}/selection`, { quoteId: offerA._id }, 409);

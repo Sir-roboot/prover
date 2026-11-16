@@ -12,7 +12,7 @@ type QuoteWithReferences = {
   total?: number;
   supplierId?: unknown;
   requestId?: unknown;
-  items: { productId: unknown; quantity: number; unitCost: number }[];
+  items: { productId: unknown; quantity: number; unitCost: number; suggestedPrice?: unknown }[];
 };
 
 const referenceId = (reference: unknown) => {
@@ -56,6 +56,7 @@ router.get('/:id/quote-history', asyncRoute(async (req, res) => {
           request: requestId ? { id: requestId, title: referenceLabel(quote.requestId, 'title') } : null,
           quantity: item.quantity,
           unitCost: item.unitCost,
+          suggestedPrice: item.suggestedPrice ?? null,
           quoteExtraCharges: quote.extraCharges ?? 0,
           quoteTotal: quote.total ?? null,
         };
@@ -64,7 +65,7 @@ router.get('/:id/quote-history', asyncRoute(async (req, res) => {
   res.json({
     product,
     history,
-    note: 'unitCost es el costo unitario capturado en la partida de la cotización. quoteExtraCharges es el cargo adicional de toda la cotización y no está incluido en unitCost. Quote no almacena impuestos por partida: los impuestos solo existen en las reglas de precios y no se calculan ni se inventan en este historial.',
+    note: 'unitCost es el costo unitario capturado. suggestedPrice conserva la regla, los impuestos de venta y el precio sugerido al registrar la cotización; es null para registros anteriores sin cálculo guardado. quoteExtraCharges es un cargo de toda la cotización y no está incluido en unitCost.',
   });
 }));
 

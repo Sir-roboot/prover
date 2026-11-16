@@ -8,14 +8,14 @@ Este documento registra las decisiones tomadas para continuar sin detener la imp
 - **¿Qué funcionalidades nuevas priorizar?** Se propone completar la decisión de compra mediante selección manual de una cotización y cierre de la solicitud, y mostrar el historial de costos unitarios registrados en cotizaciones para cada producto. Ambas amplían flujos existentes y usan las tecnologías actuales.
 - **¿El sistema debe resolver un empate?** No. El comprador puede seleccionar cualquiera de las cotizaciones de su solicitud. El menor precio es información para la comparación, no una selección automática.
 - **¿Qué ocurre al elegir una cotización?** La solicitud pasa a cerrada y conserva la cotización elegida. Por decisión del estudiante, se puede reabrir y elegir otra; se guardan selecciones y reaperturas con fecha. Esto es un registro interno: no envía ni cancela pedidos al proveedor.
-- **¿Qué significa historial de precios?** Los costos unitarios capturados en cotizaciones anteriores, ordenados por fecha y asociados con proveedor y solicitud. No se infieren impuestos ni se distribuyen cargos adicionales entre partidas.
+- **¿Qué significa historial de precios?** Los costos unitarios capturados y el precio de venta sugerido calculado al registrar cada cotización, con fecha y reglas vigentes, asociados con proveedor y solicitud. No se infieren impuestos de compra ni se distribuyen cargos adicionales entre partidas. Las cotizaciones previas sin sugerencia guardada se indican como tales.
 - **¿Qué sucede si el cierre y la captura de una oferta ocurren simultáneamente?** La elección entre dos cotizaciones usa una actualización atómica, pero el alta de ofertas y el cierre siguen siendo operaciones independientes. En una carrera puede registrarse una oferta mientras se cierra; queda pendiente definir y probar una solución antes de usar el sistema con concurrencia real.
 - **¿Se incorporan autenticación, separación de empresas o integraciones externas en esta entrega?** Permanecen pendientes. La consigna de esta etapa no exige implementarlas ahora y se evita agregar tecnologías distintas a las ya utilizadas.
 
 ## Preguntas para el estudiante
 
 1. **Resuelta:** una solicitud cerrada se puede reabrir y cambiar de cotización, conservando un historial de cambios. Lo eligió el estudiante.
-2. ¿Deseas conservar también un historial de cálculos de precio de venta? Opciones: almacenar cada cálculo de venta, o consultar solo los costos ya capturados en cotizaciones. Por defecto se consulta el historial de costos, sin registrar cálculos de venta.
+2. **Resuelta:** el estudiante quiere conservar el precio de venta sugerido en la fecha de la cotización. Se registra automáticamente al capturar nuevas cotizaciones junto con sus reglas; no se reconstruyen sugerencias pasadas sin datos.
 3. ¿Cómo debería calcularse el porcentaje de avance total? Opciones: ponderar funcionalidades por esfuerzo o estimar por grupos de capacidades. Por defecto se usa la segunda opción, explicitando que los grupos no tienen el mismo esfuerzo y que el porcentaje es aproximado.
 4. ¿Los productos deben poder buscarse por texto, departamento u otros filtros? Opciones: barra de texto, selección de departamento u otras combinaciones. Por indicación del estudiante, no se implementa ninguna hasta definir la interfaz.
 

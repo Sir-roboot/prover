@@ -4,6 +4,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import priceHistoryRouter from '../src/priceHistory';
+import apiApp from '../src/app';
 import { Department, Product, Quote, QuoteRequest, Supplier } from '../src/models';
 
 const databaseName = `prover_pricehistory_test_${process.pid}_${Date.now()}`;
@@ -151,6 +152,46 @@ test('devuelve el costo unitario capturado, ordenado por fecha y separado de car
   // Los costos de cotizaciones de otros productos no se mezclan y no se inventan impuestos por partida.
   assert.equal(response.body.history.some((entry: { unitCost: number }) => entry.unitCost === 20 || entry.unitCost === 33), false);
   assert.equal(first.taxes, undefined);
+  assert.equal(first.suggestedPrice, null);
   assert.match(response.body.note, /impuesto/i);
   assert.match(response.body.note, /quoteExtraCharges/);
+});
+
+test('conserva el precio sugerido y las reglas vigentes al registrar cada cotización', async t => {
+  if (skipWithoutMongo(t)) return;
+  const suffix = unique();
+  const department = await Department.create({ name: `Historial ${suffix}`, pricing: { method: 'markup', rate: 0.3, taxes: [] } });
+  const product = await Product.create({ name: 'Producto histórico', unit: 'pieza', departmentId: department._id });
+  const supplier = await Supplier.create({ name: `Proveedor ${suffix}`, contact: 'ejemplo@ejemplo.mx', channel: 'correo' });
+  const quoteRequest = await QuoteRequest.create({ title: 'Compra', items: [{ productId: product._id, quantity: 1 }] });
+  const quoteBody = { supplierId: supplier.id, items: [{ productId: product.id, quantity: 1, unitCost: 100 }], extraCharges: 0, deliveryDays: 1, paymentTerms: 'contado', sourceChannel: 'correo' };
+
+  const first = await request(apiApp).post(`/api/quote-requests/${quoteRequest.id}/quotes`).send(quoteBody);
+  assert.equal(first.status, 201);
+  assert.equal(first.body.items[0].suggestedPrice.finalPrice, 130);
+  assert.equal(first.body.items[0].suggestedPrice.rate, 0.3);
+  assert.equal(first.body.items[0].suggestedPrice.source, 'department');
+  assert.ok(!Number.isNaN(Date.parse(first.body.items[0].suggestedPrice.calculatedAt)));
+
+  const updated = await request(apiApp).patch(`/api/departments/${department.id}`).send({ pricing: { method: 'markup', rate: 0.5, taxes: [{ name: 'Impuesto de ejemplo', rate: 0.16 }] } });
+  assert.equal(updated.status, 200);
+  const second = await request(apiApp).post(`/api/quote-requests/${quoteRequest.id}/quotes`).send(quoteBody);
+  assert.equal(second.status, 201);
+  assert.equal(second.body.items[0].suggestedPrice.finalPrice, 174);
+  assert.equal(second.body.items[0].suggestedPrice.taxes[0].amount, 24);
+
+  const productRule = await request(apiApp).patch(`/api/products/${product.id}`).send({ pricing: { method: 'markup', rate: 0.2, taxes: [] } });
+  assert.equal(productRule.status, 200);
+  const third = await request(apiApp).post(`/api/quote-requests/${quoteRequest.id}/quotes`).send(quoteBody);
+  assert.equal(third.status, 201);
+  assert.equal(third.body.items[0].suggestedPrice.finalPrice, 120);
+  assert.equal(third.body.items[0].suggestedPrice.source, 'product');
+
+  const history = await request(apiApp).get(`/api/products/${product.id}/quote-history`);
+  assert.equal(history.status, 200);
+  const byQuote = new Map(history.body.history.map((entry: any) => [entry.quoteId, entry.suggestedPrice]));
+  assert.equal((byQuote.get(first.body._id) as any).finalPrice, 130);
+  assert.equal((byQuote.get(first.body._id) as any).rate, 0.3);
+  assert.equal((byQuote.get(second.body._id) as any).finalPrice, 174);
+  assert.equal((byQuote.get(third.body._id) as any).finalPrice, 120);
 });
