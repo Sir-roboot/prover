@@ -150,10 +150,13 @@ section += '''
   <p>Faltan autenticación y permisos, separación entre empresas, integración externa, archivos en la nube, notificaciones, ampliación de pruebas, resolución de la carrera entre captura y cierre, CI/CD y despliegue. La versión actual es solo una demostración local; al preparar este reporte, la actualización del repositorio remoto estaba pendiente de revisión y autorización del estudiante.</p>
 '''
 
-replace_once('<h2>Anexo. Transparencia sobre el uso de IA</h2>', section + '\n  <h2>Anexo. Transparencia sobre el uso de IA</h2>')
-replace_once('Se utilizó Codex (OpenAI) como apoyo', 'Se utilizaron Codex (OpenAI) y DeepSeek mediante Cline como apoyo')
-replace_once('interpretar los criterios del curso, generar la estructura inicial del backend, redactar pruebas y documentar los flujos.', 'interpretar los criterios del curso, generar y revisar código, redactar pruebas y documentar los flujos.')
-replace_once('consigna “Entregable 1 de 4 proyecto integrador TDS”; y TV Hub', 'consignas “Entregable 1 de 4 proyecto integrador TDS” y “Entregable 2 de 4 proyecto integrador TDS”; y TV Hub')
+annex = '<h2>Anexo. Transparencia sobre el uso de IA</h2>'
+if document.count(annex) != 1:
+    raise ValueError('No se encontr? el anexo esperado')
+start_annex = document.index(annex)
+end_annex = document.index('</body>', start_annex)
+document = document[:start_annex] + section + '\n' + document[end_annex:]
+replace_once('p { margin: 0 0 3mm; }', 'p { margin: 0 0 3mm; text-align: justify; }')
 output.parent.mkdir(parents=True, exist_ok=True)
 output.write_text(document, encoding='utf-8')
 print(f'HTML incremental generado: {output}')
