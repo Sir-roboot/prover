@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { Supplier, Department, Product, QuoteRequest, Quote } from './models';
 import { calculatePrice, PricingRule } from './pricing';
 import priceHistoryRouter from './priceHistory';
+import quoteLifecycleRouter from './quoteLifecycle';
 
 const app = express();
 app.use(express.json());
@@ -144,6 +145,7 @@ app.get('/api/quotes/:id/attachment', asyncRoute(async (req, res) => {
 }));
 
 app.use('/api/products', priceHistoryRouter);
+app.use('/api/quote-requests', quoteLifecycleRouter);
 
 app.use((error: Error & { status?: number; code?: number; name?: string }, _req: Request, res: Response, _next: NextFunction) => {
   const status = error.status ?? (error.name === 'ValidationError' || error.name === 'CastError' || error.name === 'MulterError' ? 400 : error.code === 11000 ? 409 : 500);

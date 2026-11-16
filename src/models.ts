@@ -33,6 +33,7 @@ export const QuoteRequest = mongoose.model('QuoteRequest', new Schema({
   title: { type: String, required: true, trim: true },
   items: { type: [requestItem], required: true, validate: [(v: unknown[]) => v.length > 0, 'Se requiere al menos un producto'] },
   status: { type: String, enum: ['open', 'closed'], default: 'open' },
+  selectedQuoteId: { type: Schema.Types.ObjectId, ref: 'Quote', default: undefined },
 }, { timestamps: true }));
 
 const quoteItem = new Schema({
