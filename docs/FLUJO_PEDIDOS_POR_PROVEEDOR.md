@@ -8,10 +8,10 @@ Este documento complementa `CORRECCIONES_BACKEND_OFERTAS.md`. Describe el flujo 
 
 - **Selección manual, nunca automática.** El usuario elige una oferta y una cantidad por producto. Se puede repartir la misma cantidad entre varias ofertas/proveedores. Guardar una selección **no** cierra la solicitud ni la elige como ganadora.
 - **Borrador separado del contrato anterior.** Se agregaron `PurchaseDraft` y `PurchaseOrder`. La decisión anterior (`selectedQuoteId` y `decisionHistory`) no se toca en el flujo nuevo.
-- **Cierre explícito, con compra parcial permitida.** `POST /draft/close` es la única operación que cierra y crea los pedidos. No exige cubrir todas las partidas ni todas las cantidades: se puede comprar solo una parte de lo cotizado. Sí exige al menos una partida seleccionada, que no haya precios recientes pendientes de confirmar y que ninguna selección exceda lo solicitado ni lo ofrecido.
+- **Cierre explícito, con compra parcial permitida.** `POST /draft/close` es la única operación que cierra y crea los pedidos. No exige cubrir todas las partidas ni todas las cantidades: se puede comprar solo una parte de lo cotizado. Sí exige al menos una partida seleccionada, que no haya precios recientes pendientes de confirmar, que ninguna selección exceda lo solicitado ni lo ofrecido y que **cada selección apunte a la última oferta cargada del mismo proveedor y producto**. Una selección histórica bloquea el cierre aunque su aviso se haya marcado `stale`.
 - **Pedidos por proveedor, sin envío ni impuestos de compra.** Se agrupan las líneas por proveedor. Los `extraCharges` de cada oferta se guardan aparte del subtotal y se cuentan una vez por oferta/pedido. No se inventan impuestos de compra ni se agrega costo de envío.
 - **Históricos conservados.** Reabrir no borra pedidos: los pedidos vigentes pasan a `superseded` y se conservan. Cerrar de nuevo genera pedidos nuevos. El historial del borrador conserva creación, selecciones, confirmaciones, cierre y reapertura.
-- **Consistencia con transacciones.** El alta de ofertas, el guardado del borrador, el cierre y la reapertura se serializan con escrituras condicionales sobre `QuoteRequest` dentro de transacciones de MongoDB.
+- **Consistencia con transacciones.** El alta de ofertas, el guardado del borrador, el cierre y la reapertura se serializan con escrituras condicionales sobre `QuoteRequest` dentro de transacciones de MongoDB. La selección anterior (`/selection`) no usa transacción: usa la misma regla equivalente de comparar y escribir `purchaseMode` y `offersRevision` en ese documento, de modo que no puede ganar a la vez que `saveDraft`.
 
 ## 2. Modelo de datos
 
@@ -36,7 +36,7 @@ Este documento complementa `CORRECCIONES_BACKEND_OFERTAS.md`. Describe el flujo 
 
 - `requestId` único, `status: "draft" | "closed"`.
 - `selections`: producto, oferta, proveedor, cantidad, `unitCost` normal, `unitPrice` efectivo, subtotal, snapshot del lote aplicado y fecha de captura.
-- `notifications`: avisos de precios con `id`, `kind` (`same-supplier`/`other-supplier`), `createdAt` (fecha real de carga de la oferta nueva), `acknowledgedAt`, `resolvedAt` y `resolution` (`selection-updated`, `informational` o `stale`).
+- `notifications`: avisos de precios con `id`, `kind` (`same-supplier`/`other-supplier`), `productId`, `selectedQuoteId`, `newQuoteId`, `quantity`, `previousUnitPrice`, `newUnitPrice`, `createdAt` (fecha real de carga de la oferta nueva), `acknowledgedAt`, `resolvedAt` y `resolution` (`selection-updated`, `informational` o `stale`). Un aviso pendiente se conserva y actualiza si cambia la cantidad; las notificaciones confirmadas se mantienen como auditoría con el precio anterior.
 - `history`: `draft-created`, `selection-updated`, `price-confirmed`, `orders-prepared`, `closed`, `reopened`.
 
 `PurchaseOrder`:
@@ -126,7 +126,8 @@ Reglas:
 - La cantidad de una línea no puede exceder lo ofrecido por esa oferta.
 - La suma por producto no puede exceder la cantidad solicitada.
 - Para cerrar **no** hace falta cubrir todas las partidas ni la cantidad total: se compra solo lo seleccionado. Basta con que exista al menos una selección.
-- Reemplazar la selección conserva las notificaciones ya confirmadas y las pendientes de las líneas que no cambiaron. Una línea reemplazada conserva su notificación anterior como `stale` (con `acknowledgedAt`/`resolvedAt`), de modo que ya no bloquea el cierre pero queda auditable; confirmarla de forma dirigida responde 409.
+- Reemplazar la selección conserva todas las notificaciones ya confirmadas como auditoría. Los avisos pendientes de una línea que sigue seleccionada **no se descartan al cambiar la cantidad**: se actualizan con la nueva cantidad y con la última oferta cargada. Si la oferta seleccionada quedó histórica, se crea o refresca un aviso `same-supplier` que exige confirmación explícita. Un aviso confirmado como `stale` no autoriza cerrar con la oferta histórica: `staleSelections` y el cierre lo bloquean.
+- `GET /draft` y `PUT /draft` exponen `staleSelections` con `productId`, `selectedQuoteId`, `currentQuoteId`, fechas de carga y si la oferta vigente cubre la cantidad. `canClose` es `false` mientras exista una.
 
 La respuesta de `GET /draft` y `PUT /draft` incluye:
 
@@ -142,6 +143,7 @@ La respuesta de `GET /draft` y `PUT /draft` incluye:
   "warnings": [],
   "recentPrices": [],
   "pendingNotifications": [],
+  "staleSelections": [],
   "canClose": true,
   "blockingReasons": []
 }
@@ -149,7 +151,7 @@ La respuesta de `GET /draft` y `PUT /draft` incluye:
 
 `groupedOrders` es una vista previa. Los pedidos solo se persisten en `draft/close`.
 
-Cada elemento de `allocations` conserva `requestedQuantity`, `selectedQuantity`, `remaining`, `complete`, `partial` y `exceeded`. `partial` (nivel superior) indica que la compra cubre solo una parte de lo solicitado; `warnings` explica las partidas o cantidades que no se comprarán. `blockingReasons` ya no incluye faltantes: solo bloquea una selección vacía, un exceso, precios pendientes o estados cerrados.
+Cada elemento de `allocations` conserva `requestedQuantity`, `selectedQuantity`, `remaining`, `complete`, `partial` y `exceeded`. `partial` (nivel superior) indica que la compra cubre solo una parte de lo solicitado; `warnings` explica las partidas o cantidades que no se comprarán. `blockingReasons` ya no incluye faltantes: solo bloquea una selección vacía, un exceso, precios pendientes, selecciones con oferta histórica o estados cerrados.
 
 ## 5. Cierre y reapertura
 
@@ -162,6 +164,7 @@ Se rechaza con 409 si:
 - la selección excede la cantidad solicitada de un producto o la cantidad ofrecida por una cotización;
 - hay precios recientes sin confirmar;
 - una cotización dejó de corresponder a la selección;
+- una selección apunta a una oferta que ya no es la última cargada del mismo proveedor y producto, o la oferta vigente ya no cubre la cantidad elegida;
 - otra operación cerró/cambió la solicitud durante el cierre.
 
 `POST /draft/reopen`:
@@ -177,13 +180,15 @@ Se rechaza con 409 si:
 
 - **Vigencia por fecha real de carga.** La oferta vigente de cada proveedor y producto es la de mayor `priceLoadDate`, calculado como `priceUploadedAt` (fecha que suministra el servidor de importación) y, si no existe, `createdAt` (oferta manual). El momento de confirmación del usuario nunca decide la vigencia.
 - `GET /offers` devuelve `offers`/`currentOffers` solo con la oferta vigente por proveedor y producto, y `historicalOffers` con las anteriores, cada histórica identificada por `supersededByQuoteId`. `GET /draft` devuelve `prices`/`currentPrices` y `historicalPrices` por producto; `recentPrices` se conserva como alias de las vigentes.
-- Cada oferta incluye `priceLoadDate`, `priceSource` (`manual`/`import`), `isCurrent`, `supersededByQuoteId` y `coversQuantity`. La comparación (`GET /comparison`) conserva todas las cotizaciones en `quotes`, pero añade `isCurrent`, `currentProducts`, `supersededProducts`, `supersededBy` y `priceLoadDate`; `currentQuotes`/`historicalQuotes` separan ambas vistas. `lowestPriceQuoteIds` **solo** considera ofertas vigentes.
+- Cada oferta incluye `priceLoadDate`, `priceSource` (`manual`/`import`), `isCurrent`, `supersededByQuoteId` y `coversQuantity`. La comparación (`GET /comparison`) conserva todas las cotizaciones en `quotes`, pero añade `isCurrent`, `currentProducts`, `supersededProducts`, `supersededBy` y `priceLoadDate`; `currentQuotes`/`historicalQuotes` separan ambas vistas.
+- `lowestPriceByProduct` calcula el menor precio **por producto** solo con ofertas vigentes **de esa partida** que cubren la cantidad solicitada e incluye **todos** los IDs empatados en `quoteIds`; una cotización puede seguir vigente para un producto aunque otra carga posterior la haya reemplazado para otro. `historicalOffers` queda separado y no participa. `lowestPriceQuoteIds` solo declara un total menor cuando **todas** las ofertas vigentes cubren el mismo conjunto de productos con exactamente las mismas cantidades; si hay ofertas parciales, `lowestPriceComparison.comparable` es `false` y la lista queda vacía. Nunca se selecciona automáticamente.
 - Al registrar una oferta nueva se compara, por cada línea del borrador, si puede cubrir la cantidad elegida y si su precio unitario efectivo cambió (diferencia de al menos 0.0001). Solo entonces se agrega un aviso a `pendingNotifications` con `kind`: `same-supplier` si es del proveedor ya elegido, `other-supplier` en caso contrario.
 - Con avisos pendientes, `draft/close` responde 409. `POST /draft/confirm` sin cuerpo confirma todas; con `{ "notificationIds": ["..."] }` confirma solo esas. `notificationId` singular también se acepta.
 - **Mismo proveedor y producto:** la confirmación mueve la línea a la oferta nueva vigente, recalcula `unitCost`, `unitPrice`, `subtotal`, descuento por lotes y `priceCapturedAt` (fecha de carga) dentro de la misma transacción. Agrega `selection-updated` con `previousQuoteId`, `quoteId`, precios y `priceLoadDate`, más un resumen `price-confirmed`.
 - **Otro proveedor:** solo se marca `informational` y se habilita el cierre; **nunca** se cambia de proveedor por confirmar un aviso. Para cambiar de proveedor hay que guardar otra selección.
-- **Aviso obsoleto:** si ya existe una oferta más reciente, la oferta desapareció, cambió de proveedor o ya no cubre la cantidad, una confirmación dirigida responde 409 sin cambios. Al confirmar todas, el aviso se marca `stale`, se informa en `conflicts` y se conserva la selección anterior. Los avisos reemplazados también se conservan como `stale`.
-- Si el precio nuevo es igual al ya elegido, no se notifica. Si la nueva oferta no cubre la cantidad de la línea, tampoco se notifica; sigue visible como oferta vigente con `coversQuantity: false`.
+- **Aviso obsoleto:** si ya existe una oferta más reciente, la oferta desapareció, cambió de proveedor o ya no cubre la cantidad, una confirmación dirigida responde 409 sin cambios. Al confirmar todas, el aviso se marca `stale`, se informa en `conflicts` y se conserva la selección anterior. Los avisos reemplazados también se conservan como `stale`. Marcar `stale` **no habilita** el cierre con la oferta histórica: `staleSelections` lo bloquea hasta ajustar la cantidad o elegir la oferta vigente.
+- Una oferta del **mismo proveedor** se notifica aunque el precio sea igual, porque reemplaza la seleccionada y el usuario debe confirmar la vigencia. Una oferta de **otro proveedor** con el mismo precio es solo informativa y no genera aviso. Si la nueva oferta no cubre la cantidad de la línea, no se notifica; sigue visible como oferta vigente con `coversQuantity: false` y `staleSelections` bloquea el cierre si la selección quedó histórica.
+- **Cambio de cantidad:** `PUT /draft` vuelve a evaluar la vigencia con todas las ofertas cargadas. Si la línea sigue seleccionada, el aviso pendiente se conserva y se actualiza a la nueva cantidad; no se descarta. Si no hay aviso, pero la oferta elegida ya es histórica, se crea uno `same-supplier` para permitir la confirmación explícita.
 
 ## 7. Consistencia y concurrencia
 
@@ -194,6 +199,8 @@ Se rechaza con 409 si:
   - si gana el alta, la oferta queda confirmada y el cierre la conserva;
   - si gana el cierre, el alta no encuentra `{status: "open"}` y responde 409 sin insertar la oferta.
 - `offersRevision` es interno (`select: false`), no aparece en la API; se reutiliza como revisión de serialización y no altera `updatedAt` en las escrituras que lo incrementan.
+- `purchaseMode` (`draft`/`legacy`, también `select: false`) es el segundo cerrojo interno. `saveDraft` escribe `purchaseMode: "draft"` con la condición `{status: "open", purchaseMode: {$ne: "legacy"}}` dentro de su transacción; `/selection` escribe `purchaseMode: "legacy"` con la condición `{status: "open", purchaseMode: {$ne: "draft"}}` y la revisión de ofertas leída. Si ambas parten juntas, solo una escritura puede ganar. Si gana el borrador, `/selection` responde 409 y no cierra; si gana la selección, la transacción del borrador aborta y no deja un `PurchaseDraft` abierto. Es una regla equivalente a una transacción, aplicada al mismo documento.
+- `/selection` reintenta hasta 20 veces solo cuando pierde por `offersRevision` (por ejemplo, una ráfaga de altas concurrentes). Si encuentra la solicitud cerrada o un borrador, responde 409 de inmediato; no insiste contra una decisión ya tomada.
 - `PurchaseOrder.create` usa `ordered: true` dentro de la transacción para poder insertar varios pedidos con la misma sesión.
 - Si falla cualquier paso del cierre, la transacción revierte solicitud, borrador y pedidos: no queda un estado parcial.
 
@@ -205,7 +212,8 @@ Precedencia del flujo nuevo:
 
 - **400**: IDs con formato inválido, cantidades no numéricas o ≤ 0, descuento con forma inválida, `promotionalPrice > normalPrice`, `maxRepetitions` no entero, `unitCost` distinto de `normalPrice`, campos de oferta ausentes.
 - **404**: solicitud, borrador, cotización o proveedor con ID válido pero inexistente; producto consultado que no pertenece a la solicitud.
-- **409**: solicitud/borrador cerrados, cotización de otra solicitud, producto no incluido en la oferta, cantidad que excede lo ofrecido o lo solicitado, falta de cualquier selección al cerrar, precios pendientes de confirmar, conflicto de concurrencia. La compra parcial (menos partidas o menos unidades) no es un error.
+- **409**: solicitud/borrador cerrados, cotización de otra solicitud, producto no incluido en la oferta, cantidad que excede lo ofrecido o lo solicitado, falta de cualquier selección al cerrar, precios pendientes de confirmar, selección con oferta histórica, conflicto de concurrencia. La compra parcial (menos partidas o menos unidades) no es un error.
+- **Validaciones E2 adicionales:** un `departmentId` con formato inválido responde 400 (`ID de departamento inválido`) y solo una referencia válida inexistente responde 404. Los IDs hexadecimales se comparan sin distinguir mayúsculas y minúsculas al detectar duplicados. Los errores de índice único (`E11000`) se traducen a un 409 sin colección, índice ni valores internos.
 
 Ejemplos verificados:
 
@@ -220,20 +228,21 @@ Ejemplos verificados:
 
 ## 9. Compatibilidad con los endpoints anteriores
 
-Se conservan sin cambios de contrato:
+Se conservan, con las restricciones explícitas indicadas:
 
 - `POST /api/quote-requests/:id/quotes` (oferta exacta de todas las partidas).
-- `POST /api/quote-requests/:id/selection` (selección única y cierre).
+- `POST /api/quote-requests/:id/selection` (selección única y cierre). Sigue devolviendo la solicitud actualizada, pero ahora exige que la oferta cubra **todas** las partidas y cantidades solicitadas y que sea la última cargada del mismo proveedor y producto. Una oferta parcial u obsoleta responde 409 y remite al flujo de borrador; no se cierra por esta vía.
 - `POST /api/quote-requests/:id/reopen`.
-- `GET /api/quote-requests/:id/comparison`.
+- `GET /api/quote-requests/:id/comparison`. Se conservan los campos anteriores y se agregan `lowestPriceByProduct` y `lowestPriceComparison`; `lowestPriceQuoteIds` deja de declarar un total menor si las ofertas vigentes no cubren el mismo conjunto y cantidades.
 - `GET /api/products/:id/quote-history`.
 - Adjuntos en `/api/quotes/:id/attachment`.
 
 Reglas de convivencia:
 
-- Mientras existe un borrador en estado `draft`, `selection` responde 409 y remite al cierre de pedidos. Así no se cierra por una vía que ignore los pedidos agrupados.
+- Mientras existe **cualquier** borrador (abierto o cerrado), `selection` responde 409 y remite al flujo de pedidos. Así no se cierra por una vía que ignore los pedidos agrupados ni se deja un borrador abierto sobre una solicitud cerrada.
+- `saveDraft` y `selection` compiten con condiciones sobre `purchaseMode` y `offersRevision` del mismo `QuoteRequest`. La prueba concurrente real verifica que exactamente una gana y que, si gana la selección, no queda ningún borrador.
 - Después de un cierre nuevo, la solicitud queda cerrada y los endpoints anteriores rechazan altas/selecciones con 409.
-- `reopen` anterior rechaza con 409 si existe un borrador; la reapertura del flujo nuevo es la que conserva el historial y los pedidos.
+- `reopen` anterior rechaza con 409 si existe un borrador o si el `purchaseMode` es `draft`; la reapertura del flujo nuevo es la que conserva el historial y los pedidos.
 - Si no se ha creado ningún borrador, el flujo anterior funciona igual que antes (probado con alta exacta, selección y reapertura).
 
 ## 10. Pruebas ejecutadas y evidencia
@@ -256,14 +265,17 @@ $env:PROVER_TEST_MONGODB_URI='mongodb://127.0.0.1:27018/?directConnection=true'
 node tests/run-tests.cjs
 ```
 
-Resultado real: **61 tests, 61 pass, 0 fail, 0 skipped**. Incluye:
+Resultado real de la revisión cruzada: **71 tests, 71 pass, 0 fail, 0 skipped**. Incluye:
 
 - `tests/lotPricing.test.ts`: lotes, resto a precio normal, límite de repeticiones, validaciones.
 - `tests/purchaseFlow.test.ts`: ofertas parciales, selección manual sin cierre, agrupación por proveedor, cargos separados, cierre explícito, cierre con compra parcial por producto y por cantidad, selección vacía sin pedidos, rechazo de excesos solicitados u ofrecidos, reapertura con pedidos históricos, precios recientes, notificación/confirmación, validaciones 400/404/409, compatibilidad anterior y concurrencia cierre-oferta / dos cierres.
-- `tests/confirmationAndFreshness.test.ts`: confirmación real del mismo proveedor con recálculo e historial; confirmación de otro proveedor que no cambia la selección; aviso reemplazado (409) y cantidad ya no disponible; dos proveedores y versiones históricas; recargas fuera de orden por `priceUploadedAt`; comparación e historial que excluyen la oferta histórica más barata; alta manual que no acepta fecha del cliente; confirmación concurrente con oferta nueva.
+- `tests/confirmationAndFreshness.test.ts`: confirmación real del mismo proveedor con recálculo e historial; confirmación de otro proveedor que no cambia la selección; aviso reemplazado (409) y cantidad ya no disponible; dos proveedores y versiones históricas; recargas fuera de orden por `priceUploadedAt`; comparación e historial que excluyen la oferta histórica más barata; alta manual que no acepta fecha del cliente; confirmación concurrente con oferta nueva; oferta del mismo proveedor con el mismo precio que exige confirmar vigencia; cambio de cantidad que conserva el aviso y bloquea el cierre histórico; cambio de cantidad concurrente con una oferta nueva.
+- `tests/legacyDraftRace.test.ts`: cinco rondas reales de `/selection` contra `PUT /draft` verificando que exactamente una vía gana y que nunca queda una solicitud cerrada con un borrador abierto; rechazo de ofertas incompletas u obsoletas por la vía anterior.
+- `tests/apiValidation.test.ts`: `departmentId` 400/404, duplicados de IDs con distinta caja y sanitización de `E11000`.
+- `tests/comparison.test.ts`: menor precio por producto con todos los empates vigentes (incluida una oferta reemplazada solo para otro producto), separación de históricos y total no comparable con ofertas parciales.
 - `tests/config.test.ts`: escucha loopback por defecto y host explícito.
 - `tests/quoteConcurrency.test.ts`: competencia entre alta de oferta y cierre del contrato anterior.
-- Las pruebas heredadas de historial, comparación, precios y ciclo anterior.
+- Las pruebas heredadas de historial, precios y ciclo anterior.
 
 El helper `tests/testMongo.ts` acepta `PROVER_TEST_MONGODB_URI` con una URI completa (autenticación, `directConnection`, etc.) y siempre reemplaza la base por un nombre único de prueba. Conserva `PROVER_TEST_MONGODB` como alternativa de base sin nombre.
 
@@ -300,10 +312,11 @@ Notas de ejecución: la primera corrida del script de evidencia falló por una e
 - **Compra parcial explícita.** Se puede cerrar con menos partidas o menos unidades de las solicitadas. Los pedidos contienen solo lo seleccionado; lo cotizado permanece en la solicitud, las cotizaciones y el historial. No se permite una selección vacía ni exceder las cantidades solicitadas u ofrecidas.
 - **Precios por unidad.** Se interpreta que `normalPrice` y `promotionalPrice` son unitarios. Si el negocio define el precio del lote completo, habría que cambiar la fórmula y documentarlo.
 - **Sin envío ni impuestos de compra.** `deliveryDays` es una condición de la oferta, no un costo. `extraCharges` es un cargo de la oferta y se guarda separado; no se añaden impuestos inventados. `suggestedPrice` sigue siendo el precio de venta sugerido configurado por el usuario, no un impuesto de compra.
-- **Notificaciones acotadas y confirmación explícita.** Solo se notifica cuando la oferta nueva cubre la cantidad de la línea y cambia el precio unitario efectivo. Confirmar actualiza la selección únicamente si la oferta es del mismo proveedor y producto; una oferta de otro proveedor solo se informa. Para cambiar de proveedor hay que volver a guardar el borrador. Los avisos obsoletos no se aplican y quedan auditables como `stale`.
+- **Notificaciones acotadas y confirmación explícita.** El alta de una oferta notifica cuando cubre la cantidad de la línea y cambia el precio unitario efectivo, o cuando es del mismo proveedor y reemplaza la seleccionada aunque el precio sea igual. Además, `PUT /draft` conserva o crea el aviso si la línea seleccionada quedó histórica, aunque cambie la cantidad. Confirmar actualiza la selección únicamente si la oferta es del mismo proveedor y producto; una oferta de otro proveedor solo se informa. Para cambiar de proveedor hay que volver a guardar el borrador. Los avisos obsoletos no se aplican, quedan auditables como `stale` y no habilitan el cierre con precio histórico.
 - **Histórico de pedidos, no edición.** Reabrir no edita los pedidos anteriores: los marca `superseded`. No hay endpoint para borrar pedidos históricos.
 - **Sin interfaz de usuario.** Todo el flujo es API JSON; no se implementó pantalla, importación de archivos ni cambios en adjuntos.
 - **Requiere réplica.** Las transacciones exigen replica set/mongos; un standalone no permite el flujo. El servidor falla al arrancar si detecta standalone.
+- **MongoDB local por defecto.** `docker-compose.yml` publica `127.0.0.1:27017:27017`, no todas las interfaces, y conserva el volumen existente `prover_mongodb`. El miembro de réplica sigue anunciando `127.0.0.1:27017`.
 - **Dependencia compartida del entorno.** `node_modules` de este worktree es un junction al `node_modules` del worktree `.prover_correcciones_deepseek2`; no se modificó. Los tipos instalados de Node no incluyen `stream.d.ts`, por lo que dos respuestas 204 usan `.send()` en lugar de `.end()`; el comportamiento HTTP es equivalente (204 sin cuerpo).
 
 ## 12. Archivos principales del cambio
@@ -318,7 +331,7 @@ Notas de ejecución: la primera corrida del script de evidencia falló por una e
 - `src/supplierRoutes.ts`, `src/supplierController.ts`, `src/supplierService.ts`, `src/departmentRoutes.ts`, `src/departmentController.ts`, `src/departmentService.ts`, `src/productRoutes.ts`, `src/productController.ts`, `src/productService.ts`: separación de proveedores, departamentos y productos.
 - `src/config.ts`: host de escucha loopback por defecto.
 - `src/app.ts`: montaje de routers; conserva sin cambios la implementación de adjuntos de otro modelo.
-- `tests/testMongo.ts`, `tests/lotPricing.test.ts`, `tests/purchaseFlow.test.ts`, `tests/confirmationAndFreshness.test.ts`, `tests/config.test.ts` y ajustes a las pruebas heredadas.
+- `tests/testMongo.ts`, `tests/lotPricing.test.ts`, `tests/purchaseFlow.test.ts`, `tests/confirmationAndFreshness.test.ts`, `tests/legacyDraftRace.test.ts`, `tests/apiValidation.test.ts`, `tests/comparison.test.ts`, `tests/config.test.ts` y ajustes a las pruebas heredadas.
 - `examples/verify-purchase-flow.cjs`: evidencia HTTP real.
 - `README.md`, `.env.example`, `docs/CORRECCIONES_BACKEND_OFERTAS.md` y este documento.
 
