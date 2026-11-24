@@ -57,12 +57,16 @@ export type EditableDraft = {
 };
 
 
+/**
+ * Entrada de confirmación humana. No incluye fecha de carga: el servidor la
+ * recupera de la revisión almacenada al inspeccionar el archivo.
+ */
 export type ConfirmedReview = {
   confirmedByHuman: true;
-  confirmedUploadedAt: string;
   requestId: string;
   rows: ReviewRow[];
 };
+
 
 export type PendingProduct = {
   tempId: string;
@@ -82,6 +86,9 @@ export type ConfirmedOffer = {
   uploadedAt: string;
   items: ConfirmedOfferItem[];
   extraCharges: number;
+  deliveryDays: number;
+  paymentTerms: string;
+  sourceChannel: string;
   total: number;
   requiresProductCreation: boolean;
   confirmedByHuman: true;
@@ -125,20 +132,11 @@ export function editableDraft(extraction: { rows: string[][]; text: string | nul
       'Seleccione el proveedor y el producto existente, o proponga uno nuevo. Un producto nuevo solo se crea con la decisión explícita `create: true`.',
       'Capture cantidad, costo unitario, entrega, pago y canal. Los precios no se infieren del archivo.',
       'Marque `include` solo en las filas confirmadas; las demás se omiten y se listan con su motivo.',
-      'Al confirmar se devuelve un plan; este módulo no guarda ofertas ni modifica el catálogo.',
+      'Al confirmar, el servidor usa la fecha real de carga que registró al analizar el archivo; no se acepta una fecha del navegador.',
     ],
   };
 }
 
-
-function confirmedDate(value: unknown): string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
-    throw new ImportReviewError('Se requiere confirmedUploadedAt en ISO 8601 con zona horaria, confirmada por una persona');
-  }
-  const time = Date.parse(value);
-  if (!Number.isFinite(time)) throw new ImportReviewError('confirmedUploadedAt no es una fecha válida');
-  return new Date(time).toISOString();
-}
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
@@ -148,12 +146,33 @@ function numberAtLeast(value: unknown, minimum: number): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= minimum ? value : null;
 }
 
-/** Convierte decisiones humanas en ofertas planificadas y productos pendientes; no persiste nada. */
-export function confirmHumanReview(review: ConfirmedReview): ConfirmedReviewResult {
+const normalized = (value: string) => value.trim().toLowerCase();
+
+type OfferGroup = {
+  items: ConfirmedOfferItem[];
+  extraCharges: number;
+  deliveryDays: number;
+  paymentTerms: string;
+  sourceChannel: string;
+  requiresProductCreation: boolean;
+};
+
+
+/**
+ * Convierte decisiones humanas en ofertas planificadas. No persiste nada y no
+ * inventa datos: las filas incluidas deben traer referencias y números válidos.
+ *
+ * La fecha de carga se recibe como argumento y debe provenir del servidor que
+ * observó el archivo; nunca del cuerpo enviado por el navegador.
+ */
+export function confirmHumanReview(review: ConfirmedReview, uploadedAt: Date): ConfirmedReviewResult {
   if (!review || review.confirmedByHuman !== true) {
     throw new ImportReviewError('La importación requiere confirmación humana explícita');
   }
-  const uploadedAt = confirmedDate(review.confirmedUploadedAt);
+  if (!(uploadedAt instanceof Date) || Number.isNaN(uploadedAt.getTime())) {
+    throw new ImportReviewError('El servidor no pudo recuperar una fecha de carga válida');
+  }
+  const uploadedAtIso = uploadedAt.toISOString();
   const requestId = text(review.requestId);
   if (!requestId) throw new ImportReviewError('Se requiere requestId confirmado');
   if (!Array.isArray(review.rows)) throw new ImportReviewError('Se requieren filas revisadas');
@@ -161,62 +180,89 @@ export function confirmHumanReview(review: ConfirmedReview): ConfirmedReviewResu
   const pendingProducts: PendingProduct[] = [];
   const omitted: OmittedRow[] = [];
   const warnings: string[] = [];
-  const groups = new Map<string, { items: ConfirmedOfferItem[]; extraCharges: number; requiresProductCreation: boolean }>();
+  const groups = new Map<string, OfferGroup>();
+  const seen = new Set<string>();
+
   const omit = (row: ReviewRow, reason: string) => omitted.push({ rowNumber: row.rowNumber, reason });
+  const sameTerms = (group: OfferGroup, deliveryDays: number, paymentTerms: string, sourceChannel: string, row: ReviewRow) => {
+    if (group.deliveryDays !== deliveryDays || group.paymentTerms !== paymentTerms || group.sourceChannel !== sourceChannel) {
+      throw new ImportReviewError(`Fila ${row.rowNumber}: las condiciones de entrega, pago y canal deben ser iguales para todas las filas del mismo proveedor`);
+    }
+  };
 
   for (const row of review.rows) {
+    if (!row || typeof row.rowNumber !== 'number' || !Number.isInteger(row.rowNumber) || row.rowNumber < 1) {
+      throw new ImportReviewError('Cada fila revisada requiere un rowNumber entero positivo');
+    }
     if (!row.include) {
       omit(row, 'La persona no confirmó la fila');
       continue;
     }
-    const supplierId = text(row.supplierId);
-    if (!supplierId) {
-      omit(row, 'Falta el proveedor confirmado');
-      continue;
-    }
-    const quantity = numberAtLeast(row.quantity, 0.001);
-    const unitCost = numberAtLeast(row.unitCost, 0);
-    const deliveryDays = numberAtLeast(row.deliveryDays, 0);
-    const extraCharges = row.extraCharges === undefined ? 0 : numberAtLeast(row.extraCharges, 0);
-    const paymentTerms = text(row.paymentTerms);
-    const sourceChannel = text(row.sourceChannel);
-    if (quantity === null || unitCost === null || deliveryDays === null || extraCharges === null || !paymentTerms || !sourceChannel) {
-      omit(row, 'Faltan datos válidos de cantidad, costo, entrega, pago o canal');
-      continue;
-    }
+    const requiredText = (value: unknown, message: string) => {
+      const result = text(value);
+      if (!result) throw new ImportReviewError(`Fila ${row.rowNumber}: ${message}`);
+      return result;
+    };
+    const requiredNumber = (value: unknown, minimum: number, message: string) => {
+      const result = numberAtLeast(value, minimum);
+      if (result === null) throw new ImportReviewError(`Fila ${row.rowNumber}: ${message}`);
+      return result;
+    };
+    const supplierId = requiredText(row.supplierId, 'falta el proveedor confirmado');
+    const quantity = requiredNumber(row.quantity, 0.001, 'la cantidad debe ser mayor que cero');
+    const unitCost = requiredNumber(row.unitCost, 0, 'el costo unitario no es válido');
+    const deliveryDays = requiredNumber(row.deliveryDays, 0, 'los días de entrega no son válidos');
+    const extraCharges = row.extraCharges === undefined
+      ? 0
+      : requiredNumber(row.extraCharges, 0, 'el cargo extra no es válido');
+    const paymentTerms = requiredText(row.paymentTerms, 'faltan las condiciones de pago');
+    const sourceChannel = requiredText(row.sourceChannel, 'falta el canal de origen');
 
+    const product = row.product;
+    if (!product) throw new ImportReviewError(`Fila ${row.rowNumber}: falta la decisión de producto`);
     let item: ConfirmedOfferItem;
     let requiresProductCreation = false;
-    if (!row.product) {
-      omit(row, 'Falta la decisión de producto');
-      continue;
-    }
-    if (row.product.kind === 'existing') {
-      const productId = text(row.product.productId);
-      if (!productId) {
-        omit(row, 'Falta el producto existente confirmado');
-        continue;
-      }
+    let productKey: string;
+    if (product.kind === 'existing') {
+      const productId = requiredText(product.productId, 'falta el producto existente confirmado');
       item = { product: { kind: 'existing', productId }, quantity, unitCost };
-    } else {
-      const name = text(row.product.name);
-      const unit = text(row.product.unit);
-      const departmentId = text(row.product.departmentId);
-      if (!name || !unit || !departmentId) {
-        omit(row, 'El producto nuevo propuesto está incompleto');
-        continue;
-      }
-      if (row.product.create !== true) {
+      productKey = `existing:${normalized(productId)}`;
+    } else if (product.kind === 'new') {
+      if (product.create !== true) {
+        // Omitir un producto nuevo es una decisión explícita y válida: no se
+        // crea nada ni se inventa un departamento o precio.
         omit(row, 'Producto nuevo sin decisión explícita de creación');
         continue;
       }
+      const name = requiredText(product.name, 'el producto nuevo requiere nombre');
+      const unit = requiredText(product.unit, 'el producto nuevo requiere unidad');
+      const departmentId = requiredText(product.departmentId, 'el producto nuevo requiere departamento');
       const tempId = `row-${row.rowNumber}`;
       pendingProducts.push({ tempId, rowNumber: row.rowNumber, name, unit, departmentId });
       item = { product: { kind: 'new', tempId, name }, quantity, unitCost };
+      productKey = `new:${normalized(name)}|${normalized(unit)}|${normalized(departmentId)}`;
       requiresProductCreation = true;
+    } else {
+      throw new ImportReviewError(`Fila ${row.rowNumber}: la decisión de producto no es válida`);
     }
 
-    const group = groups.get(supplierId) ?? { items: [], extraCharges: 0, requiresProductCreation: false };
+    // Evita dos partidas del mismo proveedor para el mismo producto (existente
+    // o nuevo equivalente) dentro de una misma revisión.
+    const duplicateKey = `${supplierId.toLowerCase()}|${productKey}`;
+    if (seen.has(duplicateKey)) {
+      throw new ImportReviewError(`Fila ${row.rowNumber}: el proveedor y producto están repetidos en esta revisión`);
+    }
+    seen.add(duplicateKey);
+
+    const group = groups.get(supplierId) ?? {
+      items: [],
+      extraCharges: 0,
+      deliveryDays,
+      paymentTerms,
+      sourceChannel,
+      requiresProductCreation: false,
+    };
+    sameTerms(group, deliveryDays, paymentTerms, sourceChannel, row);
     group.items.push(item);
     group.extraCharges += extraCharges;
     group.requiresProductCreation ||= requiresProductCreation;
@@ -226,15 +272,18 @@ export function confirmHumanReview(review: ConfirmedReview): ConfirmedReviewResu
   const offers: ConfirmedOffer[] = [...groups.entries()].map(([supplierId, group]) => ({
     supplierId,
     requestId,
-    uploadedAt,
+    uploadedAt: uploadedAtIso,
     items: group.items,
     extraCharges: roundMoney(group.extraCharges),
+    deliveryDays: group.deliveryDays,
+    paymentTerms: group.paymentTerms,
+    sourceChannel: group.sourceChannel,
     total: roundMoney(group.items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0) + group.extraCharges),
     requiresProductCreation: group.requiresProductCreation,
     confirmedByHuman: true,
   }));
   if (pendingProducts.length > 0) {
-    warnings.push('Las ofertas con productos nuevos quedan pendientes hasta que una persona cree esos productos explícitamente; este módulo no los crea.');
+    warnings.push('La creación de productos nuevos se ejecutará solo al confirmar, dentro de la misma transacción que las ofertas; no se inventan precios ni departamentos.');
   }
   return { offers, pendingProducts, omitted, warnings };
 }
@@ -295,7 +344,8 @@ export function appendOfferHistory(
 
 /**
  * Vista de comparación: una revisión vigente por proveedor y solicitud.
- * La revisión vigente se decide por la fecha de carga confirmada, no por la fecha del documento.
+ * La revisión vigente se decide por la fecha real de carga registrada por el
+ * servidor, no por la fecha del documento ni por el orden de confirmación.
  */
 export function comparisonView(history: readonly OfferHistoryEntry[]): ComparisonView {
   const latest = new Map<string, OfferHistoryEntry>();
@@ -312,7 +362,7 @@ export function comparisonView(history: readonly OfferHistoryEntry[]): Compariso
   return {
     offers,
     history: orderedHistory,
-    note: 'La comparación usa la fecha de carga confirmada por una persona y conserva todo el historial. Las revisiones anteriores no se borran.',
+    note: 'La comparación usa la fecha real de carga registrada por el servidor y conserva todo el historial. Las revisiones anteriores no se borran.',
   };
 }
 

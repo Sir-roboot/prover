@@ -12,7 +12,8 @@ export const REVIEW_STYLES = `
   table { border-collapse: collapse; width: 100%; min-width: 1500px; font-size: 0.82rem; }
   th, td { border-bottom: 1px solid #e6e9ed; border-right: 1px solid #eef1f4; padding: 6px; vertical-align: top; text-align: left; }
   th { background: #eef2f7; position: sticky; top: 0; z-index: 1; }
-  input[type="text"], input[type="number"], input[type="datetime-local"] { width: 100%; box-sizing: border-box; padding: 5px 6px; border: 1px solid #c8cfd6; border-radius: 5px; font: inherit; }
+  input[type="text"], input[type="number"], select { width: 100%; box-sizing: border-box; padding: 5px 6px; border: 1px solid #c8cfd6; border-radius: 5px; font: inherit; background: #fff; }
+  select:disabled, input:disabled { background: #f1f3f5; }
   input[type="checkbox"] { width: 18px; height: 18px; }
   .raw { min-width: 220px; max-width: 320px; color: #33414f; white-space: pre-wrap; }
   button { background: #14532d; color: #fff; border: 0; border-radius: 6px; padding: 9px 14px; font: inherit; cursor: pointer; }

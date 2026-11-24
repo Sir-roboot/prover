@@ -173,19 +173,17 @@ const notifyDraftOfOffer = async (
 
 
 /**
- * Registra una oferta y coordina su alta con el cierre de la solicitud.
+ * Núcleo de alta de oferta que puede participar en una transacción ya abierta.
+ * La importación lo reutiliza para guardar varias ofertas y la revisión de
+ * forma atómica. No inicia ni termina sesión: el llamador controla la
+ * transacción y los reintentos.
  *
- * La transacción escribe primero la solicitud de forma condicional
- * ({status: open} + $inc de offersRevision). El cierre y la reapertura también
- * escriben ese mismo documento. Por lo tanto MongoDB serializa ambas
- * operaciones: si el cierre gana, esta transacción no encuentra la solicitud
- * abierta y aborta con 409 sin insertar la oferta; si el alta gana, la oferta
- * queda confirmada antes de que el cierre pueda continuar. No se usa una
- * comprobación previa fuera de la transacción.
- */
-/**
- * Registra una oferta dentro de una transacción y serializa su alta con el
- * cierre/reapertura mediante una escritura condicional en la solicitud.
+ * La escritura condicional de la solicitud ({ status: 'open' } + $inc de
+ * `offersRevision`) serializa el alta con el cierre y la reapertura: si el
+ * cierre gana, el alta no encuentra la solicitud abierta y aborta con 409 sin
+ * insertar la oferta; si el alta gana, la oferta queda confirmada antes de que
+ * el cierre pueda continuar. No se usa una comprobación previa fuera de la
+ * transacción.
  *
  * - `exactItems`: contrato anterior; la oferta cubre todas las partidas con la
  *   cantidad exacta solicitada.
@@ -193,13 +191,13 @@ const notifyDraftOfOffer = async (
  *   de productos y cantidades menores o iguales a las solicitadas. La selección
  *   manual posterior decide cuánto comprar a cada proveedor.
  */
-const createQuoteWithMode = (
+export const createQuoteInTransaction = async (
+  session: ClientSession,
   requestId: string,
   input: CreateQuoteInput,
   exactItems: boolean,
   options?: CreateQuoteOptions,
-) =>
-  runInTransaction(async session => {
+) => {
     const invalidDiscount = input.items.find(item => item.discount && lotDiscountError(item.discount));
     if (invalidDiscount) throw httpError(400, lotDiscountError(invalidDiscount.discount) ?? 'Descuento por lote inválido');
     if (input.items.some(item => item.discount && item.discount.normalPrice !== item.unitCost)) {
@@ -292,7 +290,28 @@ const createQuoteWithMode = (
 
     await notifyDraftOfOffer(session, request._id, quote as unknown as OfferQuoteLike, calculatedAt);
     return quote;
-  });
+};
+
+/**
+ * Ejecuta trabajo en una transacción de MongoDB con las mismas garantías que
+ * las altas manuales. Lo usa la importación para envolver varias ofertas.
+ */
+export const runOfferTransaction = runInTransaction;
+
+const createQuoteWithMode = (
+  requestId: string,
+  input: CreateQuoteInput,
+  exactItems: boolean,
+  options?: CreateQuoteOptions,
+) => runInTransaction(session => createQuoteInTransaction(session, requestId, input, exactItems, options));
+
+/** Oferta parcial dentro de una sesión compartida; usada por la importación. */
+export const createOfferInTransaction = (
+  session: ClientSession,
+  requestId: string,
+  input: CreateQuoteInput,
+  options?: CreateQuoteOptions,
+) => createQuoteInTransaction(session, requestId, input, false, options);
 
 /** Contrato anterior: la oferta debe cubrir todas las partidas con la cantidad exacta. */
 export const createQuote = (requestId: string, input: CreateQuoteInput, options?: CreateQuoteOptions) =>

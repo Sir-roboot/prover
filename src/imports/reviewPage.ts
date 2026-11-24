@@ -6,8 +6,10 @@ import { REVIEW_SCRIPT } from './reviewScript';
 const REVIEW_LAYOUT = `
   <header>
     <h1>Importar cotización con revisión editable</h1>
-    <p>El archivo se procesa localmente. La extracción es un <strong>borrador</strong>: no se guardan ofertas ni se crean productos.
-    Revise cada fila, asigne proveedor y producto, capture los datos y confirme. Las filas no confirmadas se omiten y se reportan.</p>
+    <p>El archivo se procesa localmente. Al analizarlo, el <strong>servidor registra la fecha real de carga</strong> y la asocia a un identificador de revisión.
+    La extracción es un borrador: no se guardan ofertas ni se crean productos hasta que una persona confirme.</p>
+    <p>Revise y edite cada fila, asocie proveedor y producto existentes, capture cantidades, costos y condiciones. Las filas no confirmadas se omiten y se reportan.
+    Un producto nuevo solo se crea si marca explícitamente su casilla; si no, la fila se omite sin inventar departamento ni precio.</p>
     <p class="muted">Límite: 5 MB. Formatos: CSV, XLSX, PDF (texto o escaneado), JPG y PNG. OCR local para imágenes y PDF escaneado (español e inglés).</p>
   </header>
 
@@ -22,20 +24,20 @@ const REVIEW_LAYOUT = `
   </section>
 
   <section id="summary" hidden>
-    <h2>2. Extracción</h2>
+    <h2>2. Extracción y revisión registrada</h2>
     <div id="summaryBody"></div>
   </section>
 
   <section id="rowsSection" hidden>
     <h2>3. Revisión editable</h2>
-    <p class="muted">Las celdas extraídas son referencia. Los campos mapeados (proveedor, producto, cantidades y costos) son los que se confirman.
-    Un producto nuevo solo se crea si marca su casilla; si no, la fila se omite.</p>
+    <p class="muted">Las celdas extraídas son referencia. Los campos mapeados son los que se confirman. Para omitir un producto nuevo que no quiera incorporar,
+    deje la fila incluida con <em>Crear producto</em> desmarcado: se reportará como omitida. El servidor no infiere precios ni departamentos.</p>
     <div class="table-wrap">
       <table id="rowsTable">
         <thead>
           <tr>
-            <th>Incluir</th><th>Celdas extraídas</th><th>Proveedor ID</th><th>Producto ID</th>
-            <th>Producto nuevo</th><th>Unidad</th><th>Departamento ID</th><th>Crear producto</th>
+            <th>Incluir</th><th>Celdas extraídas</th><th>Proveedor existente</th><th>Producto existente o nuevo</th>
+            <th>Nombre producto nuevo</th><th>Unidad</th><th>Departamento</th><th>Crear producto</th>
             <th>Cantidad</th><th>Costo unitario</th><th>Entrega (días)</th><th>Pago</th><th>Canal</th><th>Cargo extra</th><th>Nota</th>
           </tr>
         </thead>
@@ -47,14 +49,20 @@ const REVIEW_LAYOUT = `
   <section id="confirmSection" hidden>
     <h2>4. Confirmación humana</h2>
     <div class="row-actions">
-      <label>ID de solicitud <input type="text" id="requestId" placeholder="ObjectId de la solicitud" size="30"></label>
-      <label>Fecha de carga confirmada <input type="datetime-local" id="uploadedAt"></label>
-      <button id="confirmBtn" type="button">Confirmar revisión</button>
+      <label>Solicitud de compra
+        <input type="text" id="requestId" list="requestOptions" placeholder="Seleccione o pegue el ID de la solicitud" size="34">
+        <datalist id="requestOptions"></datalist>
+      </label>
+      <span class="pill">Fecha real de carga registrada por el servidor: <strong id="uploadedAtLabel">—</strong></span>
+      <span class="pill">Revisión: <strong id="revisionLabel">—</strong></span>
+      <button id="confirmBtn" type="button">Confirmar y guardar ofertas</button>
     </div>
+    <p class="muted">La confirmación guarda todas las ofertas de la revisión en una sola transacción. No cierra la solicitud ni cambia una orden en borrador.</p>
     <p class="status" id="confirmStatus" role="status"></p>
     <pre id="result" hidden></pre>
   </section>
 `;
+
 
 export function reviewPageHtml(): string {
   return `<!doctype html>

@@ -16,7 +16,6 @@ const app = express();
 // para el JSON revisado y evita el límite por defecto de 100 KB.
 app.use(express.json({ limit: '1mb' }));
 
-
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 
 // Rutas y controladores separados por recurso; los servicios de negocio se
@@ -25,11 +24,6 @@ app.use('/api/suppliers', supplierRoutes);
 app.use('/api/departments', departmentRoutes);
 app.use('/api/products', productRoutes);
 
-
-
-
-
-
 app.use('/api/quotes', attachmentsRouter);
 app.use('/api/imports', importsRouter);
 app.use('/api/products', priceHistoryRouter);
@@ -37,6 +31,5 @@ app.use('/api/quote-requests', purchaseFlowRoutes);
 app.use('/api/quote-requests', quoteRequestRoutes);
 
 app.use(errorHandler);
-
 
 export default app;

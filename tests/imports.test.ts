@@ -1,12 +1,50 @@
-import test from 'node:test';
+import test, { after, before, TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import mongoose from 'mongoose';
 import request from 'supertest';
 import { extractOfferFile, ImportFormatError } from '../src/imports/extract';
 import { editableDraft, confirmHumanReview, appendOfferHistory, comparisonView, type ConfirmedOffer, type OfferHistoryEntry } from '../src/imports/review';
 import { createImportsRouter } from '../src/imports/router';
 import { ocrInstallation } from '../src/imports/ocr';
 import { buildCsv, buildLatin1Csv, buildPng, buildScannedPdf, buildTablePdf, buildTextPdf, buildXlsx, corruptedPdf, fakeXlsx, oversizePdf } from './helpers/files';
+import { supportsTransactions, testMongoUri } from './testMongo';
+
+const dbName = `prover_imports_unit_${process.pid}_${Date.now()}`;
+let connected = false;
+let transactions = false;
+
+before(async () => {
+  try {
+    await mongoose.connect(testMongoUri(dbName), { serverSelectionTimeoutMS: 2000 });
+    connected = mongoose.connection.readyState === 1;
+    if (connected) transactions = await supportsTransactions();
+  } catch {
+    connected = false;
+  }
+});
+
+after(async () => {
+  if (mongoose.connection.readyState === 0) return;
+  if (connected && mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
+  await mongoose.disconnect();
+});
+
+const skipWithoutDb = (t: TestContext) => {
+  if (!connected) {
+    t.skip('MongoDB de pruebas no disponible (define PROVER_TEST_MONGODB_URI)');
+    return true;
+  }
+  return false;
+};
+const skipWithoutTransactions = (t: TestContext) => {
+  if (skipWithoutDb(t)) return true;
+  if (!transactions) {
+    t.skip('La confirmación atómica requiere MongoDB como replica set');
+    return true;
+  }
+  return false;
+};
 
 const requestId = '507f1f77bcf86cd799439041';
 const supplierId = '507f1f77bcf86cd799439042';
@@ -147,17 +185,21 @@ const baseRow = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-test('confirmación: exige bandera humana y fecha de carga con zona horaria', () => {
-  assert.throws(() => confirmHumanReview({ confirmedUploadedAt: '2026-11-20T10:00:00-06:00', requestId, rows: [baseRow()] } as never), /confirmación humana/);
-  assert.throws(() => confirmHumanReview({ confirmedByHuman: true, confirmedUploadedAt: 'ayer', requestId, rows: [baseRow()] } as never), /confirmedUploadedAt/);
+test('confirmación: exige bandera humana y una fecha de carga válida del servidor', () => {
+  assert.throws(() => confirmHumanReview({ requestId, rows: [baseRow()] } as never, new Date()), /confirmación humana/);
+  assert.throws(() => confirmHumanReview({ confirmedByHuman: true, requestId, rows: [baseRow()] }, new Date('ayer')), /fecha de carga válida/);
 });
 
-test('confirmación: calcula total con fecha de carga confirmada y producto existente', async () => {
-  const result = confirmHumanReview({ confirmedByHuman: true, confirmedUploadedAt: '2026-11-20T10:00:00-06:00', requestId, rows: [baseRow(), baseRow({ rowNumber: 2, quantity: 1, unitCost: 4, extraCharges: 0 })] });
+test('confirmación: calcula total con la fecha del servidor y producto existente', async () => {
+  const serverDate = new Date('2026-11-20T16:00:00.000Z');
+  const result = confirmHumanReview({ confirmedByHuman: true, requestId, rows: [baseRow(), baseRow({ rowNumber: 2, product: { kind: 'existing', productId: '507f1f77bcf86cd799439099' }, quantity: 1, unitCost: 4, extraCharges: 0 })] }, serverDate);
   assert.equal(result.offers.length, 1);
   assert.equal(result.offers[0].uploadedAt, '2026-11-20T16:00:00.000Z');
   assert.equal(result.offers[0].total, 29.5);
   assert.equal(result.offers[0].extraCharges, 5);
+  assert.equal(result.offers[0].deliveryDays, 3);
+  assert.equal(result.offers[0].paymentTerms, 'Contado');
+  assert.equal(result.offers[0].sourceChannel, 'correo');
   assert.deepEqual(result.omitted, []);
   assert.deepEqual(result.pendingProducts, []);
   assert.equal(result.offers[0].confirmedByHuman, true);
@@ -166,13 +208,12 @@ test('confirmación: calcula total con fecha de carga confirmada y producto exis
 test('confirmación: omite filas no confirmadas y productos nuevos sin decisión explícita', async () => {
   const result = confirmHumanReview({
     confirmedByHuman: true,
-    confirmedUploadedAt: '2026-11-20T10:00:00Z',
     requestId,
     rows: [
       baseRow({ include: false }),
       baseRow({ rowNumber: 2, product: { kind: 'new', name: 'Producto nuevo', unit: 'pieza', departmentId, create: false } }),
     ],
-  });
+  }, new Date('2026-11-20T10:00:00Z'));
   assert.deepEqual(result.offers, []);
   assert.deepEqual(result.pendingProducts, []);
   assert.equal(result.omitted.length, 2);
@@ -180,18 +221,35 @@ test('confirmación: omite filas no confirmadas y productos nuevos sin decisión
   assert.match(result.omitted[1].reason, /decisión explícita/);
 });
 
+test('confirmación: una fila incluida inválida no se omite en silencio', () => {
+  assert.throws(
+    () => confirmHumanReview({ confirmedByHuman: true, requestId, rows: [baseRow({ quantity: undefined })] }, new Date()),
+    /Fila 1/,
+  );
+  assert.throws(
+    () => confirmHumanReview({ confirmedByHuman: true, requestId, rows: [baseRow({ product: undefined })] }, new Date()),
+    /falta la decisión de producto/,
+  );
+});
+
 test('confirmación: producto nuevo solo se lista como pendiente con create=true', async () => {
   const result = confirmHumanReview({
     confirmedByHuman: true,
-    confirmedUploadedAt: '2026-11-20T10:00:00Z',
     requestId,
     rows: [baseRow({ product: { kind: 'new', name: 'Producto nuevo', unit: 'pieza', departmentId, create: true } })],
-  });
+  }, new Date('2026-11-20T10:00:00Z'));
   assert.equal(result.offers.length, 1);
   assert.equal(result.offers[0].requiresProductCreation, true);
   assert.equal(result.pendingProducts.length, 1);
   assert.equal(result.pendingProducts[0].tempId, 'row-1');
   assert.deepEqual(result.offers[0].items[0].product, { kind: 'new', tempId: 'row-1', name: 'Producto nuevo' });
+});
+
+test('confirmación: rechaza proveedor y producto repetidos en la misma revisión', () => {
+  assert.throws(
+    () => confirmHumanReview({ confirmedByHuman: true, requestId, rows: [baseRow(), baseRow({ rowNumber: 2 })] }, new Date()),
+    /repetidos/,
+  );
 });
 
 const offer = (uploadedAt: string, total: number, supplier = supplierId): ConfirmedOffer => ({
@@ -200,6 +258,9 @@ const offer = (uploadedAt: string, total: number, supplier = supplierId): Confir
   uploadedAt,
   items: [{ product: { kind: 'existing', productId }, quantity: 1, unitCost: total }],
   extraCharges: 0,
+  deliveryDays: 1,
+  paymentTerms: 'Contado',
+  sourceChannel: 'correo',
   total,
   requiresProductCreation: false,
   confirmedByHuman: true,
@@ -218,7 +279,7 @@ test('historial: conserva revisiones y compara con la fecha de carga confirmada'
   assert.equal(view.offers.length, 1);
   assert.equal(view.offers[0].total, 12);
   assert.equal(view.history.length, 2);
-  assert.match(view.note, /fecha de carga confirmada/);
+  assert.match(view.note, /fecha real de carga/);
 });
 
 test('historial: una revisión con fecha de carga posterior gana aunque llegue antes en el arreglo', async () => {
@@ -242,7 +303,7 @@ test('router: capacidades y disponibilidad real de OCR sin exponer secretos', as
   const app = buildImportApp();
   const response = await request(app).get('/api/imports/capabilities');
   assert.equal(response.status, 200);
-  assert.equal(response.body.persistence, false);
+  assert.equal(response.body.persistence, true);
   assert.equal(response.body.authentication, false);
   assert.equal(response.body.maxBytes, 5 * 1024 * 1024);
   assert.equal(response.body.formats.length, 5);
@@ -256,12 +317,19 @@ test('router: sirve la vista de revisión editable', async () => {
   assert.equal(response.status, 200);
   assert.match(response.headers['content-type'] ?? '', /text\/html/);
   assert.match(response.text, /Revisión editable/);
-  assert.match(response.text, /Confirmar revisión/);
+  assert.match(response.text, /Confirmar y guardar ofertas/);
   assert.match(response.text, /no se guardan ofertas/i);
+  assert.match(response.text, /fecha real de carga/i);
+  assert.match(response.text, /Proveedor existente/);
+  assert.match(response.text, /Crear producto/);
+  assert.match(response.text, /revisionId: state.revisionId/);
+  assert.doesNotMatch(response.text, /type="datetime-local"/);
 });
 
-test('router: inspecciona un archivo real y devuelve borrador editable', async () => {
+test('router: inspecciona un archivo real, registra revisión y devuelve borrador editable', async t => {
+  if (skipWithoutDb(t)) return;
   const app = buildImportApp();
+  const before = Date.now();
   const response = await request(app)
     .post('/api/imports/inspect')
     .attach('file', buildCsv([['producto', 'costo'], ['Café', '120.50']]), { filename: 'cotizacion.csv', contentType: 'text/csv' });
@@ -270,12 +338,18 @@ test('router: inspecciona un archivo real y devuelve borrador editable', async (
   assert.equal(response.body.extraction.persisted, false);
   assert.equal(response.body.persisted, false);
   assert.equal(response.body.catalogModified, false);
+  assert.equal(response.body.revisionStored, true);
+  assert.equal(typeof response.body.revisionId, 'string');
+  assert.ok(response.body.revisionId.length >= 32);
+  const uploadedAt = Date.parse(response.body.uploadedAt);
+  assert.ok(uploadedAt >= before && uploadedAt <= Date.now() + 1000, response.body.uploadedAt);
   assert.equal(response.body.draft.rows.length, 2);
   assert.equal(response.body.confirmation.endpoint, 'POST /api/imports/confirm');
   assert.equal(response.body.declaredMime, 'text/csv');
 });
 
-test('router: desactiva OCR por consulta y deja la imagen para revisión manual', async () => {
+test('router: desactiva OCR por consulta y deja la imagen para revisión manual', async t => {
+  if (skipWithoutDb(t)) return;
   const app = buildImportApp();
   const response = await request(app)
     .post('/api/imports/inspect?ocr=off')
@@ -286,17 +360,19 @@ test('router: desactiva OCR por consulta y deja la imagen para revisión manual'
   assert.deepEqual(response.body.draft.rows, []);
 });
 
-test('router: rechaza archivos ausentes, corruptos o mayores a 5 MB', async () => {
+test('router: rechaza archivos ausentes, corruptos o mayores a 5 MB', async t => {
   const app = buildImportApp();
   const missing = await request(app).post('/api/imports/inspect');
   assert.equal(missing.status, 400);
   assert.match(missing.body.error, /Archivo requerido/);
 
-  const corrupt = await request(app)
-    .post('/api/imports/inspect')
-    .attach('file', corruptedPdf(), { filename: 'roto.pdf', contentType: 'application/pdf' });
-  assert.equal(corrupt.status, 400);
-  assert.match(corrupt.body.error, /PDF inválido/);
+  if (!skipWithoutDb(t)) {
+    const corrupt = await request(app)
+      .post('/api/imports/inspect')
+      .attach('file', corruptedPdf(), { filename: 'roto.pdf', contentType: 'application/pdf' });
+    assert.equal(corrupt.status, 400);
+    assert.match(corrupt.body.error, /PDF inválido/);
+  }
 
   const oversize = await request(app)
     .post('/api/imports/inspect')
@@ -305,26 +381,42 @@ test('router: rechaza archivos ausentes, corruptos o mayores a 5 MB', async () =
   assert.match(oversize.body.error, /5 MB/);
 });
 
-test('router: confirma la revisión humana y devuelve un plan sin persistir', async () => {
+test('router: rechaza una fecha de carga enviada por el navegador', async () => {
   const app = buildImportApp();
   const response = await request(app).post('/api/imports/confirm').send({
     confirmedByHuman: true,
     confirmedUploadedAt: '2026-11-20T10:00:00-06:00',
+    revisionId: 'a'.repeat(43),
     requestId,
     rows: [baseRow()],
   });
-  assert.equal(response.status, 200);
-  assert.equal(response.body.persisted, false);
-  assert.equal(response.body.catalogModified, false);
-  assert.equal(response.body.plan.offers.length, 1);
-  assert.equal(response.body.plan.offers[0].total, 25.5);
+  assert.equal(response.status, 400);
+  assert.match(response.body.error, /servidor/);
 
-  const missingFlag = await request(app).post('/api/imports/confirm').send({ requestId, rows: [baseRow()] });
+  const missingFlag = await request(app).post('/api/imports/confirm').send({ revisionId: 'a'.repeat(43), requestId, rows: [baseRow()] });
   assert.equal(missingFlag.status, 400);
   assert.match(missingFlag.body.error, /confirmación humana/);
 
   const invalidBody = await request(app).post('/api/imports/confirm').send([]);
   assert.equal(invalidBody.status, 400);
+
+  const badRevision = await request(app).post('/api/imports/confirm').send({
+    confirmedByHuman: true,
+    revisionId: 'no-es-un-token',
+    requestId,
+    rows: [baseRow()],
+  });
+  assert.equal(badRevision.status, 400);
 });
 
-
+test('router: una revisión inexistente responde 404 sin escribir ofertas', async t => {
+  if (skipWithoutTransactions(t)) return;
+  const app = buildImportApp();
+  const response = await request(app).post('/api/imports/confirm').send({
+    confirmedByHuman: true,
+    revisionId: 'A'.repeat(43),
+    requestId,
+    rows: [baseRow()],
+  });
+  assert.equal(response.status, 404);
+});

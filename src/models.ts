@@ -222,3 +222,32 @@ export const PurchaseOrder = mongoose.model('PurchaseOrder', new Schema({
   preparedAt: { type: Date, required: true },
   supersededAt: { type: Date },
 }, { timestamps: true }));
+/**
+ * Revisión de una carga de archivo para importación.
+ *
+ * El servidor genera un token aleatorio y guarda solo su hash; el cliente lo
+ * recibe una vez y lo devuelve al confirmar. `uploadedAt` se captura con el
+ * reloj del servidor antes de procesar el archivo y es la única fecha que se
+ * usa para la oferta, incluso si la confirmación ocurre más tarde o fuera de
+ * orden. Los borradores guardados aquí no modifican catálogo ni ofertas.
+ */
+const importRevision = new Schema({
+  tokenHash: { type: String, required: true, unique: true },
+  fileName: { type: String, required: true },
+  declaredMime: { type: String },
+  format: { type: String },
+  uploadedAt: { type: Date, required: true },
+  status: { type: String, enum: ['processing', 'pending', 'confirming', 'confirmed', 'failed'], default: 'processing' },
+  extraction: { type: Schema.Types.Mixed },
+  draft: { type: Schema.Types.Mixed },
+  requestId: { type: Schema.Types.ObjectId, ref: 'QuoteRequest' },
+  offerIds: [{ type: Schema.Types.ObjectId, ref: 'Quote' }],
+  createdProductIds: [{ type: Schema.Types.ObjectId, ref: 'Product' }],
+  confirmation: { type: Schema.Types.Mixed },
+  failure: { type: String },
+  confirmedAt: { type: Date },
+  expiresAt: { type: Date },
+}, { timestamps: true });
+importRevision.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+export const ImportRevision = mongoose.model('ImportRevision', importRevision);
