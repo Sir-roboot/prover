@@ -13,9 +13,10 @@ import request from 'supertest';
 import { createAttachmentsRouter } from '../src/attachments';
 import { Quote } from '../src/models';
 import { buildTextPdf, listFiles, makeTempDir } from './helpers/files';
+import { testMongoUri } from './testMongo';
 
 const databaseName = `prover_attach_concurrency_test_${process.pid}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-const uri = `mongodb://127.0.0.1:27017/${databaseName}`;
+const uri = testMongoUri(databaseName);
 const uploadDir = makeTempDir('prover-attachment-concurrency-');
 
 let mongoAvailable = false;
