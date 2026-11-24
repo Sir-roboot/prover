@@ -2,15 +2,18 @@
 
 Worktree: `.prover_correcciones_deepseek2` (rama `correcciones-e2-deepseek2`). Los cambios de esta corrección se consolidan en un commit local de esta rama aislada; no se hizo push ni despliegue. No se modificaron otros worktrees, configuraciones de Cline ni credenciales. Los datos de prueba se generaron localmente y las bases de prueba se eliminaron al terminar.
 
+> **Actualización de integración:** la versión actual de esta rama ya guarda ofertas reales en MongoDB tras la confirmación humana, con fecha de carga registrada por el servidor, revisión con token seguro y transacción atómica. Consulta `docs/IMPORTACION_PERSISTENCIA.md`. Las secciones que describen “sin persistencia” o fecha digitada se conservan como historial del avance anterior.
+
 ## 1. Alcance entregado
 
 1. **Módulo de adjuntos** (`src/attachments/`): validación del ID antes de escribir, inspección del contenido real, límite de 5 MB, reemplazo con limpieza segura y descarga protegida.
-2. **Módulo de importación** (`src/imports/`): lectura local de CSV, XLSX, PDF de texto, PDF escaneado e imágenes; borrador editable; confirmación humana; plan de ofertas sin persistencia; utilidades de historial y comparación por fecha de carga confirmada.
-3. **Vista de revisión** en `GET /api/imports/review` (HTML autocontenido, sin recursos externos).
-4. **Pruebas** con archivos reales generados con ExcelJS, pdf-lib, @napi-rs/canvas y Tesseract real.
+2. **Módulo de importación** (`src/imports/`): lectura local de CSV, XLSX, PDF de texto, PDF escaneado e imágenes; borrador editable; confirmación humana; revisión con fecha real del servidor; persistencia atómica de ofertas y creación explícita de productos.
+3. **Vista de revisión** en `GET /api/imports/review` (HTML/CSS/JS autocontenido, sin frameworks ni recursos externos).
+4. **Pruebas** con archivos reales generados con ExcelJS, pdf-lib, @napi-rs/canvas y Tesseract real, incluida la confirmación contra MongoDB réplica.
 5. **Documentación** de integración, dependencias, pruebas, fallos encontrados y limitaciones.
 
-No se modificaron los flujos de selección, cierre o reapertura (`src/quoteLifecycle.ts`) ni el cálculo de precios.
+Además se integró el commit estable de A (`0c448a4`) mediante cherry-pick: se conservaron sus rutas/controladores/servicios nuevos y se mantuvieron los routers propios de adjuntos e importación. El servicio transaccional de ofertas se refactorizó para aceptar una sesión compartida sin duplicar la lógica de cierre y notificaciones.
+
 
 ## 2. Integración mínima en `src/app.ts`
 
@@ -78,11 +81,11 @@ No hay autenticación ni aislamiento por empresa. `uploads/` es privado y está 
 
 | Endpoint | Función |
 | --- | --- |
-| `POST /api/imports/inspect` | Recibe `file` (multipart, 5 MB) y devuelve `extraction` + `draft` editable. No escribe en MongoDB. |
-| `POST /api/imports/confirm` | Recibe `confirmedByHuman`, `confirmedUploadedAt`, `requestId` y `rows`; devuelve un plan. No escribe en MongoDB. |
-| `GET /api/imports/capabilities` | Formatos, límites, dependencias de parser y disponibilidad instalada de OCR. |
+| `POST /api/imports/inspect` | Recibe `file` (multipart, 5 MB), captura la fecha real con el servidor, registra una revisión con token y devuelve `revisionId`, `uploadedAt`, `extraction` y `draft`. No crea ofertas ni productos. |
+| `POST /api/imports/confirm` | Recibe `revisionId`, `requestId`, `confirmedByHuman` y `rows`; recupera la fecha almacenada y guarda las ofertas en una transacción. Rechaza fechas enviadas por el navegador. |
+| `GET /api/imports/capabilities` | Formatos, límites, dependencias de parser, disponibilidad de OCR y aviso de que la persistencia es atómica. |
 | `POST /api/imports/ocr-check` | Autoprueba de OCR real sobre una imagen generada localmente. |
-| `GET /api/imports/review` | Página de revisión editable y confirmación (sin persistencia). |
+| `GET /api/imports/review` | Página de revisión editable con selectores de catálogo, confirmación atómica y fecha de carga de solo lectura. |
 
 `inspect` acepta `?ocr=off` para desactivar OCR y dejar la captura manual. El MIME declarado se informa como `declaredMime`, pero el tipo se decide por bytes reales.
 
@@ -118,18 +121,19 @@ Si en otro entorno faltan los paquetes de datos, `ocrInstallation()` informa `av
 3. Editar cada fila: proveedor, producto existente o nuevo, unidad, departamento, cantidad, costo, entrega, pago, canal, cargo extra y nota.
 4. Marcar las filas confirmadas y enviar `POST /api/imports/confirm`.
 
-La confirmación es puramente de negocio: devuelve `offers`, `pendingProducts`, `omitted` y `warnings` con `persisted: false` y `catalogModified: false`. **La importación no está terminada:** este comportamiento es conocido y la persistencia se integrará después con el trabajo del otro modelo.
+La confirmación valida las filas, recupera la fecha de la revisión y guarda `offers` reales y productos nuevos en una sola transacción. Responde `persisted: true`, `atomic: true`, los IDs de las ofertas, `createdProducts`, `omitted` y `warnings`. No cierra la solicitud ni modifica una orden en borrador.
 
-**Limitación vigente de la fecha:** la vista de revisión todavía ofrece un campo `datetime-local` editable y `confirmedUploadedAt` llega desde el cliente; el servidor solo valida el formato ISO 8601 con zona horaria y lo normaliza a UTC. Por tanto, hoy la fecha no es necesariamente el momento real de carga. La fase de integración conjunta debe eliminar la captura manual de esa fecha y asignar el instante capturado por el servidor al recibir o confirmar el archivo, conservándolo como fecha de la oferta, la comparación y el historial. No se presenta este cambio como realizado.
+**Fecha de carga:** `inspect` captura el instante con el reloj del servidor antes de procesar el archivo y lo guarda con un token aleatorio cuyo hash queda en MongoDB. `confirm` recupera esa fecha; `confirmedUploadedAt` y `uploadedAt` del navegador se rechazan con 400. La fecha de carga es la que usan la oferta, la comparación y el historial.
 
 ### Reglas de ofertas, productos e historial
 
-- `confirmedUploadedAt` debe ser ISO 8601 con zona horaria y se normaliza a UTC; es la fecha de carga confirmada usada para comparar, no la fecha del documento. En esta fase la captura el cliente (ver limitación de fecha); la integración debe sustituirla por el instante del servidor.
-- Varias filas del mismo proveedor se agrupan en una oferta; los cargos extra se suman.
-- Un producto nuevo se lista en `pendingProducts` **solo** si la fila tiene `product.kind = 'new'` y `create: true`. El módulo no crea productos.
-- Una fila no confirmada, incompleta o con producto nuevo sin `create: true` se **omite** y se reporta con `rowNumber` y motivo.
-- `appendOfferHistory` conserva todas las revisiones, asigna `revision` y `supersedesOfferId`, y no muta el arreglo recibido.
-- `comparisonView` elige la revisión vigente por `uploadedAt` confirmado y conserva el historial completo; ordena ofertas por total.
+- La fecha de carga (`priceUploadedAt`) proviene de la revisión del servidor y se conserva con `priceSource: "import"`. No se usa el momento de confirmación.
+- Varias filas del mismo proveedor se agrupan en una oferta; sus cargos extra se suman. Las condiciones de entrega, pago y canal deben coincidir para el mismo proveedor.
+- Un producto nuevo se crea **solo** si la fila tiene `product.kind = 'new'` y `create: true`, con nombre, unidad y departamento existente. No se inventan precios ni departamentos.
+- Una fila con `include: false` o un producto nuevo con `create: false` se **omite** y se reporta con `rowNumber` y motivo. Una fila incluida con datos inválidos responde 400 en lugar de omitirse en silencio.
+- Se rechazan proveedor/producto repetidos en la misma revisión y productos de catálogo duplicados.
+- Las ofertas anteriores permanecen en el historial; la vigencia se decide por `priceUploadedAt`. Una carga más reciente sigue vigente aunque se confirme antes que una anterior.
+
 
 ## 5. Dependencias añadidas y límites
 
@@ -155,13 +159,15 @@ Comando principal:
 node tests/run-tests.cjs
 ```
 
-Resultado: **78 pruebas, 78 aprobadas, 0 fallidas, 0 omitidas** (≈8.8 s). Incluye las pruebas existentes de precios, historial, ciclo de cotización y validación, más las nuevas:
+Resultado final de esta rama: **121 pruebas, 121 aprobadas, 0 fallidas, 0 omitidas** (≈61 s) con `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`. Incluye precios, historial, ciclo de cotización, validación, adjuntos, importación y OCR real.
 
-- `tests/attachments.test.ts` (19): IDs inválidos, cinco tipos válidos, contenido falso, archivos corruptos, exceso de 5 MB, MIME no permitido, extensión inconsistente, cotización inexistente, fallo de MongoDB, fallo de limpieza nueva, reemplazo exitoso, fallo de limpieza anterior, adjunto compartido, actualización condicional que devuelve null, **dos reemplazos simultáneos con compare-and-set**, **limpieza compensatoria del perdedor**, **fallo de esa limpieza sin ocultar el 409**, descarga, path traversal, ruta con carpeta que empieza con punto y respuestas 404.
-- `tests/imports.test.ts` (25): CSV con coma/punto y coma/Windows-1252/columnas inconsistentes; XLSX real y corrupto; PDF de texto con tabla y sin tabla; PDF dañado; PDF escaneado e imagen con OCR desactivado; `.xls`, binario, vacío y >5 MB; borrador editable; confirmación con fecha/humana; agrupación y totales; filas omitidas; producto nuevo pendiente solo con `create: true`; historial y comparación por fecha confirmada; endpoints de capacidades, página de revisión, inspect, confirm y errores.
+- `tests/attachments.test.ts` (19): IDs inválidos, cinco tipos válidos, contenido falso, archivos corruptos, exceso de 5 MB, MIME no permitido, extensión inconsistente, cotización inexistente, fallo de MongoDB, fallo de limpieza nueva, reemplazo exitoso, fallo de limpieza anterior, adjunto compartido, actualización condicional que devuelve null, dos reemplazos simultáneos con compare-and-set, limpieza compensatoria del perdedor, fallo de esa limpieza sin ocultar el 409, descarga, path traversal y respuestas 404.
+- `tests/attachmentsConcurrency.test.ts` (1): carrera real contra MongoDB réplica aislada.
+- `tests/imports.test.ts` (28): CSV con coma/punto y coma/Windows-1252/columnas inconsistentes; XLSX real y corrupto; PDF de texto con tabla y sin tabla; PDF dañado; PDF escaneado e imagen con OCR desactivado; `.xls`, binario, vacío y >5 MB; borrador editable; validación de fecha del servidor; agrupación y totales; filas omitidas; fila inválida que no se omite en silencio; duplicados; producto nuevo pendiente solo con `create: true`; historial; endpoints de capacidades, revisión, inspect, confirm, 400/404 y rechazo de fecha del navegador.
 - `tests/importsOcr.test.ts` (6): instalación, autoprueba, PNG, JPEG, PDF escaneado y endpoint `/ocr-check`, todos con OCR real.
+- `tests/importsFlow.test.ts` (10): CSV, XLSX, PDF de texto y OCR real de extremo a extremo; revisión editable y omisiones; creación explícita de producto; cargas fuera de orden; duplicados; atomicidad; carrera con el cierre; referencias inexistentes 404.
 
-Solo archivos/importación/OCR: **50 pruebas, 50 aprobadas, 0 fallidas, 0 omitidas** (19 + 25 + 6).
+Solo archivos/importación/OCR: **64 pruebas, 64 aprobadas, 0 fallidas, 0 omitidas** (19 + 1 + 28 + 6 + 10).
 
 También se ejecutó `node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit` sin errores y se compiló con `tsc`. Sobre `dist/` se verificaron `capabilities`, la página de revisión, `inspect` con CSV real y PDF real (`pdf-text`), y la autoprueba de OCR compilada (`PROVER OCR 123`, confianza 93).
 
@@ -201,25 +207,25 @@ Estos fallos se registran aquí; no se ocultaron ni se marcaron como aprobados s
 
 ## 8. Limitaciones vigentes
 
-- **Sin persistencia**: `inspect` y `confirm` no escriben ofertas ni productos y responden `persisted: false`. Es un estado conocido, no una funcionalidad terminada. El historial y la comparación son utilidades en memoria; falta integrarlas a MongoDB sin tocar los flujos de cierre/selección del otro agente.
-- **Fecha de carga**: `confirmedUploadedAt` todavía puede ser digitada/editada por una persona en la vista de revisión. Debe reemplazarse en la fase conjunta por el momento real de carga capturado por el servidor al recibir o confirmar el archivo; mientras tanto no es una fuente definitiva.
+- **Persistencia**: `inspect` registra una revisión y su fecha real; `confirm` guarda ofertas y productos nuevos en una sola transacción. La inspección no escribe ofertas ni catálogo.
+- **Fecha de carga**: la captura el servidor antes de procesar el archivo y se recupera por token. El navegador no puede enviar `confirmedUploadedAt` ni `uploadedAt`; ambos se rechazan con 400.
+- **Revisión**: token aleatorio de 32 bytes con hash SHA-256 en MongoDB, de un solo uso. Las revisiones pendientes expiran en 24 h y las confirmadas se conservan 30 días; el TTL no es exacto al milisegundo.
 - **Sin autenticación**: los endpoints y la descarga de adjuntos no verifican identidad. No deben exponerse públicamente. Como mitigación, el proceso escucha solo en `127.0.0.1`; esto no sustituye la autenticación.
 - **XLSX**: solo primera hoja; `.xls`, `.xlsb`, cifrados, macros y estilos no soportados; fechas se muestran en ISO; fórmulas no se recalculan.
 - **PDF**: hasta 50 páginas de texto; orden de lectura y tablas dependen de la estructura del PDF; CMaps personalizados, RTL y páginas rotadas pueden fallar; PDF con contraseña no se descifra. La rama de PDF cifrado (`PasswordException` → `pdf-encrypted`) está implementada, pero no tiene prueba automatizada porque el entorno no cuenta con un generador local de PDF cifrados (pdf-lib no cifra y no se instaló una herramienta adicional solo para el fixture).
 - **OCR**: solo PDF escaneado hasta 3 páginas; español e inglés; manuscritos, sellos, tablas complejas y escaneos de baja calidad pueden producir errores. La confianza se informa, pero no garantiza exactitud; la revisión humana es obligatoria.
 - **Imágenes**: validación estructural de cabecera/dimensiones; no se decodifican todos los píxeles.
 - **Concurrencia de adjuntos**: el compare-and-set evita que dos reemplazos dejen sin referencia al ganador. El perdedor responde 409 y limpia su archivo. Si el cliente necesita imponer su archivo, debe reintentar. La limpieza del anterior y del nuevo perdedor es best-effort: `cleanup-failed` o un fallo de limpieza compensatoria puede dejar un archivo para revisión manual.
-- **Vista de revisión**: página mínima con IDs capturados a mano; no incluye autenticación, selectores de catálogo ni internacionalización.
+- **Vista de revisión**: página HTML/CSS/JS sin frameworks, con selectores de proveedor/producto/departamento y solicitud. No incluye autenticación ni internacionalización.
 - **Rendimiento**: el primer OCR inicializa ≈19 MB de datos; el rasterizado y OCR de PDFs grandes pueden tardar. Los límites acotan el costo.
 
 ## 9. Integración pendiente recomendada
 
 1. Montar los routers (ya incluido) y proteger todo con autenticación/autorización.
-2. Al persistir un plan: validar `requestId`, `supplierId`, productos y departamentos contra MongoDB; crear productos solo para `pendingProducts` con decisión explícita y mapear `tempId` al ID real; crear las ofertas con el **instante de carga capturado por el servidor** y guardar el historial de revisiones.
-3. Si la creación de un producto o de una oferta falla, no guardar parcialmente: aplicar transacción o compensación; las filas omitidas no deben crear productos.
-4. Retirar de la vista y del contrato la fecha digitada: el servidor debe fijar el momento real de recepción/confirmación del archivo y usarlo como criterio de comparación e historial, sin permitir que el cliente lo sobrescriba.
-5. Servir `uploads/` fuera de estáticos públicos y aplicar respaldo/limpieza periódica.
-6. Monitorear `previousCleanup: cleanup-failed` para detectar fallos de limpieza.
+2. Integrar la corrección de compra parcial y cierre por borrador que prepara el otro modelo; esta rama solo registra ofertas y no cierra solicitudes.
+3. Añadir respaldo/limpieza periódica de `uploads/` y servir los adjuntos fuera de estáticos públicos.
+4. Monitorear `previousCleanup: cleanup-failed` y los conflictos 409 de importación para detectar fallos operativos.
+5. Ampliar la observabilidad de revisiones (métricas de confirmadas, expiradas y fallidas) sin registrar tokens ni credenciales.
 
 ## 10. Archivos principales
 
