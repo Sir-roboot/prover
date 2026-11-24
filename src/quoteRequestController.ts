@@ -126,7 +126,7 @@ export const comparison = asyncRoute(async (req: Request, res: Response) => {
     // mismo conjunto y cantidades. En caso contrario, `quoteIds` queda vacío.
     lowestPriceComparison,
     lowestPriceQuoteIds,
-    note: 'La comparación distingue ofertas vigentes (`isCurrent: true`, última cargada por proveedor y producto según `priceLoadDate`) de históricas (`supersededBy`/`supersededProducts`). `lowestPriceByProduct` calcula el menor precio por producto solo entre ofertas vigentes que cubren la cantidad solicitada e incluye todos los empates. `lowestPriceQuoteIds` solo declara un total menor cuando todas las ofertas vigentes cubren el mismo conjunto y cantidades; si son parciales, queda vacío. El usuario decide considerando también entrega y pago; no hay autoselección.',
+    note: 'La comparación distingue ofertas vigentes (`isCurrent: true`, última cargada por proveedor y producto según `priceLoadDate`) de históricas (`supersededBy`/`supersededProducts`). `lowestPriceByProduct` calcula el menor precio por producto solo entre ofertas vigentes que cubren la cantidad solicitada e incluye todos los empates. `lowestPriceByProduct[].currentOffersByUnitCost` ordena TODAS las ofertas vigentes del producto (incluidas las parciales) por costo unitario anunciado, con proveedor, cantidad disponible, reglas por lote, posición y todos los empates; no compara subtotales de cantidades distintas, no aplica precios promocionales sin una cantidad elegida y no elige proveedor. `lowestPriceQuoteIds` solo declara un total menor cuando todas las ofertas vigentes cubren el mismo conjunto y cantidades; si son parciales, queda vacío. El usuario decide considerando también entrega y pago; no hay autoselección.',
   });
 });
 

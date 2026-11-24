@@ -519,6 +519,7 @@ type ComparableQuoteView = ComparableQuote & {
 type OfferPriceView = {
   quoteId: string;
   supplierId: string | null;
+  supplierName: string | null;
   offeredQuantity: number;
   coversRequestedQuantity: boolean;
   /** Cantidad usada para calcular el precio: la solicitada si la oferta la cubre. */
@@ -531,7 +532,39 @@ type OfferPriceView = {
   priceSource: string;
 };
 
+/** Oferta vigente ordenada por costo unitario anunciado, sin aplicar lotes. */
+type OfferUnitCostView = {
+  quoteId: string;
+  supplierId: string | null;
+  supplierName: string | null;
+  /** `unitCost` anunciado por el proveedor; no es un precio promocional aplicado. */
+  announcedUnitCost: number | null;
+  offeredQuantity: number;
+  coversRequestedQuantity: boolean;
+  /** Reglas por lote tal como se anunciaron; no incluyen una aplicación concreta. */
+  lotConditions: LotDiscount | null;
+  priceLoadDate: string | null;
+  priceSource: string;
+  /** Posición por costo anunciado (1 = menor). Los empates comparten posición. */
+  rank: number | null;
+  /** `true` si otra oferta vigente anuncia el mismo costo unitario. */
+  tied: boolean;
+};
+
+type AnnouncedUnitCostTie = {
+  rank: number;
+  announcedUnitCost: number;
+  quoteIds: string[];
+};
+
 const comparableQuoteId = (quote: ComparableQuote) => quote.id ?? (quote._id ? String(quote._id) : '');
+
+/** Nombre del proveedor cuando `supplierId` viene popularizado; si no, `null`. */
+const supplierNameOf = (reference: unknown) => {
+  if (!reference || typeof reference !== 'object') return null;
+  const name = (reference as { name?: unknown }).name;
+  return typeof name === 'string' ? name : null;
+};
 
 const offerPriceView = (quote: ComparableQuoteView, item: ComparableItem, requestedQuantity: number): OfferPriceView => {
   const offeredQuantity = Number(item.quantity ?? 0);
@@ -555,6 +588,7 @@ const offerPriceView = (quote: ComparableQuoteView, item: ComparableItem, reques
   return {
     quoteId: comparableQuoteId(quote),
     supplierId: quote.supplierId === undefined || quote.supplierId === null ? null : referenceId(quote.supplierId),
+    supplierName: supplierNameOf(quote.supplierId),
     offeredQuantity,
     coversRequestedQuantity,
     quantityPriced,
@@ -564,6 +598,108 @@ const offerPriceView = (quote: ComparableQuoteView, item: ComparableItem, reques
     subtotal,
     priceLoadDate: quote.priceLoadDate,
     priceSource: quote.priceSource,
+  };
+};
+
+/**
+ * Costo anunciado con la precisión usada para mostrar precios unitarios
+ * (4 decimales). Solo sirve para ordenar y agrupar empates; no es un precio de
+ * venta ni aplica descuentos por lote.
+ */
+const roundAnnouncedUnitCost = (value: number) =>
+  Math.round((value + Number.EPSILON) * 10000) / 10000;
+
+/**
+ * Ordena TODAS las ofertas vigentes de un producto por costo unitario anunciado.
+ *
+ * Criterios deliberados:
+ * - No se comparan subtotales: cada oferta puede tener una cantidad disponible
+ *   distinta y un subtotal no es comparable entre cantidades diferentes.
+ * - Tampoco se deduce un precio promocional: sin una cantidad elegida no se sabe
+ *   cuántos lotes completos aplican. Las reglas se exponen en `lotConditions`.
+ * - El orden es solo informativo; nunca elige proveedor ni desempata a favor de
+ *   ninguno. Dentro de un empate el orden solo es estable (proveedor y oferta).
+ * - Las ofertas sin costo anunciado válido se conservan al final, sin posición.
+ */
+const rankOffersByAnnouncedUnitCost = (offers: OfferPriceView[]) => {
+  const priced = offers
+    .filter(offer => offer.unitCost !== null && Number.isFinite(offer.unitCost))
+    .sort((left, right) => {
+      const byCost = roundAnnouncedUnitCost(left.unitCost!) - roundAnnouncedUnitCost(right.unitCost!);
+      if (byCost !== 0) return byCost;
+      // Desempate estable para la salida; no expresa preferencia por proveedor.
+      const bySupplier = (left.supplierId ?? '').localeCompare(right.supplierId ?? '');
+      return bySupplier !== 0 ? bySupplier : left.quoteId.localeCompare(right.quoteId);
+    });
+
+  const groups: { announcedUnitCost: number; offers: OfferPriceView[] }[] = [];
+  for (const offer of priced) {
+    const announcedUnitCost = roundAnnouncedUnitCost(offer.unitCost!);
+    const current = groups[groups.length - 1];
+    if (current && current.announcedUnitCost === announcedUnitCost) current.offers.push(offer);
+    else groups.push({ announcedUnitCost, offers: [offer] });
+  }
+
+  const currentOffersByUnitCost: OfferUnitCostView[] = [];
+  const announcedUnitCostTies: AnnouncedUnitCostTie[] = [];
+  groups.forEach((group, index) => {
+    const rank = index + 1;
+    const tied = group.offers.length > 1;
+    for (const offer of group.offers) {
+      currentOffersByUnitCost.push({
+        quoteId: offer.quoteId,
+        supplierId: offer.supplierId,
+        supplierName: offer.supplierName,
+        announcedUnitCost: group.announcedUnitCost,
+        offeredQuantity: offer.offeredQuantity,
+        coversRequestedQuantity: offer.coversRequestedQuantity,
+        lotConditions: offer.discount,
+        priceLoadDate: offer.priceLoadDate,
+        priceSource: offer.priceSource,
+        rank,
+        tied,
+      });
+    }
+    if (tied) {
+      announcedUnitCostTies.push({
+        rank,
+        announcedUnitCost: group.announcedUnitCost,
+        quoteIds: group.offers.map(offer => offer.quoteId).sort(),
+      });
+    }
+  });
+
+  // Sin costo anunciado no hay posición comparable; la oferta sigue visible.
+  const unpriced = offers
+    .filter(offer => offer.unitCost === null || !Number.isFinite(offer.unitCost))
+    .sort((left, right) => {
+      const bySupplier = (left.supplierId ?? '').localeCompare(right.supplierId ?? '');
+      return bySupplier !== 0 ? bySupplier : left.quoteId.localeCompare(right.quoteId);
+    });
+  for (const offer of unpriced) {
+    currentOffersByUnitCost.push({
+      quoteId: offer.quoteId,
+      supplierId: offer.supplierId,
+      supplierName: offer.supplierName,
+      announcedUnitCost: null,
+      offeredQuantity: offer.offeredQuantity,
+      coversRequestedQuantity: offer.coversRequestedQuantity,
+      lotConditions: offer.discount,
+      priceLoadDate: offer.priceLoadDate,
+      priceSource: offer.priceSource,
+      rank: null,
+      tied: false,
+    });
+  }
+
+  const lowest = groups[0];
+  return {
+    currentOffersByUnitCost,
+    lowestAnnouncedUnitCost: lowest?.announcedUnitCost ?? null,
+    lowestAnnouncedUnitCostQuoteIds: lowest
+      ? lowest.offers.map(offer => offer.quoteId).sort()
+      : [],
+    announcedUnitCostTies,
   };
 };
 
@@ -642,6 +778,10 @@ export const compareQuotes = async (requestId: string) => {
       quoteIds = tied.map(offer => offer.quoteId).sort();
       lowestUnitPrice = Math.min(...tied.map(offer => offer.unitPrice!));
     }
+    // Vista adicional e independiente de la cantidad: TODAS las ofertas vigentes
+    // del producto (incluidas parciales) por costo unitario anunciado. No usa
+    // subtotales ni aplica lotes sin una cantidad elegida.
+    const unitCostRanking = rankOffersByAnnouncedUnitCost(currentOffers);
     return {
       productId,
       requestedQuantity,
@@ -650,9 +790,10 @@ export const compareQuotes = async (requestId: string) => {
       quoteIds,
       currentOffers,
       historicalOffers,
+      ...unitCostRanking,
       note: eligible.length
-        ? 'Solo participan ofertas vigentes del mismo producto que cubren la cantidad solicitada; se incluyen todos los empates.'
-        : 'Ninguna oferta vigente cubre la cantidad solicitada; no se declara un precio menor.',
+        ? '`lowestSubtotal`, `lowestUnitPrice` y `quoteIds` solo consideran ofertas vigentes que cubren la cantidad solicitada y conservan todos los empates de subtotal. `currentOffersByUnitCost` ordena todas las ofertas vigentes del producto, incluidas las parciales, por costo unitario anunciado (`unitCost`), con proveedor, cantidad disponible y reglas por lote. No compara subtotales de cantidades distintas, no aplica precios promocionales sin una cantidad elegida y no elige proveedor.'
+        : 'Ninguna oferta vigente cubre por sí sola la cantidad solicitada; `lowestSubtotal`, `lowestUnitPrice` y `quoteIds` quedan vacíos. `currentOffersByUnitCost` sigue mostrando todas las ofertas vigentes, incluidas las parciales, por costo unitario anunciado (`unitCost`), con proveedor, cantidad disponible y reglas por lote, para que el usuario reparta el producto. No compara subtotales de cantidades distintas, no aplica precios promocionales sin una cantidad elegida y no elige proveedor.',
     };
   });
 
