@@ -70,7 +70,9 @@ export const createRequest = asyncRoute(async (req: Request, res: Response) => {
   // Los ObjectId hexadecimales pueden llegar en mayúsculas o minúsculas y
   // representan el mismo producto: la duplicidad se valida sin distinguir caja.
   const normalizedIds = ids.map((id: unknown) => typeof id === 'string' ? id.toLowerCase() : null) as (string | null)[];
-  if (normalizedIds.some(id => id === null) || new Set(normalizedIds).size !== ids.length) {
+  if (normalizedIds.some(id => id === null)
+    || new Set(normalizedIds).size !== ids.length
+    || ids.some((id: unknown) => !validId(id))) {
     throw httpError(400, 'Productos duplicados o inválidos');
   }
   if (await Product.countDocuments({ _id: { $in: ids } }) !== ids.length) throw httpError(404, 'Producto no encontrado');
