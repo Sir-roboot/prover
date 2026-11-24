@@ -10,20 +10,36 @@
 
 import test, { after, before, TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import type { Express } from 'express';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import app from '../src/app';
-import { Department, ImportRevision, Product, PurchaseOrder, Quote, QuoteRequest, Supplier } from '../src/models';
+import { Department, ImportEvidence, ImportRevision, Product, PurchaseOrder, Quote, QuoteRequest, Supplier } from '../src/models';
 import { supportsTransactions, testMongoUri } from './testMongo';
 import { buildCsv, buildPng, buildTablePdf, buildTextPdf, buildXlsx } from './helpers/files';
 
+// TODO el test usa un directorio temporal exclusivo, creado antes de importar
+// `app`. Así una ejecución directa de este archivo nunca lee ni borra el
+// `uploads/` del repositorio ni archivos de otras pruebas.
+const baseDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'prover-backend-e2e-')));
+const uploadDir = path.join(baseDir, 'uploads');
+const sentinelName = `centinela-${crypto.randomUUID()}.txt`;
+const sentinelBytes = Buffer.from('archivo preexistente que la prueba no debe borrar', 'utf8');
+process.env.PROVER_UPLOAD_DIR = uploadDir;
+fs.mkdirSync(uploadDir, { recursive: true });
+fs.writeFileSync(path.join(uploadDir, sentinelName), sentinelBytes);
+
 const dbName = `prover_backend_e2e_${process.pid}_${Date.now()}`;
+let app: Express;
 let connected = false;
 let transactions = false;
 
 before(async () => {
+  // La importación de `app` ocurre aquí, después de fijar PROVER_UPLOAD_DIR.
+  app = (await import('../src/app')).default;
   try {
     await mongoose.connect(testMongoUri(dbName), { serverSelectionTimeoutMS: 2000 });
     connected = mongoose.connection.readyState === 1;
@@ -34,9 +50,24 @@ before(async () => {
 });
 
 after(async () => {
-  if (mongoose.connection.readyState === 0) return;
-  if (connected && mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
-  await mongoose.disconnect();
+  if (mongoose.connection.readyState !== 0) {
+    if (connected && mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  }
+  // Se elimina exclusivamente el directorio creado por esta prueba, después de
+  // comprobar que es un hijo directo del directorio temporal del sistema y que
+  // `uploads` es su hijo esperado. Nunca se toca `<cwd>/uploads` ni un directorio
+  // ajeno aunque el entorno apunte a otra ruta.
+  const ownRoot = path.resolve(baseDir);
+  const ownUpload = path.resolve(uploadDir);
+  const tempRoot = path.resolve(os.tmpdir());
+  if (path.dirname(ownRoot) !== tempRoot || !path.basename(ownRoot).startsWith('prover-backend-e2e-')) {
+    throw new Error('Se omitió la limpieza: el directorio de la prueba no es el esperado');
+  }
+  if (ownUpload !== path.join(ownRoot, 'uploads')) {
+    throw new Error('Se omitió la limpieza: uploads no pertenece al directorio de la prueba');
+  }
+  fs.rmSync(ownRoot, { recursive: true, force: true });
 });
 
 const skip = (t: TestContext) => {
@@ -573,7 +604,8 @@ test('adjuntos sobre una oferta importada: reemplazos simultáneos con compare-a
   const [product] = products;
   const [supplier] = suppliers;
 
-  const inspection = await inspect(buildCsv([['producto'], ['Adjunto']]), `att-${oid()}.csv`, 'text/csv');
+  const originalBytes = buildCsv([['producto'], ['Adjunto']]);
+  const inspection = await inspect(originalBytes, `att-${oid()}.csv`, 'text/csv');
   const confirmed = await confirmImport({
     revisionId: inspection.body.revisionId,
     requestId,
@@ -585,34 +617,51 @@ test('adjuntos sobre una oferta importada: reemplazos simultáneos con compare-a
   assert.equal(confirmed.body.requestedProducts[0].addedToRequest, false, 'el producto ya estaba en la solicitud');
   assert.equal(confirmed.body.evidence.associated, true, 'la oferta importada conserva su archivo como evidencia');
   const quoteId = confirmed.body.offers[0].id as string;
+  const evidenceFile = confirmed.body.evidence.fileName as string;
+  const evidencePath = path.join(uploadDir, evidenceFile);
+  assert.ok(fs.existsSync(evidencePath), 'la evidencia existe en el directorio exclusivo de la prueba');
+  assert.deepEqual(fs.readFileSync(evidencePath), originalBytes);
 
-  const uploadDir = path.resolve(process.cwd(), 'uploads');
-  try {
-    const [firstPdf, secondPdf] = await Promise.all([
-      buildTextPdf(['Adjunto A', 'Cotizacion uno']),
-      buildTextPdf(['Adjunto B', 'Cotizacion dos']),
-    ]);
-    const [firstUpload, secondUpload] = await Promise.all([
-      request(app).post(`/api/quotes/${quoteId}/attachment`).attach('file', firstPdf, { filename: 'uno.pdf', contentType: 'application/pdf' }),
-      request(app).post(`/api/quotes/${quoteId}/attachment`).attach('file', secondPdf, { filename: 'dos.pdf', contentType: 'application/pdf' }),
-    ]);
-    const statuses = [firstUpload.status, secondUpload.status].sort((left, right) => left - right);
-    assert.deepEqual(statuses, [200, 409], `${firstUpload.text} | ${secondUpload.text}`);
+  const [firstPdf, secondPdf] = await Promise.all([
+    buildTextPdf(['Adjunto A', 'Cotizacion uno']),
+    buildTextPdf(['Adjunto B', 'Cotizacion dos']),
+  ]);
+  const [firstUpload, secondUpload] = await Promise.all([
+    request(app).post(`/api/quotes/${quoteId}/attachment`).attach('file', firstPdf, { filename: 'uno.pdf', contentType: 'application/pdf' }),
+    request(app).post(`/api/quotes/${quoteId}/attachment`).attach('file', secondPdf, { filename: 'dos.pdf', contentType: 'application/pdf' }),
+  ]);
+  const statuses = [firstUpload.status, secondUpload.status].sort((left, right) => left - right);
+  assert.deepEqual(statuses, [200, 409], `${firstUpload.text} | ${secondUpload.text}`);
 
-    const winner = firstUpload.status === 200 ? firstUpload : secondUpload;
-    assert.equal(winner.body.type, 'pdf');
-    // La oferta venía de una importación y su adjunto anterior es la evidencia
-    // retenida: el reemplazo manual no debe borrarla.
-    assert.equal(winner.body.previousCleanup, 'kept-evidence');
-    const download = await request(app).get(`/api/quotes/${quoteId}/attachment`);
-    assert.equal(download.status, 200, download.text);
-    assert.match(download.headers['content-type'] ?? '', /application\/pdf/);
-    assert.ok(Math.abs((download.body as Buffer).length - (firstUpload.status === 200 ? firstPdf.length : secondPdf.length)) <= 1);
-    const stored = await Quote.findById(quoteId).lean();
-    assert.equal(stored?.attachment, winner.body.attachment);
-  } finally {
-    // Los adjuntos de esta prueba viven en el directorio de trabajo; se limpian
-    // para no dejar archivos ni afectar a otras pruebas.
-    if (fs.existsSync(uploadDir)) fs.rmSync(uploadDir, { recursive: true, force: true });
-  }
+  const winner = firstUpload.status === 200 ? firstUpload : secondUpload;
+  const winnerBytes = firstUpload.status === 200 ? firstPdf : secondPdf;
+  assert.equal(winner.body.type, 'pdf');
+  // La oferta venía de una importación y su adjunto anterior es la evidencia
+  // retenida: el reemplazo manual no debe borrarla.
+  assert.equal(winner.body.previousCleanup, 'kept-evidence');
+  const download = await request(app).get(`/api/quotes/${quoteId}/attachment`);
+  assert.equal(download.status, 200, download.text);
+  assert.match(download.headers['content-type'] ?? '', /application\/pdf/);
+  assert.ok(Math.abs((download.body as Buffer).length - winnerBytes.length) <= 1);
+  const stored = await Quote.findById(quoteId).lean();
+  assert.equal(stored?.attachment, winner.body.attachment);
+  assert.notEqual(stored?.attachment, evidenceFile);
+
+  // El archivo histórico sigue siendo real y completo aunque la oferta ya no lo
+  // referencie como adjunto; `quoteIds` conserva el vínculo para la limpieza.
+  assert.ok(fs.existsSync(evidencePath), 'kept-evidence debe dejar el archivo en disco');
+  assert.deepEqual(fs.readFileSync(evidencePath), originalBytes);
+  assert.equal(await Quote.exists({ attachment: evidenceFile }), null, 'ya no es el adjunto actual');
+  const evidenceRecord = await ImportEvidence.findOne({ fileName: evidenceFile }).lean();
+  assert.equal(evidenceRecord?.status, 'linked');
+  assert.deepEqual((evidenceRecord?.quoteIds ?? []).map(String), [quoteId]);
+  const winnerPath = path.join(uploadDir, winner.body.attachment as string);
+  assert.ok(fs.existsSync(winnerPath), 'el adjunto manual nuevo también queda en disco');
+  assert.deepEqual(fs.readFileSync(winnerPath), winnerBytes);
+});
+
+test('el archivo centinela preexistente del directorio de trabajo no se borra', () => {
+  const sentinelPath = path.join(uploadDir, sentinelName);
+  assert.ok(fs.existsSync(sentinelPath), 'la prueba no debe eliminar el directorio ni sus archivos preexistentes');
+  assert.deepEqual(fs.readFileSync(sentinelPath), sentinelBytes);
 });

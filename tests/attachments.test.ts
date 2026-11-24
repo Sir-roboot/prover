@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import request from 'supertest';
 import { Quote } from '../src/models';
 import { createAttachmentsRouter, type AttachmentsRouterOptions } from '../src/attachments';
@@ -305,7 +306,12 @@ test('responde 404 y limpia el archivo cuando la cotización no existe', async (
 });
 
 test('descarga el adjunto existente sin exponer rutas fuera del directorio', async () => {
-  const uploadDir = makeTempDir();
+  // El archivo secreto y el directorio de adjuntos son hermanos dentro de una
+  // carpeta temporal exclusiva. No se usa el directorio temporal compartido ni
+  // se sobrescribe un nombre fijo de otra prueba.
+  const base = fs.realpathSync(makeTempDir('prover-attachment-download-'));
+  const uploadDir = path.join(base, 'upload');
+  fs.mkdirSync(uploadDir);
   const stored = 'adjunto.pdf';
   const bytes = await buildTextPdf(['Contenido descargable']);
   fs.writeFileSync(path.join(uploadDir, stored), bytes);
@@ -317,7 +323,7 @@ test('descarga el adjunto existente sin exponer rutas fuera del directorio', asy
   assert.match(response.headers['content-disposition'] ?? '', /attachment/);
   assert.deepEqual(response.body, bytes);
 
-  const secretPath = path.join(path.dirname(uploadDir), 'secreto-prover.pdf');
+  const secretPath = path.join(base, 'secreto-prover.pdf');
   fs.writeFileSync(secretPath, bytes);
   try {
     mock.restoreAll();
@@ -326,7 +332,12 @@ test('descarga el adjunto existente sin exponer rutas fuera del directorio', asy
     assert.equal(traversal.status, 404);
     assert.deepEqual(traversal.body, { error: 'Adjunto no encontrado' });
   } finally {
-    fs.rmSync(secretPath, { force: true });
+    // Solo se elimina la carpeta creada por esta prueba, tras verificar su ruta.
+    const ownRoot = path.resolve(base);
+    if (path.basename(ownRoot).startsWith('prover-attachment-download-')
+      && path.dirname(ownRoot) === path.resolve(os.tmpdir())) {
+      fs.rmSync(ownRoot, { recursive: true, force: true });
+    }
   }
 });
 
@@ -344,6 +355,7 @@ test('descarga desde un directorio con punto en la ruta', async () => {
   assert.deepEqual(response.body, bytes);
 });
 
+    assert.deepEqual(fs.readFileSync(secretPath), bytes, 'el archivo hermano no se modifica');
 test('responde 404 para adjunto ausente, archivo inexistente o cotización inexistente', async () => {
   const uploadDir = makeTempDir();
   const app = buildApp(uploadDir, { logger: silentLogger });

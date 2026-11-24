@@ -1,20 +1,33 @@
 import test, { after, before, TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import type { Express } from 'express';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import app from '../src/app';
 import { CatalogCreationLock, Department, ImportRevision, Product, PurchaseDraft, Quote, QuoteRequest, Supplier } from '../src/models';
 import { confirmImportRevision } from '../src/imports/persistence';
 import { supportsTransactions, testMongoUri } from './testMongo';
 import { buildCsv, buildPng, buildTablePdf, buildXlsx } from './helpers/files';
 
+// Ejecutar este archivo directamente no debe escribir en `<cwd>/uploads` ni en
+// el directorio temporal compartido. `app` se importa dinámicamente después de
+// fijar un directorio exclusivo.
+const baseDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'prover-imports-flow-')));
+const uploadDir = path.join(baseDir, 'uploads');
+process.env.PROVER_UPLOAD_DIR = uploadDir;
+fs.mkdirSync(uploadDir, { recursive: true });
+
 // Cada archivo de prueba usa una base única en la réplica aislada indicada por
 // PROVER_TEST_MONGODB_URI. Los datos son locales y se eliminan al terminar.
 const dbName = `prover_imports_flow_${process.pid}_${Date.now()}`;
+let app: Express;
 let connected = false;
 let transactions = false;
 
 before(async () => {
+  app = (await import('../src/app')).default;
   try {
     await mongoose.connect(testMongoUri(dbName), { serverSelectionTimeoutMS: 2000 });
     connected = mongoose.connection.readyState === 1;
@@ -25,9 +38,17 @@ before(async () => {
 });
 
 after(async () => {
-  if (mongoose.connection.readyState === 0) return;
-  if (connected && mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
-  await mongoose.disconnect();
+  if (mongoose.connection.readyState !== 0) {
+    if (connected && mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  }
+  const ownRoot = path.resolve(baseDir);
+  const ownUpload = path.resolve(uploadDir);
+  if (path.dirname(ownRoot) === path.resolve(os.tmpdir())
+    && path.basename(ownRoot).startsWith('prover-imports-flow-')
+    && ownUpload === path.join(ownRoot, 'uploads')) {
+    fs.rmSync(ownRoot, { recursive: true, force: true });
+  }
 });
 
 const skip = (t: TestContext) => {
