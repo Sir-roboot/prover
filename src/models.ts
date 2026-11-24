@@ -41,7 +41,33 @@ export const QuoteRequest = mongoose.model('QuoteRequest', new Schema({
   status: { type: String, enum: ['open', 'closed'], default: 'open' },
   selectedQuoteId: { type: Schema.Types.ObjectId, ref: 'Quote', default: undefined },
   decisionHistory: { type: [decisionEvent], default: [] },
+  // Interno: toda alta de oferta lo incrementa dentro de su transacción. Así el
+  // cierre y el registro compiten por el mismo documento y quedan serializados.
+  // No se expone en las respuestas (select: false) y no altera updatedAt.
+  offersRevision: { type: Number, default: 0, select: false },
 }, { timestamps: true }));
+
+const lotDiscount = new Schema({
+  lotQuantity: { type: Number, required: true, min: 0.001 },
+  normalPrice: { type: Number, required: true, min: 0 },
+  promotionalPrice: {
+    type: Number,
+    required: true,
+    min: 0,
+    validate: {
+      validator(this: { normalPrice?: number }, value: number) {
+        return typeof this.normalPrice !== 'number' || value <= this.normalPrice;
+      },
+      message: 'El precio promocional no puede ser mayor que el normal',
+    },
+  },
+  maxRepetitions: {
+    type: Number,
+    required: true,
+    min: 1,
+    validate: { validator: Number.isInteger, message: 'El límite de repeticiones debe ser un entero' },
+  },
+}, { _id: false });
 
 const suggestedPriceSnapshot = new Schema({
   source: { type: String, enum: ['product', 'department'], required: true },
@@ -59,10 +85,11 @@ const quoteItem = new Schema({
   productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
   quantity: { type: Number, required: true, min: 0.001 },
   unitCost: { type: Number, required: true, min: 0 },
+  discount: { type: lotDiscount, default: undefined },
   suggestedPrice: { type: suggestedPriceSnapshot, default: undefined },
 }, { _id: false });
 
-export const Quote = mongoose.model('Quote', new Schema({
+const quoteSchema = new Schema({
   requestId: { type: Schema.Types.ObjectId, ref: 'QuoteRequest', required: true },
   supplierId: { type: Schema.Types.ObjectId, ref: 'Supplier', required: true },
   items: { type: [quoteItem], required: true, validate: [(v: unknown[]) => v.length > 0, 'Se requiere al menos una partida'] },
@@ -72,4 +99,126 @@ export const Quote = mongoose.model('Quote', new Schema({
   sourceChannel: { type: String, required: true, trim: true },
   attachment: { type: String },
   total: { type: Number, required: true, min: 0 },
+  // Fecha real de carga del archivo, suministrada por el servidor al integrar
+  // una importación. Las ofertas manuales no la definen y usan createdAt.
+  priceUploadedAt: { type: Date },
+  priceSource: { type: String, enum: ['manual', 'import'], default: 'manual' },
+}, { timestamps: true });
+
+// La comparación de ofertas vigentes busca por solicitud, proveedor, producto y
+// fecha de carga. Es un índice multikey válido porque solo `items.productId` es
+// un arreglo.
+quoteSchema.index({ requestId: 1, supplierId: 1, 'items.productId': 1, priceUploadedAt: -1 });
+
+export const Quote = mongoose.model('Quote', quoteSchema);
+
+
+const lotPriceSnapshot = new Schema({
+  lotQuantity: { type: Number, required: true, min: 0.001 },
+  normalPrice: { type: Number, required: true, min: 0 },
+  promotionalPrice: { type: Number, required: true, min: 0 },
+  maxRepetitions: { type: Number, required: true, min: 1 },
+  appliedRepetitions: { type: Number, required: true, min: 0 },
+  promotionalUnits: { type: Number, required: true, min: 0 },
+  normalUnits: { type: Number, required: true, min: 0 },
+}, { _id: false });
+
+const draftSelection = new Schema({
+  productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
+  quoteId: { type: Schema.Types.ObjectId, ref: 'Quote', required: true },
+  supplierId: { type: Schema.Types.ObjectId, ref: 'Supplier', required: true },
+  quantity: { type: Number, required: true, min: 0.001 },
+  unitCost: { type: Number, required: true, min: 0 },
+  unitPrice: { type: Number, required: true, min: 0 },
+  subtotal: { type: Number, required: true, min: 0 },
+  discount: { type: lotPriceSnapshot, default: undefined },
+  priceCapturedAt: { type: Date, required: true },
+}, { _id: false });
+
+const priceNotification = new Schema({
+  // Identificador estable para confirmar una notificación concreta sin afectar
+  // las demás. Las notificaciones anteriores pueden carecer de él.
+  id: { type: Schema.Types.ObjectId, default: () => new mongoose.Types.ObjectId() },
+  kind: { type: String, enum: ['same-supplier', 'other-supplier'], default: 'other-supplier' },
+  productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
+  selectedQuoteId: { type: Schema.Types.ObjectId, ref: 'Quote', required: true },
+  newQuoteId: { type: Schema.Types.ObjectId, ref: 'Quote', required: true },
+  newSupplierId: { type: Schema.Types.ObjectId, ref: 'Supplier' },
+  quantity: { type: Number, required: true, min: 0.001 },
+  previousUnitPrice: { type: Number, required: true, min: 0 },
+  newUnitPrice: { type: Number, required: true, min: 0 },
+  // Momento real de carga de la oferta nueva; no el momento de la confirmación.
+  createdAt: { type: Date, required: true },
+  acknowledgedAt: { type: Date },
+  // Resultado de la confirmación explícita. `selection-updated` indica que la
+  // línea se movió a la oferta nueva del mismo proveedor; `informational` que
+  // era de otro proveedor y no se cambió la selección; `stale` que la oferta
+  // ya no era la vigente o no cubría la cantidad y se conservó la selección.
+  resolution: { type: String, enum: ['selection-updated', 'informational', 'stale'] },
+  resolvedAt: { type: Date },
+}, { _id: false });
+
+
+const draftHistoryEvent = new Schema({
+  action: {
+    type: String,
+    enum: ['draft-created', 'selection-updated', 'price-confirmed', 'orders-prepared', 'closed', 'reopened'],
+    required: true,
+  },
+  at: { type: Date, required: true },
+  detail: { type: String },
+  // Datos estructurados para auditar una actualización de precio sin depender
+  // del texto libre. Son opcionales para conservar eventos anteriores.
+  productId: { type: Schema.Types.ObjectId, ref: 'Product' },
+  quoteId: { type: Schema.Types.ObjectId, ref: 'Quote' },
+  previousQuoteId: { type: Schema.Types.ObjectId, ref: 'Quote' },
+  unitPrice: { type: Number, min: 0 },
+  previousUnitPrice: { type: Number, min: 0 },
+  priceLoadDate: { type: Date },
+}, { _id: false });
+
+/**
+ * Borrador de compra manual: una línea por oferta/producto elegida y cantidad.
+ * No cierra la solicitud ni elige automáticamente; el cierre es explícito.
+ */
+export const PurchaseDraft = mongoose.model('PurchaseDraft', new Schema({
+  requestId: { type: Schema.Types.ObjectId, ref: 'QuoteRequest', required: true, unique: true },
+  status: { type: String, enum: ['draft', 'closed'], default: 'draft' },
+  selections: { type: [draftSelection], default: [] },
+  notifications: { type: [priceNotification], default: [] },
+  history: { type: [draftHistoryEvent], default: [] },
+  closedAt: { type: Date },
+}, { timestamps: true }));
+
+const purchaseOrderItem = new Schema({
+  productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
+  quoteId: { type: Schema.Types.ObjectId, ref: 'Quote', required: true },
+  quantity: { type: Number, required: true, min: 0.001 },
+  unitCost: { type: Number, required: true, min: 0 },
+  unitPrice: { type: Number, required: true, min: 0 },
+  subtotal: { type: Number, required: true, min: 0 },
+  discount: { type: lotPriceSnapshot, default: undefined },
+}, { _id: false });
+
+const purchaseOrderCharge = new Schema({
+  quoteId: { type: Schema.Types.ObjectId, ref: 'Quote', required: true },
+  amount: { type: Number, required: true, min: 0 },
+}, { _id: false });
+
+/**
+ * Pedido preparado y agrupado por proveedor. No incluye envío ni impuestos de
+ * compra: los cargos adicionales de cada oferta se guardan aparte del subtotal.
+ */
+export const PurchaseOrder = mongoose.model('PurchaseOrder', new Schema({
+  requestId: { type: Schema.Types.ObjectId, ref: 'QuoteRequest', required: true, index: true },
+  draftId: { type: Schema.Types.ObjectId, ref: 'PurchaseDraft', required: true },
+  supplierId: { type: Schema.Types.ObjectId, ref: 'Supplier', required: true },
+  status: { type: String, enum: ['prepared', 'superseded'], default: 'prepared' },
+  items: { type: [purchaseOrderItem], required: true },
+  charges: { type: [purchaseOrderCharge], default: [] },
+  subtotal: { type: Number, required: true, min: 0 },
+  extraCharges: { type: Number, required: true, min: 0 },
+  total: { type: Number, required: true, min: 0 },
+  preparedAt: { type: Date, required: true },
+  supersededAt: { type: Date },
 }, { timestamps: true }));

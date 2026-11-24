@@ -6,6 +6,7 @@ import request from 'supertest';
 import apiApp from '../src/app';
 import quoteLifecycleRouter from '../src/quoteLifecycle';
 import { Department, Product, Quote, QuoteRequest, Supplier } from '../src/models';
+import { supportsTransactions, testMongoUri } from './testMongo';
 
 const buildApp = () => {
   const app = express();
@@ -125,12 +126,15 @@ test('informa 409 cuando la actualización condicional pierde una selección sim
 // --- Pruebas de integración: persistencia real en una base de pruebas propia ---
 
 const dbName = `prover_test_quote_lifecycle_${Date.now()}_${process.pid}`;
+const uri = testMongoUri(dbName);
 let connected = false;
+let transactions = false;
 
 before(async () => {
   try {
-    await mongoose.connect(`mongodb://127.0.0.1:27017/${dbName}`, { serverSelectionTimeoutMS: 2000 });
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 2000 });
     connected = mongoose.connection.readyState === 1;
+    if (connected) transactions = await supportsTransactions();
   } catch {
     connected = false;
   }
@@ -144,7 +148,7 @@ after(async () => {
   await mongoose.disconnect();
 });
 
-type SeededQuote = { id: string; total: number };
+type SeededQuote = { id: string; total: number; supplierId: string };
 
 async function seedScenario(totals: number[]) {
   const token = new mongoose.Types.ObjectId().toHexString();
@@ -164,9 +168,9 @@ async function seedScenario(totals: number[]) {
       sourceChannel: 'correo',
       total,
     });
-    quotes.push({ id: quote.id, total });
+    quotes.push({ id: quote.id, total, supplierId: supplier.id });
   }
-  return { quoteRequest, quotes };
+  return { quoteRequest, quotes, product };
 }
 
 test('selecciona manualmente una cotización empatada y persiste el cierre', async t => {
@@ -246,11 +250,19 @@ test('impide dos selecciones simultáneas con la actualización condicional ató
 });
 
 test('la solicitud cerrada rechaza nuevas cotizaciones con el código existente', async t => {
-  if (!connected) return t.skip('MongoDB no disponible en 127.0.0.1:27017');
-  const { quoteRequest, quotes } = await seedScenario([100]);
+  if (!connected) return t.skip('MongoDB de pruebas no disponible (define PROVER_TEST_MONGODB_URI)');
+  if (!transactions) return t.skip('El alta de ofertas requiere MongoDB como replica set');
+  const { quoteRequest, quotes, product } = await seedScenario([100]);
   assert.equal((await selectQuote(quoteRequest.id, { quoteId: quotes[0].id })).status, 200);
 
-  const response = await request(apiApp).post(`/api/quote-requests/${quoteRequest.id}/quotes`).send({});
+  const response = await request(apiApp).post(`/api/quote-requests/${quoteRequest.id}/quotes`).send({
+    supplierId: quotes[0].supplierId,
+    items: [{ productId: product.id, quantity: 10, unitCost: 10 }],
+    extraCharges: 0,
+    deliveryDays: 1,
+    paymentTerms: 'Contado',
+    sourceChannel: 'correo',
+  });
 
   assert.equal(response.status, 409);
   assert.equal(response.body.error, 'La solicitud está cerrada');

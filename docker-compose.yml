@@ -1,9 +1,32 @@
 services:
   mongodb:
     image: mongo:7
+    # El alta de ofertas usa transacciones de MongoDB: se requiere replica set.
+    command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27017:27017"
     volumes:
       - prover_mongodb:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval \"try { rs.status().ok } catch (e) { 0 }\" | grep 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  mongodb-init:
+    image: mongo:7
+    depends_on:
+      - mongodb
+    restart: "no"
+    # Inicia rs0 una sola vez. El miembro anuncia 127.0.0.1:27017 para que la
+    # aplicación ejecutada en el host pueda descubrirlo mediante el puerto publicado.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until mongosh --host mongodb:27017 --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1; do sleep 2; done
+        mongosh --host mongodb:27017 --quiet --eval 'try { rs.status() } catch (e) { rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] }) }'
+
 volumes:
   prover_mongodb:

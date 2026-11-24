@@ -6,17 +6,21 @@ Al preparar el Entregable 2, el repositorio remoto público contenía el Entrega
 
 ## Requisitos
 
-Node.js 20.16+ (probado con 20.20), npm, MongoDB 7 (o Docker). Las cotizaciones se siguen capturando manualmente; además, el módulo de importación lee localmente CSV, XLSX, PDF de texto, PDF escaneado e imágenes (JPG/PNG) para devolver un borrador editable que una persona debe revisar y confirmar. El adjunto de evidencia se guarda localmente en `uploads/`.
+Node.js 20.16+ (probado con 20.20), npm, MongoDB 7 **como replica set** (o Docker). El alta de ofertas usa transacciones para coordinarse con el cierre, por lo que un MongoDB standalone no es suficiente. `docker compose` levanta `rs0` con un miembro y lo inicia automáticamente. Las cotizaciones se capturan manualmente; además, el módulo de importación lee localmente CSV, XLSX, PDF de texto, PDF escaneado e imágenes (JPG/PNG) para devolver un borrador editable que una persona debe revisar y confirmar. El adjunto de evidencia se guarda localmente en `uploads/`.
 
 ## Inicio rápido
 
 1. `npm install`
-2. Copiar `.env.example` a `.env` y ajustar `MONGODB_URI` si hace falta.
-3. Iniciar MongoDB (`docker compose up -d mongodb` si usas Docker).
+2. Copiar `.env.example` a `.env` y ajustar `MONGODB_URI` si hace falta (por defecto `mongodb://127.0.0.1:27017/prover?replicaSet=rs0`).
+3. Iniciar MongoDB como replica set: `docker compose up -d` (el servicio `mongodb-init` ejecuta `rs.initiate` una vez). Verifica con `docker compose logs mongodb-init` y `docker compose exec mongodb mongosh --quiet --eval "rs.status().ok"`.
 4. `npm run dev`
 5. Probar `GET http://localhost:3000/api/health`.
 
-Para compilar: `npm run build`; para ejecutar el compilado: `npm start`; para las pruebas: `npm test`. Las pruebas de integración necesitan MongoDB local en `127.0.0.1:27017`; si no está disponible se marcan como omitidas. La suite usa bases de prueba con nombre único, que elimina al terminar.
+Si usas un MongoDB instalado directamente, arráncalo con `--replSet rs0` e inicia el conjunto (`rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})`). `src/server.ts` comprueba al arrancar que haya replica set o mongos y falla con un mensaje claro si es standalone.
+
+**Sin autenticación, la API escucha solo en `127.0.0.1` por defecto.** La variable `HOST` puede sobrescribir la interfaz, pero esta entrega no implementa identidad, autorización ni TLS: no debe exponerse fuera de localhost. Si se define un `HOST` no loopback, el servidor lo advierte al arrancar.
+
+Para compilar: `npm run build`; para ejecutar el compilado: `npm start`; para las pruebas: `npm test`. Las pruebas de integración necesitan un replica set; si no está disponible se marcan como omitidas, y si está pero es standalone, las pruebas de transacciones se omiten también. Puedes apuntar las pruebas a otro puerto con `PROVER_TEST_MONGODB=mongodb://127.0.0.1:27020` (sin nombre de base) o, preferentemente, con una URI completa mediante `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`; en ambos casos cada archivo usa una base de prueba única que elimina al terminar. La réplica aislada publicada en otro puerto requiere `directConnection=true`.
 
 ## Flujo mínimo para demostrar las tres features
 
@@ -48,13 +52,39 @@ La fecha de la sugerencia corresponde al momento en que la cotización se regist
 
 ## Arquitectura y alcance
 
-`src/app.ts` contiene rutas y controladores HTTP; `src/models.ts` define los modelos Mongoose; `src/pricing.ts` contiene la regla de negocio de precios; `src/priceHistory.ts` y `src/quoteLifecycle.ts` encapsulan los nuevos flujos; `src/attachments/` contiene el router, la validación y las operaciones de archivo de adjuntos; `src/imports/` contiene detección de contenido, parsers, OCR, extracción, revisión y su router; `src/server.ts` conecta MongoDB e inicia Express. La API responde JSON y usa 400, 404, 409 y 500 según el error. Los IDs son ObjectId de MongoDB.
+`src/app.ts` solo monta routers: proveedores, departamentos y productos tienen routes/controllers/services separados (`supplier*`, `department*`, `product*`); solicitudes y ofertas usan `quoteRequestRoutes.ts`, `quoteRequestController.ts` y `quoteRequestService.ts`; `src/quoteLifecycle.ts` se conserva como reexportación compatible. El flujo nuevo de pedidos está en `src/purchaseFlowRoutes.ts`, `src/purchaseFlowController.ts` y `src/purchaseFlowService.ts`, con el cálculo de lotes aislado en `src/lotPricing.ts` y las reglas de vigencia en `src/offerFreshness.ts`. `src/models.ts` define los modelos Mongoose (incluidos `PurchaseDraft`, `PurchaseOrder` e `ImportRevision`); `src/pricing.ts` contiene la regla de negocio de precios de venta; `src/priceHistory.ts` encapsula el historial; `src/http.ts` centraliza errores y validaciones comunes; `src/config.ts` fija el host local por defecto; `src/attachments/` contiene el router, la validación y las operaciones de archivo de adjuntos; `src/imports/` contiene detección de contenido, parsers, OCR, extracción, revisión, persistencia y su router; `src/server.ts` conecta MongoDB e inicia Express. La API responde JSON y usa 400, 404, 409 y 500 según el error. Los IDs son ObjectId de MongoDB.
 
-Dependencias añadidas solo para esta funcionalidad: `exceljs` (XLSX), `pdfjs-dist` (texto y rasterizado de PDF), `tesseract.js` con `@tesseract.js-data/spa` y `@tesseract.js-data/eng` (OCR local), `@napi-rs/canvas` (rasterizado/autoprueba) e `image-size` (validación estructural de imágenes). `pdf-lib` es dependencia de desarrollo para generar fixtures PDF reales en pruebas. Node 20.16+ es requisito de pdfjs-dist 5.
+En solicitudes y ofertas la precedencia de errores es: **400** para IDs o formato de cuerpo inválido, **404** para una referencia con formato válido que no existe (solicitud, proveedor, cotización) y **409** para conflictos de estado (solicitud cerrada, cotización de otra solicitud, reapertura de una solicitud abierta o regla de precios inválida). Una solicitud cerrada con un cuerpo malformado responde 400 antes de evaluar el estado.
 
-Esta versión está pensada para demostración local de una sola empresa. Aún no hay autenticación ni aislamiento entre empresas: no debe exponerse públicamente como servicio real. Para reducir ese riesgo, `src/server.ts` escucha solo en `127.0.0.1`. Google Auth, API REST externa, sockets, almacenamiento de archivos en la nube, ampliación de pruebas de integración, CI/CD y despliegue permanecen pendientes para el proyecto completo. Los impuestos son configurados por el usuario y el cálculo no representa asesoría fiscal.
+Dependencias añadidas solo para la importación: `exceljs` (XLSX), `pdfjs-dist` (texto y rasterizado de PDF), `tesseract.js` con `@tesseract.js-data/spa` y `@tesseract.js-data/eng` (OCR local), `@napi-rs/canvas` (rasterizado/autoprueba) e `image-size` (validación estructural de imágenes). `pdf-lib` es dependencia de desarrollo para generar fixtures PDF reales en pruebas. Node 20.16+ es requisito de pdfjs-dist 5.
 
-La selección se protege contra dos decisiones simultáneas mediante una actualización condicional. El registro de una oferta y el cierre se hacen en operaciones separadas: si ocurren exactamente al mismo tiempo, todavía puede existir una carrera; debe resolverse antes de un uso concurrente real.
+Esta versión está pensada para demostración local de una sola empresa. Aún no hay autenticación ni aislamiento entre empresas: no debe exponerse públicamente como servicio real ni publicarse abierto. Google Auth, API REST externa, sockets, almacenamiento de archivos en la nube, CI/CD y despliegue permanecen pendientes para el proyecto completo. Los impuestos son configurados por el usuario y el cálculo no representa asesoría fiscal.
+
+## Consistencia entre alta de ofertas y cierre
+
+El alta de una oferta (`POST /api/quote-requests/:id/quotes`) y el cierre por selección (`POST /api/quote-requests/:id/selection`) se serializan con el mismo documento `QuoteRequest`. El alta corre en una transacción de MongoDB que primero actualiza la solicitud de forma condicional (`{status: "open"}` e incremento de un campo interno `offersRevision`) y luego inserta la cotización. El cierre y la reapertura también escriben ese documento con actualizaciones condicionales. Gana la operación que consigue escribir primero la solicitud:
+
+- Si el cierre gana, la transacción del alta no encuentra la solicitud abierta, aborta y responde 409; la oferta no se inserta y el incremento de `offersRevision` se revierte.
+- Si el alta gana, la cotización queda confirmada antes de que el cierre continúe; el cierre posterior la conserva.
+- La reapertura vuelve a habilitar altas y mantiene `decisionHistory`.
+
+No se usa una comprobación doble fuera de la transacción. La transacción confirma con `writeConcern: majority` y lee con `readConcern: snapshot`; los conflictos transitorios se reintentan. `offersRevision` es interno (`select: false`), no se expone en la API y no modifica `updatedAt`. Los detalles, requisitos y límites están en `docs/CORRECCIONES_BACKEND_OFERTAS.md`.
+
+## Flujo de pedidos por proveedor
+
+Además del flujo anterior de una sola cotización ganadora, existe un flujo de compra manual por producto:
+
+1. `POST /api/quote-requests/:id/offers` registra una oferta parcial. Cada partida puede incluir `discount: { lotQuantity, normalPrice, promotionalPrice, maxRepetitions }`. Los precios del lote son unitarios; la promoción se aplica hasta el límite de repeticiones y el resto se cobra a precio normal.
+2. `GET /api/quote-requests/:id/offers?productId=&quantity=` muestra ofertas vigentes y separa las históricas. `offers`/`currentOffers` incluyen solo la última oferta cargada de cada proveedor para cada producto, ordenada por `priceLoadDate`; `historicalOffers` conserva las anteriores con `supersededByQuoteId`. Es informativo: no elige.
+3. `PUT /api/quote-requests/:id/draft` con `{ selections: [{ productId, quoteId, quantity }] }` guarda la selección manual. Se puede repartir un producto entre varios proveedores. **Guardar una partida no cierra ni selecciona automáticamente.**
+4. `GET /api/quote-requests/:id/draft` devuelve la selección, `groupedOrders` agrupados por proveedor, asignación por producto, precios vigentes (`prices`/`currentPrices`) con `historicalPrices` separadas y bloqueos. Los pedidos todavía no están persistidos.
+5. `POST /api/quote-requests/:id/draft/close` es el cierre explícito. Exige que cada producto tenga exactamente la cantidad solicitada y que no haya precios recientes pendientes. Crea un `PurchaseOrder` por proveedor, con `charges` separados del subtotal; no agrega envío ni impuestos de compra.
+6. `POST /api/quote-requests/:id/draft/reopen` reabre solicitud y borrador con historial. Los pedidos vigentes se conservan como `superseded`; `GET /api/quote-requests/:id/orders` muestra el histórico completo.
+7. Si se registra una oferta nueva que cubre una línea elegida y cambia el precio unitario efectivo, el borrador recibe una notificación. `POST /api/quote-requests/:id/draft/confirm` confirma las pendientes o solo las indicadas en `{ "notificationIds": ["..."] }`. Si la oferta nueva es del **mismo proveedor y producto**, la selección se actualiza a esa oferta vigente, recalculando precio, descuento y subtotal dentro de la transacción y dejando `selection-updated` en el historial. Si es de otro proveedor, solo se informa y **nunca se cambia de proveedor**. Una notificación reemplazada o que ya no cubre la cantidad responde 409 al confirmarse de forma dirigida; al confirmar todas se marca `stale`, se informa en `conflicts` y se conserva la selección.
+
+Los endpoints anteriores (`/quotes`, `/selection`, `/reopen`, `/comparison`) siguen disponibles para compatibilidad y no se usan en este flujo. Mientras hay un borrador activo, `/selection` y `/reopen` responden 409 para no cerrar por una vía que ignore los pedidos. Los detalles, ejemplos, pruebas y limitaciones están en `docs/FLUJO_PEDIDOS_POR_PROVEEDOR.md`.
+
+La precedencia de errores del flujo nuevo es la misma: **400** por IDs/formato/cantidades/descuento inválido, **404** por referencias válidas inexistentes y **409** por conflictos de estado, asignación incompleta, precios pendientes o concurrencia.
 
 ## Uso de IA
 

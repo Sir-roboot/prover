@@ -38,3 +38,16 @@ test('rechaza cargos adicionales nulos', async t => {
   assert.equal(response.status, 400);
   assert.deepEqual(response.body, { error: 'Cargos adicionales inválidos' });
 });
+
+test('separa un 400 de formato de proveedor sin consultar la base de datos', async () => {
+  const id = '507f1f77bcf86cd799439011';
+  const response = await request(app).post(`/api/quote-requests/${id}/quotes`).send({
+    supplierId: 'no-es-un-id',
+    items: [{ productId: id, quantity: 1, unitCost: 10 }],
+    deliveryDays: 1,
+    paymentTerms: 'Contado',
+    sourceChannel: 'correo',
+  });
+  assert.equal(response.status, 400);
+  assert.deepEqual(response.body, { error: 'ID de proveedor inválido' });
+});

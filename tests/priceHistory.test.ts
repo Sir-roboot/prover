@@ -6,20 +6,23 @@ import request from 'supertest';
 import priceHistoryRouter from '../src/priceHistory';
 import apiApp from '../src/app';
 import { Department, Product, Quote, QuoteRequest, Supplier } from '../src/models';
+import { supportsTransactions, testMongoUri } from './testMongo';
 
 const databaseName = `prover_pricehistory_test_${process.pid}_${Date.now()}`;
-const uri = `mongodb://127.0.0.1:27017/${databaseName}`;
+const uri = testMongoUri(databaseName);
 
 const app = express();
 app.use(express.json());
 app.use('/api/products', priceHistoryRouter);
 
 let mongoAvailable = false;
+let transactions = false;
 
 before(async () => {
   try {
     await mongoose.connect(uri, { serverSelectionTimeoutMS: 2000 });
     mongoAvailable = true;
+    transactions = await supportsTransactions();
   } catch {
     mongoAvailable = false;
   }
@@ -34,7 +37,14 @@ after(async () => {
 
 const skipWithoutMongo = (t: TestContext) => {
   if (mongoAvailable) return false;
-  t.skip('MongoDB local no disponible en 127.0.0.1:27017');
+  t.skip('MongoDB de pruebas no disponible (define PROVER_TEST_MONGODB_URI)');
+  return true;
+};
+
+const skipWithoutTransactions = (t: TestContext) => {
+  if (skipWithoutMongo(t)) return true;
+  if (transactions) return false;
+  t.skip('El alta de ofertas requiere MongoDB como replica set');
   return true;
 };
 
@@ -158,7 +168,7 @@ test('devuelve el costo unitario capturado, ordenado por fecha y separado de car
 });
 
 test('conserva el precio sugerido y las reglas vigentes al registrar cada cotización', async t => {
-  if (skipWithoutMongo(t)) return;
+  if (skipWithoutTransactions(t)) return;
   const suffix = unique();
   const department = await Department.create({ name: `Historial ${suffix}`, pricing: { method: 'markup', rate: 0.3, taxes: [] } });
   const product = await Product.create({ name: 'Producto histórico', unit: 'pieza', departmentId: department._id });
