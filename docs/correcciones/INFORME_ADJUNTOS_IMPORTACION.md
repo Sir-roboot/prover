@@ -1,14 +1,14 @@
 # Informe de corrección: adjuntos e importación asistida
 
-Worktree: `.prover_correcciones_deepseek2` (rama `correcciones-e2-deepseek2`). Los cambios de esta corrección se consolidan en un commit local de esta rama aislada; no se hizo push ni despliegue. No se modificaron otros worktrees, configuraciones de Cline ni credenciales. Los datos de prueba se generaron localmente y las bases de prueba se eliminaron al terminar.
+Worktree original: `.prover_correcciones_deepseek2` (rama `correcciones-e2-deepseek2`); esta versión se integra en la rama aislada `integracion-e2-local`. Los cambios se consolidan en commits locales de esa rama; no se hizo push ni despliegue. No se modificaron otros worktrees, configuraciones de Cline ni credenciales. Los datos de prueba se generaron localmente y las bases de prueba se eliminaron al terminar.
 
-> **Actualización de integración:** la versión actual de esta rama ya guarda ofertas reales en MongoDB tras la confirmación humana, con fecha de carga registrada por el servidor, revisión con token seguro y transacción atómica. Consulta `docs/IMPORTACION_PERSISTENCIA.md`. Las secciones que describen “sin persistencia” o fecha digitada se conservan como historial del avance anterior.
+> **Actualización de integración:** la versión actual de esta rama ya guarda ofertas reales en MongoDB tras la confirmación humana, con fecha de carga registrada por el servidor, revisión con token seguro y transacción atómica. Consulta `docs/IMPORTACION_PERSISTENCIA.md`. Las secciones que describen “sin persistencia” o fecha digitada se conservan como historial del avance anterior. Esta entrega es **solo backend**: se retiró la página HTML/CSS/JS de revisión y su ruta `GET /api/imports/review`; el borrador editable se entrega como JSON y se editará en un frontend posterior.
 
 ## 1. Alcance entregado
 
 1. **Módulo de adjuntos** (`src/attachments/`): validación del ID antes de escribir, inspección del contenido real, límite de 5 MB, reemplazo con limpieza segura y descarga protegida.
 2. **Módulo de importación** (`src/imports/`): lectura local de CSV, XLSX, PDF de texto, PDF escaneado e imágenes; borrador editable; confirmación humana; revisión con fecha real del servidor; persistencia atómica de ofertas y creación explícita de productos.
-3. **Vista de revisión** en `GET /api/imports/review` (HTML/CSS/JS autocontenido, sin frameworks ni recursos externos).
+3. **Revisión editable como JSON** en `POST /api/imports/inspect` y `POST /api/imports/confirm`. Esta entrega es solo de backend: la página HTML/CSS/JS de revisión se retiró junto con su ruta `GET /api/imports/review`; la edición de datos se hará en un frontend posterior.
 4. **Pruebas** con archivos reales generados con ExcelJS, pdf-lib, @napi-rs/canvas y Tesseract real, incluida la confirmación contra MongoDB réplica.
 5. **Documentación** de integración, dependencias, pruebas, fallos encontrados y limitaciones.
 
@@ -85,7 +85,8 @@ No hay autenticación ni aislamiento por empresa. `uploads/` es privado y está 
 | `POST /api/imports/confirm` | Recibe `revisionId`, `requestId`, `confirmedByHuman` y `rows`; recupera la fecha almacenada y guarda las ofertas en una transacción. Rechaza fechas enviadas por el navegador. |
 | `GET /api/imports/capabilities` | Formatos, límites, dependencias de parser, disponibilidad de OCR y aviso de que la persistencia es atómica. |
 | `POST /api/imports/ocr-check` | Autoprueba de OCR real sobre una imagen generada localmente. |
-| `GET /api/imports/review` | Página de revisión editable con selectores de catálogo, confirmación atómica y fecha de carga de solo lectura. |
+
+No existe ruta HTML de revisión en esta rama: el borrador editable viaja como JSON y lo consume un frontend posterior.
 
 `inspect` acepta `?ocr=off` para desactivar OCR y dejar la captura manual. El MIME declarado se informa como `declaredMime`, pero el tipo se decide por bytes reales.
 
@@ -114,10 +115,10 @@ Si en otro entorno faltan los paquetes de datos, `ocrInstallation()` informa `av
 
 ### Revisión editable y confirmación
 
-`draft.rows` parte con `include: false`, `product: null`, `supplierId: ''` y `quantity/unitCost/deliveryDays: null`. No se adivina el significado de las columnas ni se copian precios del archivo a campos confirmados. La página `GET /api/imports/review` permite:
+`draft.rows` parte con `include: false`, `product: null`, `supplierId: ''` y `quantity/unitCost/deliveryDays: null`. No se adivina el significado de las columnas ni se copian precios del archivo a campos confirmados. El contrato JSON permite a un cliente posterior:
 
-1. Subir y analizar el archivo.
-2. Ver resumen, OCR aplicado, warnings y limitaciones.
+1. Analizar el archivo con `POST /api/imports/inspect`.
+2. Leer el resumen, OCR aplicado, warnings y limitaciones.
 3. Editar cada fila: proveedor, producto existente o nuevo, unidad, departamento, cantidad, costo, entrega, pago, canal, cargo extra y nota.
 4. Marcar las filas confirmadas y enviar `POST /api/imports/confirm`.
 
@@ -159,19 +160,20 @@ Comando principal:
 node tests/run-tests.cjs
 ```
 
-Resultado final de esta rama: **121 pruebas, 121 aprobadas, 0 fallidas, 0 omitidas** (≈61 s) con `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`. Incluye precios, historial, ciclo de cotización, validación, adjuntos, importación y OCR real.
+Resultado final de esta rama integrada: **137 pruebas, 137 aprobadas, 0 fallidas, 0 omitidas** (≈50 s) con `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`. Incluye precios, historial, ciclo de cotización, validación, adjuntos, importación, OCR real, compra parcial, cierre/reapertura por borrador y el flujo de extremo a extremo.
 
 - `tests/attachments.test.ts` (19): IDs inválidos, cinco tipos válidos, contenido falso, archivos corruptos, exceso de 5 MB, MIME no permitido, extensión inconsistente, cotización inexistente, fallo de MongoDB, fallo de limpieza nueva, reemplazo exitoso, fallo de limpieza anterior, adjunto compartido, actualización condicional que devuelve null, dos reemplazos simultáneos con compare-and-set, limpieza compensatoria del perdedor, fallo de esa limpieza sin ocultar el 409, descarga, path traversal y respuestas 404.
 - `tests/attachmentsConcurrency.test.ts` (1): carrera real contra MongoDB réplica aislada.
-- `tests/imports.test.ts` (28): CSV con coma/punto y coma/Windows-1252/columnas inconsistentes; XLSX real y corrupto; PDF de texto con tabla y sin tabla; PDF dañado; PDF escaneado e imagen con OCR desactivado; `.xls`, binario, vacío y >5 MB; borrador editable; validación de fecha del servidor; agrupación y totales; filas omitidas; fila inválida que no se omite en silencio; duplicados; producto nuevo pendiente solo con `create: true`; historial; endpoints de capacidades, revisión, inspect, confirm, 400/404 y rechazo de fecha del navegador.
+- `tests/imports.test.ts` (27): CSV con coma/punto y coma/Windows-1252/columnas inconsistentes; XLSX real y corrupto; PDF de texto con tabla y sin tabla; PDF dañado; PDF escaneado e imagen con OCR desactivado; `.xls`, binario, vacío y >5 MB; borrador editable; validación de fecha del servidor; agrupación y totales; filas omitidas; fila inválida que no se omite en silencio; duplicados; producto nuevo pendiente solo con `create: true`; historial; endpoints de capacidades, inspect, confirm, 400/404 y rechazo de fecha del navegador.
 - `tests/importsOcr.test.ts` (6): instalación, autoprueba, PNG, JPEG, PDF escaneado y endpoint `/ocr-check`, todos con OCR real.
 - `tests/importsFlow.test.ts` (10): CSV, XLSX, PDF de texto y OCR real de extremo a extremo; revisión editable y omisiones; creación explícita de producto; cargas fuera de orden; duplicados; atomicidad; carrera con el cierre; referencias inexistentes 404.
+- `tests/backendE2E.test.ts` (3): flujo completo por HTTP (CSV/XLSX/PDF/OCR -> edición JSON -> confirmación transaccional -> precios vigentes -> selección parcial entre proveedores -> avisos que sobreviven al cambio de cantidad -> confirmación del precio sin cambiar de proveedor -> cierre con cargos separados -> pedidos -> reapertura); errores 400/404/409, omisiones, empate y dos confirmaciones simultáneas de la misma revisión; reemplazos simultáneos de adjuntos sobre una oferta importada.
 
-Solo archivos/importación/OCR: **64 pruebas, 64 aprobadas, 0 fallidas, 0 omitidas** (19 + 1 + 28 + 6 + 10).
+Solo archivos/importación/OCR y su integración: **66 pruebas, 66 aprobadas, 0 fallidas, 0 omitidas** (19 + 1 + 27 + 6 + 10 + 3). El resto de la suite cubre precios, compras parciales, borrador, comparación y validaciones integradas.
 
-También se ejecutó `node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit` sin errores y se compiló con `tsc`. Sobre `dist/` se verificaron `capabilities`, la página de revisión, `inspect` con CSV real y PDF real (`pdf-text`), y la autoprueba de OCR compilada (`PROVER OCR 123`, confianza 93).
+También se ejecutó `node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit` sin errores y se compiló con `tsc`. Sobre `dist/` se verificaron `capabilities` (200, 5 formatos, `persistence: true`) y que `GET /api/imports/review` ya no existe (404, sin HTML de revisión). La inspección real por formato y el OCR se ejercitan en `tests/imports.test.ts`, `tests/importsFlow.test.ts`, `tests/importsOcr.test.ts` y `tests/backendE2E.test.ts` sobre `src/`.
 
-### Evidencia de OCR real (capturada de la ejecución)
+### Evidencia de OCR real (capturada de la ejecución original; la suite integrada vuelve a ejecutar OCR real)
 
 ```json
 {"matched":true,"text":"PROVER OCR 123","confidence":93,"durationMs":1039,"languages":["spa","eng"]}
@@ -216,13 +218,13 @@ Estos fallos se registran aquí; no se ocultaron ni se marcaron como aprobados s
 - **OCR**: solo PDF escaneado hasta 3 páginas; español e inglés; manuscritos, sellos, tablas complejas y escaneos de baja calidad pueden producir errores. La confianza se informa, pero no garantiza exactitud; la revisión humana es obligatoria.
 - **Imágenes**: validación estructural de cabecera/dimensiones; no se decodifican todos los píxeles.
 - **Concurrencia de adjuntos**: el compare-and-set evita que dos reemplazos dejen sin referencia al ganador. El perdedor responde 409 y limpia su archivo. Si el cliente necesita imponer su archivo, debe reintentar. La limpieza del anterior y del nuevo perdedor es best-effort: `cleanup-failed` o un fallo de limpieza compensatoria puede dejar un archivo para revisión manual.
-- **Vista de revisión**: página HTML/CSS/JS sin frameworks, con selectores de proveedor/producto/departamento y solicitud. No incluye autenticación ni internacionalización.
+- **Sin interfaz web**: esta rama es solo de backend; no hay página HTML/CSS/JS ni enlaces de navegación. El borrador editable se entrega como JSON para un frontend posterior, que deberá aplicar autenticación e internacionalización.
 - **Rendimiento**: el primer OCR inicializa ≈19 MB de datos; el rasterizado y OCR de PDFs grandes pueden tardar. Los límites acotan el costo.
 
 ## 9. Integración pendiente recomendada
 
 1. Montar los routers (ya incluido) y proteger todo con autenticación/autorización.
-2. Integrar la corrección de compra parcial y cierre por borrador que prepara el otro modelo; esta rama solo registra ofertas y no cierra solicitudes.
+2. Construir el frontend posterior sobre el contrato JSON de `inspect`/`confirm`; no se incluye interfaz en esta rama. El flujo de compra parcial y el cierre por borrador ya están integrados en `src/purchaseFlowService.ts`.
 3. Añadir respaldo/limpieza periódica de `uploads/` y servir los adjuntos fuera de estáticos públicos.
 4. Monitorear `previousCleanup: cleanup-failed` y los conflictos 409 de importación para detectar fallos operativos.
 5. Ampliar la observabilidad de revisiones (métricas de confirmadas, expiradas y fallidas) sin registrar tokens ni credenciales.
@@ -230,10 +232,10 @@ Estos fallos se registran aquí; no se ocultaron ni se marcaron como aprobados s
 ## 10. Archivos principales
 
 - `src/attachments/index.ts`, `storage.ts`, `validation.ts`
-- `src/imports/detect.ts`, `csv.ts`, `xlsx.ts`, `pdf.ts`, `image.ts`, `ocr.ts`, `extract.ts`, `review.ts`, `router.ts`, `reviewPage.ts`, `reviewScript.ts`, `reviewStyles.ts`
+- `src/imports/detect.ts`, `csv.ts`, `xlsx.ts`, `pdf.ts`, `image.ts`, `ocr.ts`, `extract.ts`, `review.ts`, `persistence.ts`, `router.ts`
 - `src/app.ts` (solo imports y dos mounts)
 - `src/server.ts` (escucha solo en `127.0.0.1` mientras no haya autenticación)
-- `tests/attachments.test.ts`, `tests/attachmentsConcurrency.test.ts`, `tests/imports.test.ts`, `tests/importsOcr.test.ts`, `tests/helpers/files.ts`
+- `tests/attachments.test.ts`, `tests/attachmentsConcurrency.test.ts`, `tests/imports.test.ts`, `tests/importsOcr.test.ts`, `tests/importsFlow.test.ts`, `tests/backendE2E.test.ts`, `tests/helpers/files.ts`
 - `package.json`, `package-lock.json`
 - `README.md`, este informe
 

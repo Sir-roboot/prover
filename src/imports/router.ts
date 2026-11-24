@@ -1,12 +1,12 @@
 // Rutas independientes de importación. Montar en /api/imports.
-// No implementa autenticación ni persiste ofertas, productos o adjuntos.
+// Solo backend: entrega el borrador editable como JSON y no sirve interfaz web.
+// No implementa autenticación ni persiste adjuntos.
 
 import express, { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { extractOfferFile, MAX_IMPORT_BYTES } from './extract';
-import { editableDraft, ImportReviewError } from './review';
+import { editableDraft } from './review';
 import { ocrInstallation, selfTestOcr, OcrError } from './ocr';
-import { reviewPageHtml } from './reviewPage';
 import {
   completeImportRevision,
   confirmImportRevision,
@@ -19,7 +19,6 @@ import {
 export type ImportsRouterOptions = {
   maxBytes?: number;
   ocr?: 'auto' | 'off';
-  includeReviewPage?: boolean;
   /** Solo para pruebas: permite pausar la confirmación y simular una carrera. */
   confirmationHooks?: ImportConfirmationHooks;
 };
@@ -127,12 +126,6 @@ export function createImportsRouter(options: ImportsRouterOptions = {}) {
       throw mapImportPersistenceError(error as Error & { status?: number; name?: string; code?: number });
     }
   }));
-
-  if (options.includeReviewPage !== false) {
-    router.get('/review', (_req, res) => {
-      res.type('html').send(reviewPageHtml());
-    });
-  }
 
   router.use((error: Error & { status?: number; name?: string; code?: string | number; type?: string }, _req: Request, res: Response, _next: NextFunction) => {
     let status = error.status ?? (error.name === 'MulterError' || error.name === 'ValidationError' || error.name === 'CastError'

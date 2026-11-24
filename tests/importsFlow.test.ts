@@ -466,9 +466,11 @@ test('atomicidad: si una oferta falla, no se guarda ninguna y la revisión queda
 test('carrera con el cierre: una importación pausada no se guarda después de cerrar la solicitud', async t => {
   if (skip(t)) return;
   const { requestId, product, supplier } = await seed({ quantity: 10 });
+  // La selección legacy ahora exige que la cotización cubra toda la solicitud;
+  // el baseline debe ser completo para que el cierre sea válido por esa vía.
   const baseline = await request(app).post(`/api/quote-requests/${requestId}/offers`).send({
     supplierId: supplier.id,
-    items: [{ productId: product.id, quantity: 5, unitCost: 10 }],
+    items: [{ productId: product.id, quantity: 10, unitCost: 10 }],
     extraCharges: 0,
     deliveryDays: 1,
     paymentTerms: 'Contado',

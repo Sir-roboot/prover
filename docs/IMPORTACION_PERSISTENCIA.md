@@ -47,15 +47,17 @@ Cuerpo:
 - `revisionId` se busca por hash. Token inválido: 400; inexistente: 404; confirmado, en proceso, fallido o expirado: 409.
 - La confirmación ocurre una sola vez por revisión mediante compare-and-set (`pending → confirming → confirmed`).
 
-## 2. Revisión editable
+## 2. Revisión editable (JSON, solo backend)
 
-La página `GET /api/imports/review` es HTML/CSS/JS sin frameworks. Carga `GET /api/suppliers`, `GET /api/products`, `GET /api/departments` y `GET /api/quote-requests` y ofrece selectores para:
+`POST /api/imports/inspect` devuelve `draft.rows` como JSON. Cada fila parte con `include: false`, `product: null`, `supplierId: ''` y `quantity/unitCost/deliveryDays: null`. El consumidor edita esas filas y las envía a `POST /api/imports/confirm`; esta rama no sirve HTML/CSS/JS ni enlaces de navegación. La revisión y edición de datos se hará en un frontend posterior que use este contrato.
 
-- proveedor existente;
-- producto existente;
-- producto nuevo con nombre, unidad y departamento existente;
-- casilla explícita **Crear producto**;
-- cantidad, costo, días de entrega, pago, canal, cargos y nota.
+Los campos aceptados por fila son:
+
+- proveedor existente (`supplierId`);
+- producto existente (`product: { kind: "existing", productId }`);
+- producto nuevo (`product: { kind: "new", name, unit, departmentId, create }`) con departamento existente;
+- `create: true` explícito para autorizar la creación del producto nuevo;
+- cantidad, costo unitario, días de entrega, pago, canal, cargos y nota.
 
 No se infiere el significado de las columnas ni se copian precios del archivo a la oferta. Si una fila está incluida y le faltan datos, responde 400 (no se omite en silencio). Se omiten explícitamente las filas con `include: false` y los productos nuevos con `create: false`, y se devuelven en `omitted`.
 
@@ -90,7 +92,7 @@ Por eso, si se carga A (10:00), luego B (10:05), y se confirman B y después A, 
 
 - No hay autenticación ni aislamiento multiempresa. El servidor escucha en `127.0.0.1` por defecto y no debe exponerse abierto.
 - Las revisiones pendientes expiran por TTL en 24 h; las confirmadas se conservan 30 días para auditoría. El TTL lo aplica MongoDB en segundo plano, no es una garantía exacta al milisegundo.
-- No se implementó compra parcial ni cierre por borrador en esta rama; las correcciones de A para ese flujo se integrarán después. La importación solo registra ofertas.
+- No se sirve interfaz web: esta entrega es solo de backend. El borrador editable se entrega como JSON y un frontend posterior hará la captura y edición. La compra parcial, la última oferta vigente por proveedor/producto, la confirmación del cambio de precio y el cierre/reapertura por borrador viven en el flujo de pedidos (`src/purchaseFlowService.ts`); la importación solo registra ofertas y no cierra ni reabre solicitudes.
 - La creación de productos no asigna una regla de precios propia: usa la del departamento elegido. Si el producto ya existe con el mismo nombre, unidad y departamento, responde 409 para evitar duplicados.
 - El OCR sigue siendo local y real. No se simula reconocimiento.
 - No se probó con archivos de producción ni datos reales.
@@ -110,4 +112,4 @@ Ver `tests/importsFlow.test.ts`. Cubre, contra MongoDB réplica aislado:
 9. Carrera con el cierre: una importación pausada no se guarda después del cierre.
 10. Referencias válidas inexistentes: 404 sin escrituras y revisión reutilizable.
 
-Los hashes de los commits y el resultado exacto de la ejecución se registran en el mensaje final de la tarea.
+`tests/backendE2E.test.ts` recorre además la integración completa por HTTP: CSV/XLSX/PDF/OCR inspeccionados y confirmados, edición JSON, precios vigentes, selección parcial entre proveedores, avisos que sobreviven al cambio de cantidad, confirmación del precio sin cambiar de proveedor, cierre con cargos separados, pedidos, reapertura, errores 400/404/409, omisiones, empate y reemplazos simultáneos de adjuntos con compare-and-set. Los hashes de los commits, el total de pruebas y el resultado exacto se registran en el mensaje final de la tarea.

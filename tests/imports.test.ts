@@ -311,21 +311,6 @@ test('router: capacidades y disponibilidad real de OCR sin exponer secretos', as
   assert.deepEqual(response.body.ocr.languages, ['spa', 'eng']);
 });
 
-test('router: sirve la vista de revisión editable', async () => {
-  const app = buildImportApp();
-  const response = await request(app).get('/api/imports/review');
-  assert.equal(response.status, 200);
-  assert.match(response.headers['content-type'] ?? '', /text\/html/);
-  assert.match(response.text, /Revisión editable/);
-  assert.match(response.text, /Confirmar y guardar ofertas/);
-  assert.match(response.text, /no se guardan ofertas/i);
-  assert.match(response.text, /fecha real de carga/i);
-  assert.match(response.text, /Proveedor existente/);
-  assert.match(response.text, /Crear producto/);
-  assert.match(response.text, /revisionId: state.revisionId/);
-  assert.doesNotMatch(response.text, /type="datetime-local"/);
-});
-
 test('router: inspecciona un archivo real, registra revisión y devuelve borrador editable', async t => {
   if (skipWithoutDb(t)) return;
   const app = buildImportApp();
