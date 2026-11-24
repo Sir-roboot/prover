@@ -24,8 +24,10 @@ test('una partida vacía de cotización responde 400 sin error interno', async t
 test('rechaza identificadores numéricos y JSON malformado sin exponer errores internos', async () => {
   const numericId = await request(app).post('/api/products').send({ departmentId: 6 });
   const malformed = await request(app).post('/api/suppliers').set('Content-Type', 'application/json').send('{');
-  assert.equal(numericId.status, 404);
-  assert.deepEqual(numericId.body, { error: 'Departamento no encontrado' });
+  // Un ID de departamento con formato inválido es 400; solo una referencia
+  // válida inexistente es 404.
+  assert.equal(numericId.status, 400);
+  assert.deepEqual(numericId.body, { error: 'ID de departamento inválido' });
   assert.equal(malformed.status, 400);
   assert.deepEqual(malformed.body, { error: 'JSON inválido' });
 });

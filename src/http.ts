@@ -20,7 +20,27 @@ export const requireBody = (body: unknown) => {
 export const allowed = (body: Record<string, unknown>, keys: string[]) =>
   Object.fromEntries(Object.entries(body).filter(([key]) => keys.includes(key)));
 
-type HandledError = Error & { status?: number; code?: number; name?: string; type?: string };
+type HandledError = Error & {
+  status?: number;
+  code?: number;
+  name?: string;
+  type?: string;
+  keyPattern?: Record<string, unknown>;
+  keyValue?: Record<string, unknown>;
+};
+
+/**
+ * Los errores de índice único de MongoDB incluyen el nombre de la colección,
+ * del índice y los valores duplicados. Ninguno de esos detalles debe llegar al
+ * cliente. Solo se traducen las restricciones conocidas; el resto queda como
+ * un conflicto genérico.
+ */
+const duplicateKeyMessage = (error: HandledError) => {
+  const key = Object.keys(error.keyPattern ?? error.keyValue ?? {})[0];
+  if (key === 'name') return 'Ya existe un departamento con ese nombre';
+  if (key === 'requestId') return 'Ya existe un borrador para esta solicitud';
+  return 'El registro ya existe';
+};
 
 /**
  * Traduce errores de Mongoose/Express a la misma forma de respuesta en toda la API.
@@ -32,11 +52,13 @@ export const errorHandler = (error: HandledError, _req: Request, res: Response, 
     : error.code === 11000 ? 409 : 500);
   const message = status === 500
     ? 'Error interno del servidor'
-    : error.name === 'CastError'
-      ? 'Dato o ID inválido'
-      : error.type === 'entity.parse.failed'
-        ? 'JSON inválido'
-        : error.message;
+    : error.code === 11000
+      ? duplicateKeyMessage(error)
+      : error.name === 'CastError'
+        ? 'Dato o ID inválido'
+        : error.type === 'entity.parse.failed'
+          ? 'JSON inválido'
+          : error.message;
   res.status(status).json({ error: message });
 
 };

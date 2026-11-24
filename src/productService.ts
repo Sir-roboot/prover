@@ -5,7 +5,10 @@ import { httpError, validId } from './http';
 export const productFields = ['name', 'unit', 'departmentId', 'pricing'];
 
 const assertDepartment = async (departmentId: unknown) => {
-  if (!validId(departmentId) || !await Department.exists({ _id: departmentId })) {
+  // Un ID mal formado es un error de la petición (400). Solo una referencia
+  // válida que no existe es 404.
+  if (!validId(departmentId)) throw httpError(400, 'ID de departamento inválido');
+  if (!await Department.exists({ _id: departmentId })) {
     throw httpError(404, 'Departamento no encontrado');
   }
 };

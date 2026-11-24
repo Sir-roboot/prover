@@ -1,5 +1,6 @@
 import express, { NextFunction, Request, Response } from 'express';
 import mongoose from 'mongoose';
+import { errorHandler } from './http';
 import { Product, Quote } from './models';
 import { quoteLoadDate, TimedQuote } from './offerFreshness';
 
@@ -84,9 +85,8 @@ router.get('/:id/quote-history', asyncRoute(async (req, res) => {
   });
 }));
 
-router.use((error: Error & { status?: number; code?: number; name?: string }, _req: Request, res: Response, _next: NextFunction) => {
-  const status = error.status ?? (error.name === 'ValidationError' || error.name === 'CastError' ? 400 : error.code === 11000 ? 409 : 500);
-  res.status(status).json({ error: status === 500 ? 'Error interno del servidor' : error.message });
-});
+// Mismo manejador que el resto de la API: además de conservar los estados
+// existentes, evita que un E11000 exponga el índice o los valores duplicados.
+router.use(errorHandler);
 
 export default router;
