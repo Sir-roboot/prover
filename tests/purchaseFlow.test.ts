@@ -375,8 +375,11 @@ test('no cierra sin selección, responde conflicto claro y no crea pedidos', asy
 test('rechaza excesos de cantidad solicitada u ofrecida al guardar y cerrar', async t => {
   if (skipWithoutReplica(t)) return;
   const { quoteRequest, first, second, firstSupplier } = await seedScenario(10, 5);
-  const fullOffer = await createOffer(quoteRequest.id, offerBody(firstSupplier.id, [{ productId: first.id, quantity: 10, unitCost: 100 }]));
+  // La oferta corta se carga primero para que la oferta completa de 10 sea la
+  // vigente del mismo proveedor y producto; así las pruebas de exceso no se
+  // confunden con el aviso legítimo de una oferta histórica.
   const shortOffer = await createOffer(quoteRequest.id, offerBody(firstSupplier.id, [{ productId: first.id, quantity: 5, unitCost: 95 }]));
+  const fullOffer = await createOffer(quoteRequest.id, offerBody(firstSupplier.id, [{ productId: first.id, quantity: 10, unitCost: 100 }]));
   const secondOffer = await createOffer(quoteRequest.id, offerBody(firstSupplier.id, [{ productId: second.id, quantity: 5, unitCost: 20 }]));
   assert.equal(fullOffer.status, 201, fullOffer.text);
   assert.equal(shortOffer.status, 201, shortOffer.text);

@@ -82,6 +82,209 @@ const quoteItemFor = (quote: QuoteLike | undefined, productId: unknown) =>
 
 const asTimedQuote = (quote: QuoteLike) => quote as unknown as TimedQuote;
 
+const lowerId = (value: unknown) => idOf(value).toLowerCase();
+
+type SelectionFreshnessConflict = {
+  reason: 'superseded' | 'offer-missing' | 'supplier-changed';
+  productId: string;
+  selectedQuoteId: string;
+  supplierId: string;
+  quantity: number;
+  selectedLoadDate: string | null;
+  currentQuoteId: string | null;
+  currentLoadDate: string | null;
+  currentCoversQuantity: boolean | null;
+};
+
+/**
+ * Comprueba que cada línea seleccionada apunte a la última oferta cargada del
+ * MISMO proveedor y producto. La comparación usa la fecha confiable de carga
+ * (`priceUploadedAt` o, en ofertas manuales, `createdAt`), nunca el momento de
+ * la confirmación. No cambia proveedor ni selecciona otra oferta por sí sola.
+ *
+ * La cantidad ofrecida de la propia oferta se valida aparte: así se conserva el
+ * mensaje existente de "excede la cantidad ofrecida" y no se confunde con una
+ * oferta histórica.
+ */
+const assessSelectionFreshness = (selections: SelectionLike[], quotes: QuoteLike[]) => {
+  const index = buildCurrentOfferIndex(quotes.map(asTimedQuote));
+  const byId = new Map(quotes.map(quote => [lowerId(quote._id), quote]));
+  const conflicts: SelectionFreshnessConflict[] = [];
+  for (const selection of selections) {
+    const productId = idOf(selection.productId);
+    const selectedQuoteId = idOf(selection.quoteId);
+    const base = {
+      productId,
+      selectedQuoteId,
+      supplierId: idOf(selection.supplierId),
+      quantity: selection.quantity,
+    };
+    const quote = byId.get(lowerId(selection.quoteId));
+    if (!quote) {
+      conflicts.push({
+        ...base,
+        reason: 'offer-missing',
+        selectedLoadDate: null,
+        currentQuoteId: null,
+        currentLoadDate: null,
+        currentCoversQuantity: null,
+      });
+      continue;
+    }
+    const selectedLoadDate = loadDateIso(priceLoadDateOf(quote));
+    if (!quoteItemFor(quote, selection.productId)) {
+      conflicts.push({
+        ...base,
+        reason: 'offer-missing',
+        selectedLoadDate,
+        currentQuoteId: null,
+        currentLoadDate: null,
+        currentCoversQuantity: null,
+      });
+      continue;
+    }
+    if (referenceId(quote.supplierId) !== referenceId(selection.supplierId)) {
+      conflicts.push({
+        ...base,
+        reason: 'supplier-changed',
+        selectedLoadDate,
+        currentQuoteId: null,
+        currentLoadDate: null,
+        currentCoversQuantity: null,
+      });
+      continue;
+    }
+    const winner = index.winnerFor(quote.supplierId, selection.productId) as unknown as QuoteLike | undefined;
+    const currentQuoteId = winner ? idOf(winner._id) : null;
+    if (currentQuoteId && currentQuoteId.toLowerCase() !== selectedQuoteId.toLowerCase()) {
+      const currentItem = quoteItemFor(winner, selection.productId);
+      conflicts.push({
+        ...base,
+        reason: 'superseded',
+        selectedLoadDate,
+        currentQuoteId,
+        currentLoadDate: loadDateIso(priceLoadDateOf(winner!)),
+        currentCoversQuantity: currentItem ? currentItem.quantity + 1e-9 >= selection.quantity : false,
+      });
+    }
+  }
+  return { index, byId, conflicts };
+};
+
+const freshnessConflictMessage = (conflict: SelectionFreshnessConflict) => {
+  switch (conflict.reason) {
+    case 'offer-missing':
+      return `La oferta seleccionada para el producto ${conflict.productId} ya no existe o no incluye esa partida; vuelve a consultar y selecciona una oferta vigente.`;
+    case 'supplier-changed':
+      return `La oferta seleccionada para el producto ${conflict.productId} cambió de proveedor; vuelve a seleccionar sin cambio automático.`;
+    case 'superseded':
+      if (conflict.currentCoversQuantity === false) {
+        return `La oferta vigente del producto ${conflict.productId} ya no cubre la cantidad seleccionada; ajusta la cantidad o elige otra oferta y confirma explícitamente antes de cerrar.`;
+      }
+      return `La selección del producto ${conflict.productId} usa una oferta histórica (${conflict.selectedQuoteId}); la última oferta cargada es ${conflict.currentQuoteId}. Actualiza y confirma el precio vigente antes de cerrar.`;
+    default:
+      return 'La selección contiene una oferta no vigente; vuelve a consultar el borrador.';
+  }
+};
+
+type NotificationLike = Record<string, unknown> & {
+  id?: unknown;
+  kind?: string;
+  productId: unknown;
+  selectedQuoteId: unknown;
+  newQuoteId?: unknown;
+  newSupplierId?: unknown;
+  quantity?: number;
+  previousUnitPrice?: number;
+  newUnitPrice?: number;
+  createdAt?: Date | null;
+  acknowledgedAt?: Date;
+};
+
+const notificationKey = (notification: { productId: unknown; selectedQuoteId: unknown }) =>
+  `${lowerId(notification.productId)}:${lowerId(notification.selectedQuoteId)}`;
+
+/**
+ * Conserva el historial de avisos ya confirmados y mantiene accionables los
+ * avisos pendientes de una línea que sigue seleccionada. Si cambió la cantidad,
+ * el aviso se actualiza en lugar de desaparecer. Si la oferta que lo originó
+ * dejó de ser la vigente, el aviso apunta a la última oferta cargada. Los
+ * avisos de otro proveedor se conservan como informativos y nunca sustituyen la
+ * selección.
+ */
+const reconcileNotifications = (
+  existing: NotificationLike[],
+  selections: SelectionLike[],
+  quotes: QuoteLike[],
+  conflicts: SelectionFreshnessConflict[],
+  now: Date,
+) => {
+  const conflictByKey = new Map(conflicts.map(conflict => [
+    `${lowerId(conflict.productId)}:${lowerId(conflict.selectedQuoteId)}`,
+    conflict,
+  ]));
+  const quotesById = new Map(quotes.map(quote => [lowerId(quote._id), quote]));
+  const selectionFor = (notification: NotificationLike) => selections.find(selection =>
+    lowerId(selection.productId) === lowerId(notification.productId)
+    && lowerId(selection.quoteId) === lowerId(notification.selectedQuoteId));
+  const kept: NotificationLike[] = [];
+  const pendingKeys = new Set<string>();
+
+  for (const notification of existing) {
+    if (notification.acknowledgedAt) {
+      kept.push({ ...notification });
+      continue;
+    }
+    const selection = selectionFor(notification);
+    if (!selection) continue;
+    if (notification.kind !== 'same-supplier') {
+      kept.push({ ...notification, quantity: selection.quantity });
+      continue;
+    }
+    const conflict = conflictByKey.get(notificationKey(notification));
+    if (!conflict) continue; // La oferta seleccionada ya es la vigente.
+    const winner = conflict.currentQuoteId ? quotesById.get(lowerId(conflict.currentQuoteId)) : undefined;
+    const winnerItem = winner ? quoteItemFor(winner, selection.productId) : undefined;
+    const priced = winnerItem ? priceQuoteItem(winnerItem, selection.quantity) : null;
+    kept.push({
+      ...notification,
+      quantity: selection.quantity,
+      previousUnitPrice: selection.unitPrice,
+      ...(winner ? { newQuoteId: winner._id, newSupplierId: winner.supplierId } : {}),
+      ...(priced ? { newUnitPrice: priced.effectiveUnitPrice } : {}),
+      ...(winner && priceLoadDateOf(winner) ? { createdAt: priceLoadDateOf(winner) } : {}),
+    });
+    pendingKeys.add(notificationKey(notification));
+  }
+
+  for (const conflict of conflicts) {
+    const key = `${lowerId(conflict.productId)}:${lowerId(conflict.selectedQuoteId)}`;
+    if (pendingKeys.has(key) || !conflict.currentQuoteId) continue;
+    const selection = selections.find(candidate =>
+      lowerId(candidate.productId) === lowerId(conflict.productId)
+      && lowerId(candidate.quoteId) === lowerId(conflict.selectedQuoteId));
+    const winner = quotesById.get(lowerId(conflict.currentQuoteId));
+    const winnerItem = selection && winner ? quoteItemFor(winner, selection.productId) : undefined;
+    if (!selection || !winner || !winnerItem) continue;
+    const priced = priceQuoteItem(winnerItem, selection.quantity);
+    kept.push({
+      id: new mongoose.Types.ObjectId(),
+      kind: 'same-supplier',
+      productId: selection.productId,
+      selectedQuoteId: selection.quoteId,
+      newQuoteId: winner._id,
+      newSupplierId: winner.supplierId,
+      quantity: selection.quantity,
+      previousUnitPrice: selection.unitPrice,
+      newUnitPrice: priced.effectiveUnitPrice,
+      createdAt: priceLoadDateOf(winner) ?? now,
+    });
+    pendingKeys.add(key);
+  }
+
+  return kept;
+};
+
 /** La fecha de carga del archivo manda; `createdAt` solo respalda ofertas manuales. */
 const priceLoadDateOf = (quote: QuoteLike) => quoteLoadDate(asTimedQuote(quote));
 
@@ -271,6 +474,7 @@ export const getDraftView = async (requestId: string) => {
   const quotesById = new Map((quotes as unknown as QuoteLike[]).map(quote => [idOf(quote._id), quote]));
   const recentQuoteList = recentQuotes as unknown as QuoteLike[];
   const currentIndex = buildCurrentOfferIndex(recentQuoteList.map(asTimedQuote));
+  const freshness = assessSelectionFreshness(selections, recentQuoteList);
 
   const selectedByProduct = new Map<string, number>();
   for (const selection of selections) {
@@ -330,6 +534,11 @@ export const getDraftView = async (requestId: string) => {
   if (pendingNotifications.length) {
     blockingReasons.push(`Hay ${pendingNotifications.length} precio(s) reciente(s) pendientes de confirmar`);
   }
+  if (freshness.conflicts.length) {
+    blockingReasons.push(
+      `Hay ${freshness.conflicts.length} selección(es) con una oferta que ya no es la vigente; actualiza y confirma el precio antes de cerrar`,
+    );
+  }
   for (const allocation of allocations) {
     const label = allocation.product.name ?? allocation.product.id;
     if (allocation.exceeded) {
@@ -370,6 +579,9 @@ export const getDraftView = async (requestId: string) => {
     warnings,
     recentPrices,
     pendingNotifications,
+    // Selecciones que ya no apuntan a la última oferta cargada del mismo
+    // proveedor y producto. Es informativo para el cliente y bloquea el cierre.
+    staleSelections: freshness.conflicts,
     canClose: blockingReasons.length === 0,
     blockingReasons,
   };
@@ -451,24 +663,42 @@ export const saveDraft = async (requestId: string, input: DraftSelectionInput[])
     if (existing && existing.status !== 'draft') {
       throw httpError(409, 'El borrador está cerrado; usa POST /api/quote-requests/:id/draft/reopen');
     }
-    // Se conservan las notificaciones ya confirmadas (auditoría) y las pendientes
-    // cuya línea seleccionada no cambió. Una línea reemplazada deja obsoleta su notificación.
-    const keptNotifications = (existing?.notifications ?? []).filter(notification =>
-      Boolean(notification.acknowledgedAt) || selections.some(selection =>
-        String(selection.productId) === String(notification.productId)
-        && String(selection.quoteId) === String(notification.selectedQuoteId)
-        && sameQuantity(selection.quantity, notification.quantity)));
+
+    // Se leen todas las ofertas de los productos seleccionados dentro de la
+    // misma instantánea. Así el aviso no se puede perder al cambiar la cantidad:
+    // si la oferta elegida dejó de ser la vigente, se conserva o se refresca un
+    // aviso pendiente y el cierre queda bloqueado hasta una confirmación explícita.
+    const allQuotes = await Quote.find({
+      requestId: request._id,
+      'items.productId': { $in: selections.map(selection => selection.productId) },
+    }).session(session).lean() as unknown as QuoteLike[];
+    const freshness = assessSelectionFreshness(selections, allQuotes);
+    const notifications = reconcileNotifications(
+      (existing?.notifications ?? []) as unknown as NotificationLike[],
+      selections,
+      allQuotes,
+      freshness.conflicts,
+      now,
+    );
 
     const history = [
       ...(existing ? [] : [{ action: 'draft-created' as const, at: now, detail: 'Borrador de compra creado' }]),
-      { action: 'selection-updated' as const, at: now, detail: `${selections.length} partida(s) seleccionada(s)` },
+      {
+        action: 'selection-updated' as const,
+        at: now,
+        detail: `${selections.length} partida(s) seleccionada(s)${freshness.conflicts.length
+          ? `; ${freshness.conflicts.length} selección(es) usan una oferta no vigente y requieren confirmación`
+          : ''}`,
+      },
     ];
 
     // Misma escritura que serializa el alta de ofertas y el cierre: si la
     // solicitud se cerró mientras se preparaba el borrador, se aborta con 409.
+    // `purchaseMode` impide que la selección anterior cierre en paralelo y deje
+    // este borrador abierto sobre una solicitud ya cerrada.
     const requestWrite = await QuoteRequest.findOneAndUpdate(
-      { _id: request._id, status: 'open' },
-      { $inc: { offersRevision: 1 } },
+      { _id: request._id, status: 'open', purchaseMode: { $ne: 'legacy' } },
+      { $inc: { offersRevision: 1 }, $set: { purchaseMode: 'draft' } },
       { session, timestamps: false },
     );
     if (!requestWrite) throw httpError(409, 'La solicitud cambió; vuelve a consultarla');
@@ -477,7 +707,7 @@ export const saveDraft = async (requestId: string, input: DraftSelectionInput[])
       await PurchaseDraft.findOneAndUpdate(
         { requestId: request._id, status: 'draft' },
         {
-          $set: { selections, notifications: keptNotifications },
+          $set: { selections, notifications },
           $unset: { closedAt: 1 },
           $push: { history: { $each: history } },
         },
@@ -751,13 +981,16 @@ export const closeDraft = async (requestId: string) => {
       // Se permite seleccionar menos de lo solicitado: el cierre es parcial.
     }
 
-    const quoteIds = [...new Set(selections.map(selection => idOf(selection.quoteId)))];
-    const quotes = await Quote.find({ _id: { $in: quoteIds } }).session(session).lean() as unknown as QuoteLike[];
-    if (quotes.length !== quoteIds.length) throw httpError(409, 'Una cotización del borrador ya no existe');
-    const quotesById = new Map(quotes.map(quote => [idOf(quote._id), quote]));
+    // Se cargan todas las ofertas de la solicitud, no solo las seleccionadas:
+    // para saber si una línea es la vigente hay que comparar con las cargas
+    // posteriores del mismo proveedor y producto.
+    const quotes = await Quote.find({ requestId: request._id }).session(session).lean() as unknown as QuoteLike[];
+    const quotesById = new Map(quotes.map(quote => [lowerId(quote._id), quote]));
+    const missingQuotes = selections.some(selection => !quotesById.has(lowerId(selection.quoteId)));
+    if (missingQuotes) throw httpError(409, 'Una cotización del borrador ya no existe');
     const selectedByOffer = new Map<string, number>();
     for (const selection of selections) {
-      const quote = quotesById.get(idOf(selection.quoteId));
+      const quote = quotesById.get(lowerId(selection.quoteId));
       const item = quoteItemFor(quote, selection.productId);
       if (!quote || String(quote.requestId) !== String(request._id) || !item) {
         throw httpError(409, 'Una cotización del borrador ya no corresponde a la selección');
@@ -773,6 +1006,13 @@ export const closeDraft = async (requestId: string) => {
       if (selectedQuantity > offeredQuantity + 1e-9) {
         throw httpError(409, 'La cantidad seleccionada excede la cantidad ofrecida');
       }
+    }
+    // Aunque no quede ningún aviso pendiente, ninguna línea puede cerrarse con
+    // una oferta histórica. La verificación se repite aquí dentro de la
+    // transacción para que un guardado o una carga concurrente no la evada.
+    const freshness = assessSelectionFreshness(selections, quotes);
+    if (freshness.conflicts.length) {
+      throw httpError(409, freshnessConflictMessage(freshness.conflicts[0]));
     }
 
     const supplierIds = [...new Set(selections.map(selection => idOf(selection.supplierId)))];

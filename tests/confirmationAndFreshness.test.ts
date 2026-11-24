@@ -277,11 +277,26 @@ test('evita actualizar a una oferta que ya no cubre la cantidad y conserva la se
   assert.equal(confirmed.body.draft.selections[0].quote.id, original.body._id);
   assert.equal(confirmed.body.draft.selections[0].unitPrice, 100);
   assert.equal(confirmed.body.pendingNotifications.length, 0);
+  // Marcar el aviso como obsoleto no autoriza cerrar con la oferta histórica.
+  assert.equal(confirmed.body.staleSelections.length, 1);
+
+  const blocked = await closeDraft(requestId);
+  assert.equal(blocked.status, 409, blocked.text);
+  assert.match(blocked.body.error, /no cubre la cantidad|oferta histórica/);
+
+  // La salida explícita es ajustar la cantidad y elegir la oferta vigente del
+  // mismo proveedor; no hay cambio automático de proveedor ni de cantidad.
+  const corrected = await saveDraft(requestId, [
+    { productId: product.id, quoteId: shorter.body._id, quantity: 5 },
+  ]);
+  assert.equal(corrected.status, 200, corrected.text);
+  assert.equal(corrected.body.canClose, true, JSON.stringify(corrected.body.blockingReasons));
 
   const closed = await closeDraft(requestId);
   assert.equal(closed.status, 200, closed.text);
-  assert.equal(closed.body.orders[0].items[0].quoteId, original.body._id);
-  assert.equal(closed.body.orders[0].total, 1000);
+  assert.equal(closed.body.orders[0].items[0].quoteId, shorter.body._id);
+  assert.equal(closed.body.orders[0].items[0].quantity, 5);
+  assert.equal(closed.body.orders[0].total, 425);
 });
 
 test('usa la fecha real de carga aunque la confirmación llegue fuera de orden y separa históricas', async t => {
@@ -416,4 +431,127 @@ test('la confirmación concurrente con una oferta nueva no aplica un precio obso
     assert.equal(selection.unitPrice, 70);
   }
   assert.notEqual(selection.quote.id, original.body._id);
+});
+
+test('una oferta del mismo proveedor con el mismo precio exige confirmar la vigencia', async t => {
+  if (skipWithoutReplica(t)) return;
+  const { requestId, product, supplierA } = await seed(10);
+  const original = await createOffer(requestId, offerBody(supplierA.id, product.id, 10, { unitCost: 100 }));
+  assert.equal(original.status, 201, original.text);
+  assert.equal((await saveDraft(requestId, [
+    { productId: product.id, quoteId: original.body._id, quantity: 10 },
+  ])).status, 200);
+
+  const replacement = await createOffer(requestId, offerBody(supplierA.id, product.id, 10, { unitCost: 100 }));
+  assert.equal(replacement.status, 201, replacement.text);
+  const noticed = await getDraft(requestId);
+  assert.equal(noticed.body.pendingNotifications.length, 1);
+  assert.equal(noticed.body.pendingNotifications[0].kind, 'same-supplier');
+  assert.equal(noticed.body.pendingNotifications[0].newQuoteId, replacement.body._id);
+  assert.equal(noticed.body.canClose, false);
+
+  const blocked = await closeDraft(requestId);
+  assert.equal(blocked.status, 409, blocked.text);
+  const confirmed = await confirmPrices(requestId);
+  assert.equal(confirmed.status, 200, confirmed.text);
+  assert.equal(confirmed.body.updatedSelections, 1);
+  assert.equal(confirmed.body.draft.selections[0].quote.id, replacement.body._id);
+  assert.equal(confirmed.body.draft.selections[0].unitPrice, 100);
+  assert.equal((await closeDraft(requestId)).status, 200);
+});
+
+test('cambiar la cantidad en el borrador conserva el aviso y no permite cerrar con la oferta histórica', async t => {
+  if (skipWithoutReplica(t)) return;
+  const { requestId, product, supplierA } = await seed(10);
+  const original = await createOffer(requestId, offerBody(supplierA.id, product.id, 10, { unitCost: 100 }));
+  assert.equal(original.status, 201, original.text);
+  assert.equal((await saveDraft(requestId, [
+    { productId: product.id, quoteId: original.body._id, quantity: 10 },
+  ])).status, 200);
+
+  const newer = await createOffer(requestId, offerBody(supplierA.id, product.id, 10, { unitCost: 90 }));
+  assert.equal(newer.status, 201, newer.text);
+  const noticed = await getDraft(requestId);
+  assert.equal(noticed.body.pendingNotifications.length, 1);
+
+  // Guardar una cantidad parcial no debe descartar el aviso pendiente ni
+  // convertir la oferta histórica en una selección cerrable.
+  const changed = await saveDraft(requestId, [
+    { productId: product.id, quoteId: original.body._id, quantity: 8 },
+  ]);
+  assert.equal(changed.status, 200, changed.text);
+  assert.equal(changed.body.draft.selections[0].quote.id, original.body._id);
+  assert.equal(changed.body.draft.selections[0].quantity, 8);
+  assert.equal(changed.body.pendingNotifications.length, 1);
+  assert.equal(changed.body.pendingNotifications[0].quantity, 8);
+  assert.equal(changed.body.pendingNotifications[0].newQuoteId, newer.body._id);
+  assert.equal(changed.body.pendingNotifications[0].previousUnitPrice, 100);
+  assert.equal(changed.body.pendingNotifications[0].newUnitPrice, 90);
+  assert.equal(changed.body.staleSelections.length, 1);
+  assert.equal(changed.body.canClose, false);
+  assert.match(changed.body.blockingReasons.join(' '), /vigente|pendientes de confirmar/);
+
+  const blocked = await closeDraft(requestId);
+  assert.equal(blocked.status, 409, blocked.text);
+
+  const confirmed = await confirmPrices(requestId);
+  assert.equal(confirmed.status, 200, confirmed.text);
+  assert.equal(confirmed.body.updatedSelections, 1);
+  const selection = confirmed.body.draft.selections[0];
+  assert.equal(selection.quote.id, newer.body._id);
+  assert.equal(selection.quantity, 8);
+  assert.equal(selection.unitPrice, 90);
+  assert.equal(selection.subtotal, 720);
+  // El aviso confirmado conserva el precio anterior como auditoría.
+  const acknowledged = confirmed.body.draft.notifications.find((notification: { acknowledgedAt?: string }) => notification.acknowledgedAt);
+  assert.equal(acknowledged.previousUnitPrice, 100);
+  assert.equal(acknowledged.newUnitPrice, 90);
+
+  const closed = await closeDraft(requestId);
+  assert.equal(closed.status, 200, closed.text);
+  assert.equal(closed.body.orders[0].items[0].quoteId, newer.body._id);
+  assert.equal(closed.body.orders[0].items[0].quantity, 8);
+  assert.equal(closed.body.orders[0].total, 720);
+});
+
+test('el cambio de cantidad concurrente con una oferta nueva no pierde el aviso ni cierra con precio histórico', async t => {
+  if (skipWithoutReplica(t)) return;
+  const { requestId, product, supplierA } = await seed(10);
+  const original = await createOffer(requestId, offerBody(supplierA.id, product.id, 10, { unitCost: 100 }));
+  assert.equal(original.status, 201, original.text);
+  assert.equal((await saveDraft(requestId, [
+    { productId: product.id, quoteId: original.body._id, quantity: 10 },
+  ])).status, 200);
+
+  // Ambas operaciones parten juntas: guardar la nueva cantidad y cargar una
+  // oferta más reciente del mismo proveedor y producto.
+  const [changed, newer] = await Promise.all([
+    saveDraft(requestId, [{ productId: product.id, quoteId: original.body._id, quantity: 8 }]),
+    createOffer(requestId, offerBody(supplierA.id, product.id, 10, { unitCost: 90 })),
+  ]);
+  assert.equal(changed.status, 200, changed.text);
+  assert.equal(newer.status, 201, newer.text);
+
+  const after = await getDraft(requestId);
+  assert.equal(after.body.draft.selections[0].quote.id, original.body._id);
+  assert.equal(after.body.draft.selections[0].quantity, 8);
+  assert.equal(after.body.pendingNotifications.length, 1);
+  assert.equal(after.body.pendingNotifications[0].newQuoteId, newer.body._id);
+  assert.equal(after.body.pendingNotifications[0].quantity, 8);
+  assert.equal(after.body.canClose, false);
+
+  const blocked = await closeDraft(requestId);
+  assert.equal(blocked.status, 409, blocked.text);
+
+  const confirmed = await confirmPrices(requestId);
+  assert.equal(confirmed.status, 200, confirmed.text);
+  assert.equal(confirmed.body.updatedSelections, 1);
+  assert.equal(confirmed.body.draft.selections[0].quote.id, newer.body._id);
+  assert.equal(confirmed.body.draft.selections[0].quantity, 8);
+  assert.equal(confirmed.body.draft.selections[0].unitPrice, 90);
+
+  const closed = await closeDraft(requestId);
+  assert.equal(closed.status, 200, closed.text);
+  assert.equal(closed.body.orders[0].items[0].quoteId, newer.body._id);
+  assert.equal(closed.body.orders[0].total, 720);
 });
