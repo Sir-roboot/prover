@@ -82,7 +82,7 @@ No hay autenticación ni aislamiento por empresa. `uploads/` es privado y está 
 | Endpoint | Función |
 | --- | --- |
 | `POST /api/imports/inspect` | Recibe `file` (multipart, 5 MB), captura la fecha real con el servidor, registra una revisión con token y devuelve `revisionId`, `uploadedAt`, `extraction` y `draft`. No crea ofertas ni productos. |
-| `POST /api/imports/confirm` | Recibe `revisionId`, `requestId`, `confirmedByHuman` y `rows`; recupera la fecha almacenada y guarda las ofertas en una transacción. Rechaza fechas enviadas por el navegador. |
+| `POST /api/imports/confirm` | Recibe `revisionId`, `requestId`, `confirmedByHuman` y `rows`; cada producto incluido exige `requestedQuantity` explícita y única, y un producto existente fuera de la solicitud exige `associateToRequest: true`. Recupera la fecha almacenada y guarda las ofertas en una transacción. Rechaza fechas enviadas por el navegador. |
 | `GET /api/imports/capabilities` | Formatos, límites, dependencias de parser, disponibilidad de OCR y aviso de que la persistencia es atómica. |
 | `POST /api/imports/ocr-check` | Autoprueba de OCR real sobre una imagen generada localmente. |
 
@@ -115,14 +115,14 @@ Si en otro entorno faltan los paquetes de datos, `ocrInstallation()` informa `av
 
 ### Revisión editable y confirmación
 
-`draft.rows` parte con `include: false`, `product: null`, `supplierId: ''` y `quantity/unitCost/deliveryDays: null`. No se adivina el significado de las columnas ni se copian precios del archivo a campos confirmados. El contrato JSON permite a un cliente posterior:
+`draft.rows` parte con `include: false`, `product: null`, `supplierId: ''` y `quantity/requestedQuantity/unitCost/deliveryDays: null`. No se adivina el significado de las columnas ni se copian precios del archivo a campos confirmados. El contrato JSON permite a un cliente posterior:
 
 1. Analizar el archivo con `POST /api/imports/inspect`.
 2. Leer el resumen, OCR aplicado, warnings y limitaciones.
-3. Editar cada fila: proveedor, producto existente o nuevo, unidad, departamento, cantidad, costo, entrega, pago, canal, cargo extra y nota.
+3. Editar cada fila: proveedor, producto existente (con `associateToRequest` si no está en la solicitud) o nuevo (`create: true`), unidad, departamento, `quantity` ofrecida, `requestedQuantity` solicitada, costo, entrega, pago, canal, cargo extra y nota.
 4. Marcar las filas confirmadas y enviar `POST /api/imports/confirm`.
 
-La confirmación valida las filas, recupera la fecha de la revisión y guarda `offers` reales y productos nuevos en una sola transacción. Responde `persisted: true`, `atomic: true`, los IDs de las ofertas, `createdProducts`, `omitted` y `warnings`. No cierra la solicitud ni modifica una orden en borrador.
+La confirmación valida las filas, recupera la fecha de la revisión y guarda `offers` reales y productos nuevos en una sola transacción. La cantidad solicitada de cada producto proviene de `requestedQuantity` y nunca se calcula sumando ofertas. Responde `persisted: true`, `atomic: true`, los IDs de las ofertas, `createdProducts`, `requestedProducts`, `omitted` y `warnings`. No cierra la solicitud ni modifica una orden en borrador.
 
 **Fecha de carga:** `inspect` captura el instante con el reloj del servidor antes de procesar el archivo y lo guarda con un token aleatorio cuyo hash queda en MongoDB. `confirm` recupera esa fecha; `confirmedUploadedAt` y `uploadedAt` del navegador se rechazan con 400. La fecha de carga es la que usan la oferta, la comparación y el historial.
 
@@ -160,16 +160,16 @@ Comando principal:
 node tests/run-tests.cjs
 ```
 
-Resultado final de esta rama integrada: **137 pruebas, 137 aprobadas, 0 fallidas, 0 omitidas** (≈50 s) con `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`. Incluye precios, historial, ciclo de cotización, validación, adjuntos, importación, OCR real, compra parcial, cierre/reapertura por borrador y el flujo de extremo a extremo.
+Resultado final de esta rama integrada: **162 pruebas, 162 aprobadas, 0 fallidas, 0 omitidas** (≈54 s) con `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`. Incluye precios, historial, ciclo de cotización, validación, adjuntos, importación con `requestedQuantity` y `associateToRequest`, OCR real, compra parcial, lotes con `maxRepetitions: null`, guardas locales de Host/Origin, cierre/reapertura por borrador y el flujo de extremo a extremo.
 
 - `tests/attachments.test.ts` (19): IDs inválidos, cinco tipos válidos, contenido falso, archivos corruptos, exceso de 5 MB, MIME no permitido, extensión inconsistente, cotización inexistente, fallo de MongoDB, fallo de limpieza nueva, reemplazo exitoso, fallo de limpieza anterior, adjunto compartido, actualización condicional que devuelve null, dos reemplazos simultáneos con compare-and-set, limpieza compensatoria del perdedor, fallo de esa limpieza sin ocultar el 409, descarga, path traversal y respuestas 404.
 - `tests/attachmentsConcurrency.test.ts` (1): carrera real contra MongoDB réplica aislada.
-- `tests/imports.test.ts` (27): CSV con coma/punto y coma/Windows-1252/columnas inconsistentes; XLSX real y corrupto; PDF de texto con tabla y sin tabla; PDF dañado; PDF escaneado e imagen con OCR desactivado; `.xls`, binario, vacío y >5 MB; borrador editable; validación de fecha del servidor; agrupación y totales; filas omitidas; fila inválida que no se omite en silencio; duplicados; producto nuevo pendiente solo con `create: true`; historial; endpoints de capacidades, inspect, confirm, 400/404 y rechazo de fecha del navegador.
+- `tests/imports.test.ts` (31): CSV con coma/punto y coma/Windows-1252/columnas inconsistentes; XLSX real y corrupto; PDF de texto con tabla y sin tabla; PDF dañado; PDF escaneado e imagen con OCR desactivado; `.xls`, binario, vacío y >5 MB; borrador editable con `requestedQuantity`; validación de fecha del servidor; agrupación y totales; filas omitidas; fila inválida que no se omite en silencio; duplicados; producto nuevo pendiente solo con `create: true`; `requestedQuantity` única y no sumada; notas y asociación explícita; historial; endpoints de capacidades, inspect, confirm, 400/404 y rechazo de fecha del navegador.
 - `tests/importsOcr.test.ts` (6): instalación, autoprueba, PNG, JPEG, PDF escaneado y endpoint `/ocr-check`, todos con OCR real.
-- `tests/importsFlow.test.ts` (10): CSV, XLSX, PDF de texto y OCR real de extremo a extremo; revisión editable y omisiones; creación explícita de producto; cargas fuera de orden; duplicados; atomicidad; carrera con el cierre; referencias inexistentes 404.
+- `tests/importsFlow.test.ts` (18): CSV, XLSX, PDF de texto y OCR real de extremo a extremo; revisión editable y omisiones; creación explícita de producto; cargas fuera de orden; duplicados; atomicidad; carrera con el cierre; referencias inexistentes 404; `requestedQuantity` única entre dos proveedores (5 y 3 con 6, sin sumar); `requestedQuantity` contradictoria o faltante; producto existente fuera de la solicitud con `associateToRequest`; rollback; carrera con cierre y producto nuevo; dos importaciones simultáneas del mismo producto; notas y producto existente ya presente en la solicitud.
 - `tests/backendE2E.test.ts` (3): flujo completo por HTTP (CSV/XLSX/PDF/OCR -> edición JSON -> confirmación transaccional -> precios vigentes -> selección parcial entre proveedores -> avisos que sobreviven al cambio de cantidad -> confirmación del precio sin cambiar de proveedor -> cierre con cargos separados -> pedidos -> reapertura); errores 400/404/409, omisiones, empate y dos confirmaciones simultáneas de la misma revisión; reemplazos simultáneos de adjuntos sobre una oferta importada.
 
-Solo archivos/importación/OCR y su integración: **66 pruebas, 66 aprobadas, 0 fallidas, 0 omitidas** (19 + 1 + 27 + 6 + 10 + 3). El resto de la suite cubre precios, compras parciales, borrador, comparación y validaciones integradas.
+Solo archivos/importación/OCR y su integración: **78 pruebas, 78 aprobadas, 0 fallidas, 0 omitidas** (19 + 1 + 31 + 6 + 18 + 3). El resto de la suite cubre precios, lotes ilimitados, compras parciales, borrador, comparación, guardas locales y validaciones integradas.
 
 También se ejecutó `node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit` sin errores y se compiló con `tsc`. Sobre `dist/` se verificaron `capabilities` (200, 5 formatos, `persistence: true`) y que `GET /api/imports/review` ya no existe (404, sin HTML de revisión). La inspección real por formato y el OCR se ejercitan en `tests/imports.test.ts`, `tests/importsFlow.test.ts`, `tests/importsOcr.test.ts` y `tests/backendE2E.test.ts` sobre `src/`.
 
