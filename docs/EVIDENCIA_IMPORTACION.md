@@ -139,17 +139,38 @@ Reglas garantizadas:
 
 - **Nunca** se elimina un archivo referenciado por `Quote.attachment`, aunque
   la retención haya vencido.
+- **Nunca** se elimina una evidencia `linked` mientras exista alguna oferta de
+  su historial `ImportEvidence.quoteIds`, aunque esa oferta ya tenga otro
+  adjunto actual. El reemplazo manual no borra `quoteIds`; la protección dura
+  mientras exista al menos una de esas ofertas. Si todas desaparecen, se aplica
+  la retención normal y el registro no se reutiliza ni se marca `linked` de
+  nuevo.
 - **Nunca** se purga una evidencia con confirmación en curso
   (`confirmStartedAt` reciente).
 - Antes de borrar, la limpieza reclama la evidencia (`stored|linking|linked →
-  purging`) con compare-and-set y **después** vuelve a comprobar las ofertas.
+  purging`) con compare-and-set y **después** vuelve a comprobar las ofertas,
+  tanto por `Quote.attachment` como por `quoteIds`.
 - Si el borrado falla, el documento queda `purging` y se reintenta tras el
   lease; el archivo no se pierde silenciosamente.
 - Solo se borran nombres que cumplen el patrón exacto `import-<uuid>.<ext>`.
   Cualquier archivo preexistente del usuario en el mismo directorio se ignora.
 - El barrido de huérfanos (`sweepOrphanEvidenceFiles`) solo elimina archivos
-  `import-*` regulares, antiguos, sin `ImportEvidence` y sin `Quote` que los
-  referencie. No sigue enlaces simbólicos ni borra directorios.
+  `import-*` regulares, antiguos, sin `ImportEvidence` vigente y sin `Quote` que
+  los referencie. Un registro `purged` es solo auditoría, pero su archivo se
+  conserva si `quoteIds` apunta a una oferta existente. No sigue enlaces
+  simbólicos ni borra directorios.
+
+### Límites de consistencia
+
+El sistema de archivos y MongoDB no comparten transacción. La protección del
+historial se apoya en dos consultas secuenciales después del reclamo
+compare-and-set: (1) adjunto actual y (2) `quoteIds` de ofertas existentes. Si
+la oferta se elimina entre ambas consultas, el archivo puede quedar como
+residuo protegido hasta la siguiente limpieza; no se borra un archivo mientras
+la oferta exista al momento de verificar. Si el proceso cae entre el borrado
+físico y el cambio a `purged`, el registro queda `purging` y se reintenta; ese
+reintento no resucita un registro `purged`. No hay deduplicación por hash ni
+garantía distribuida entre nodos.
 
 La limpieza es idempotente y apta para cron. No se expone por HTTP porque el
 servicio todavía no tiene autenticación.
@@ -171,8 +192,12 @@ servicio todavía no tiene autenticación.
 anterior es un archivo `import-*` con evidencia retenida, responde
 `previousCleanup: "kept-evidence"` y no lo elimina. La cotización pasa a apuntar
 al adjunto manual nuevo; la evidencia importada sigue disponible para auditoría
-y su purga queda gobernada por la política (nunca antes de que deje de estar
-referenciada por ofertas y venza la retención).
+y su purga queda gobernada por la política. El vínculo histórico
+`ImportEvidence.quoteIds` no se borra: mientras exista esa oferta, la limpieza
+conserva el documento aunque `Quote.attachment` ya apunte al adjunto manual.
+Un adjunto manual anterior que no esté registrado como evidencia (`import-*`
+sin `ImportEvidence`, o cualquier otro nombre) se elimina con la misma regla de
+reemplazo de siempre.
 
 ## 7. Limitaciones conocidas
 
@@ -199,9 +224,10 @@ referenciada por ofertas y venza la retención).
   del sistema) es una decisión operativa. Si nunca se ejecuta, los archivos
   abandonados permanecen, pero no se borran archivos referenciados.
 - **Consultas de referencia:** la limpieza y el barrido comprueban
-  `Quote.attachment` sin un índice dedicado. Para volúmenes grandes conviene que
-  un administrador evalúe agregar un índice no único sobre ese campo; no se creó
-  automáticamente para no imponer una migración sobre datos existentes.
+  `Quote.attachment` y `Quote._id` para `quoteIds` sin índices dedicados. Para
+  volúmenes grandes conviene que un administrador evalúe agregar índices no
+  únicos sobre `Quote.attachment` (y, si aplica, sobre los IDs históricos); no se
+  crearon automáticamente para no imponer una migración sobre datos existentes.
 - **Alcance del modo `auto`:** evalúa los proveedores de las **filas incluidas**
   en la confirmación, no todo el contenido del documento. Si un archivo ampara a
   varios proveedores pero la persona solo confirma filas de uno, `auto` lo
@@ -212,12 +238,13 @@ referenciada por ofertas y venza la retención).
 
 - `tsc --noEmit` y `tsc`: sin errores.
 - Suite completa con `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`:
-  **179 tests, 179 pass, 0 fail, 0 skipped**. MongoDB real y OCR real se
+  **183 tests, 183 pass, 0 fail, 0 skipped**. MongoDB real y OCR real se
   ejecutaron; ninguna prueba quedó omitida.
-- Los 12 casos de `tests/importsEvidence.test.ts` cubren conservación,
+- Los 13 casos de `tests/importsEvidence.test.ts` cubren conservación,
   asociación transaccional, ambigüedad multi-proveedor, fallo de MongoDB,
   carrera con la limpieza, retención, huérfanos, revisiones anteriores sin
-  evidencia, confirmaciones simultáneas y reemplazo manual del adjunto.
+  evidencia, confirmaciones simultáneas, evidencia histórica tras reemplazo y
+  reemplazo manual del adjunto.
 - La integración conserva el contrato de `requestedQuantity` y
   `associateToRequest`, el ranking de ofertas parciales por costo anunciado
   completo, las promociones por lote sin límite, `requestGuard`, el historial de

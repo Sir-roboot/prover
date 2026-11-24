@@ -280,7 +280,7 @@ $env:PROVER_TEST_MONGODB_URI='mongodb://127.0.0.1:27018/?directConnection=true'
 node tests/run-tests.cjs
 ```
 
-Resultado real de esta copia de integración: **179 tests, 179 pass, 0 fail, 0 skipped**. Incluye:
+Resultado real de esta copia de integración: **183 tests, 183 pass, 0 fail, 0 skipped**. Incluye:
 
 - `tests/lotPricing.test.ts`: lotes, resto a precio normal, límite de repeticiones, `null` explícito ilimitado, rechazo de ausente/`Infinity`/`NaN`/cadenas/decimales, cantidades 4, 5, 8 y 9 con y sin límite, y ausencia de un máximo artificial.
 - `tests/lotUnlimitedPersistence.test.ts`: persistencia real en MongoDB de `maxRepetitions: null`, historial, listado de ofertas para 4/5/8, snapshots de borrador con 4/5/8 y compra real de 8+8 hasta `PurchaseOrder`; rechazo HTTP de `1e400`/`"null"`/campo ausente y aceptación de enteros grandes.
