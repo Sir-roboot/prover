@@ -65,7 +65,7 @@ Reglas adicionales:
 5. El archivo anterior se elimina **solo** después de que el compare-and-set confirmó el reemplazo.
 6. Antes de eliminar el anterior se comprueba que ninguna otra cotización lo referencie; si está compartido, se conserva (`kept-shared`).
 7. Si no se puede verificar el uso compartido o falla el borrado, el anterior se conserva y se informa `cleanup-failed`; el reemplazo ya persistido se devuelve 200.
-8. La prueba de concurrencia fuerza a dos peticiones a leer el mismo adjunto anterior con una barrera y emula el compare-and-set atómico; verifica que una responde 200, la otra 409, que la base conserva el archivo ganador, que el perdedor no deja archivo y que el anterior se elimina tras el reemplazo exitoso. La prueba de limpieza compensatoria verifica la eliminación del nuevo y la conservación del anterior; una tercera cubre el fallo de esa limpieza sin ocultar el 409.
+8. La prueba unitaria de concurrencia fuerza a dos peticiones a leer el mismo adjunto anterior con una barrera y emula el compare-and-set; verifica que una responde 200, la otra 409, que la base conserva el archivo ganador, que el perdedor no deja archivo y que el anterior se elimina tras el reemplazo exitoso. La prueba de integración `tests/attachmentsConcurrency.test.ts` repite la carrera contra MongoDB real en `127.0.0.1:27017`: usa una base con nombre único y un directorio temporal propios, sincroniza únicamente el instante de las dos escrituras y deja que el `findOneAndUpdate` condicional real decida; comprueba un 200, un 409, que la base conserva el archivo ganador, que el perdedor y el anterior se eliminan, y que al final solo se borran esa base y ese directorio. Si MongoDB no está disponible, la prueba se omite. La prueba de limpieza compensatoria verifica la eliminación del nuevo y la conservación del anterior; una tercera cubre el fallo de esa limpieza sin ocultar el 409.
 9. Residual: el compare-and-set protege el documento, pero el cliente que recibe 409 debe reintentar si quiere imponer su archivo. La limpieza del anterior es best-effort: `cleanup-failed` puede dejar un archivo sin referencia para revisión manual.
 
 ### Seguridad
@@ -227,7 +227,7 @@ Estos fallos se registran aquí; no se ocultaron ni se marcaron como aprobados s
 - `src/imports/detect.ts`, `csv.ts`, `xlsx.ts`, `pdf.ts`, `image.ts`, `ocr.ts`, `extract.ts`, `review.ts`, `router.ts`, `reviewPage.ts`, `reviewScript.ts`, `reviewStyles.ts`
 - `src/app.ts` (solo imports y dos mounts)
 - `src/server.ts` (escucha solo en `127.0.0.1` mientras no haya autenticación)
-- `tests/attachments.test.ts`, `tests/imports.test.ts`, `tests/importsOcr.test.ts`, `tests/helpers/files.ts`
+- `tests/attachments.test.ts`, `tests/attachmentsConcurrency.test.ts`, `tests/imports.test.ts`, `tests/importsOcr.test.ts`, `tests/helpers/files.ts`
 - `package.json`, `package-lock.json`
 - `README.md`, este informe
 
