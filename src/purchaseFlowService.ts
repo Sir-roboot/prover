@@ -617,7 +617,10 @@ export const saveDraft = async (requestId: string, input: DraftSelectionInput[])
       if (item.quantity > quoteItem.quantity + 1e-9) {
         throw httpError(409, 'La cantidad seleccionada excede la cantidad ofrecida');
       }
-      const priced = priceQuoteItem(quoteItem, item.quantity);
+      // El esquema Mongoose marca `maxRepetitions` como opcional porque su
+      // declaración no usa `required` (así admite `null`); la validación de
+      // negocio ya garantizó que esté presente al crear la oferta.
+      const priced = priceQuoteItem(quoteItem as unknown as QuoteItemLike, item.quantity);
       return {
         productId: item.productId,
         quoteId: quote._id,

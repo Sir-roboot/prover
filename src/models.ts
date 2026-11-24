@@ -52,6 +52,29 @@ export const QuoteRequest = mongoose.model('QuoteRequest', new Schema({
   purchaseMode: { type: String, enum: ['draft', 'legacy'], select: false },
 }, { timestamps: true }));
 
+/**
+ * Límite de repeticiones de un lote.
+ *
+ * `null` es un valor deliberado: significa sin límite y debe conservarse tal
+ * cual en ofertas y snapshots. Un campo ausente no se interpreta como
+ * ilimitado: el requerimiento condicional lo rechaza y la validación de
+ * negocio (`lotDiscountError`) también lo detecta antes de guardar.
+ */
+const maxRepetitionsField = () => ({
+  type: Number,
+  default: undefined,
+  required: function (this: { maxRepetitions?: number | null }) {
+    // `null` es un valor válido; `undefined` (campo ausente) no lo es.
+    return this.maxRepetitions !== null;
+  },
+  validate: {
+    validator(value: number | null) {
+      return value === null || (Number.isInteger(value) && value >= 1);
+    },
+    message: 'El límite de repeticiones debe ser un entero mayor o igual a 1 o null para ilimitado',
+  },
+});
+
 const lotDiscount = new Schema({
   lotQuantity: { type: Number, required: true, min: 0.001 },
   normalPrice: { type: Number, required: true, min: 0 },
@@ -66,12 +89,7 @@ const lotDiscount = new Schema({
       message: 'El precio promocional no puede ser mayor que el normal',
     },
   },
-  maxRepetitions: {
-    type: Number,
-    required: true,
-    min: 1,
-    validate: { validator: Number.isInteger, message: 'El límite de repeticiones debe ser un entero' },
-  },
+  maxRepetitions: maxRepetitionsField(),
 }, { _id: false });
 
 const suggestedPriceSnapshot = new Schema({
@@ -122,7 +140,7 @@ const lotPriceSnapshot = new Schema({
   lotQuantity: { type: Number, required: true, min: 0.001 },
   normalPrice: { type: Number, required: true, min: 0 },
   promotionalPrice: { type: Number, required: true, min: 0 },
-  maxRepetitions: { type: Number, required: true, min: 1 },
+  maxRepetitions: maxRepetitionsField(),
   appliedRepetitions: { type: Number, required: true, min: 0 },
   promotionalUnits: { type: Number, required: true, min: 0 },
   normalUnits: { type: Number, required: true, min: 0 },

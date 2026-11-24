@@ -81,7 +81,7 @@ router.get('/:id/quote-history', asyncRoute(async (req, res) => {
   res.json({
     product,
     history,
-    note: 'date y priceLoadDate usan la fecha real de carga del archivo (`priceUploadedAt`) y, para ofertas manuales sin ese dato, `createdAt`; no usan el momento de confirmación. createdAt conserva la creación del registro. unitCost es el costo unitario capturado. discount conserva la oferta por lotes (cantidad, precio normal, precio promocional y límite de repeticiones) y no es un impuesto. suggestedPrice conserva la regla, los impuestos de venta y el precio sugerido al registrar la cotización; es null para registros anteriores sin cálculo guardado. quoteExtraCharges es un cargo de toda la cotización y no está incluido en unitCost. Los nombres de proveedor y solicitud reflejan sus datos actuales.',
+    note: 'date y priceLoadDate usan la fecha real de carga del archivo (`priceUploadedAt`) y, para ofertas manuales sin ese dato, `createdAt`; no usan el momento de confirmación. createdAt conserva la creación del registro. unitCost es el costo unitario capturado. discount conserva la oferta por lotes (cantidad, precio normal, precio promocional y límite de repeticiones) y no es un impuesto; en `maxRepetitions`, un entero mayor o igual a 1 limita los lotes promocionales y `null` significa sin límite. suggestedPrice conserva la regla, los impuestos de venta y el precio sugerido al registrar la cotización; es null para registros anteriores sin cálculo guardado. quoteExtraCharges es un cargo de toda la cotización y no está incluido en unitCost. Los nombres de proveedor y solicitud reflejan sus datos actuales.',
   });
 }));
 

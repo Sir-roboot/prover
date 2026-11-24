@@ -1,6 +1,6 @@
 # Flujo de pedidos agrupados por proveedor
 
-Fecha: 2026-11-23. Trabajo local en el worktree `.prover_correcciones_deepseek1`. Sin push ni despliegue.
+Fecha: 2026-11-24. Actualizado en el worktree de integración `.prover_e2_integracion`. Sin push ni despliegue.
 
 Este documento complementa `CORRECCIONES_BACKEND_OFERTAS.md`. Describe el flujo nuevo acordado: selección manual por producto y cantidad, descuentos por lotes, pedidos agrupados por proveedor, cierre explícito y reapertura con historial. Los endpoints anteriores se conservan como compatibilidad y no se usan para este flujo.
 
@@ -27,8 +27,9 @@ Este documento complementa `CORRECCIONES_BACKEND_OFERTAS.md`. Describe el flujo 
 ```
 
 - Los precios son **unitarios**; cada `lotQuantity` unidades se cobran a `promotionalPrice`.
-- La promoción se aplica como máximo `maxRepetitions` veces. Las unidades restantes se cobran a `normalPrice`.
-- `maxRepetitions` es un entero mayor o igual a 1.
+- `maxRepetitions` entero mayor o igual a 1 limita cuántos lotes reciben precio promocional; las unidades restantes se cobran a `normalPrice`.
+- `maxRepetitions: null` **explícito** significa sin límite: se aplican todos los lotes completos que quepan en la cantidad. El campo debe estar presente; omitirlo, enviar `"null"`, un decimal, un valor ≤ 0, `Infinity` o un número no finito como `1e400` responde 400. No se define un máximo artificial.
+- Las ofertas, el borrador y los pedidos conservan el valor aplicado en sus snapshots; `null` se guarda como `null`, no como 0 ni como un límite inventado.
 - Sin `discount`, el costo unitario se usa como precio normal.
 - `unitCost` debe coincidir con `discount.normalPrice` cuando se usa el endpoint nuevo (si se omite `unitCost`, se toma `normalPrice`).
 
@@ -49,13 +50,26 @@ Este documento complementa `CORRECCIONES_BACKEND_OFERTAS.md`. Describe el flujo 
 
 ## 3. Cálculo por lotes
 
-Ejemplo de la oferta A: lote de 5, precio normal 100, promocional 80, máximo 2 repeticiones.
+Oferta con lote de 4, precio normal 100 y promocional 80.
+
+Sin límite (`maxRepetitions: null`):
 
 | Cantidad | Lotes aplicados | Unidades promocionales | Unidades normales | Subtotal |
 | --- | --- | --- | --- | --- |
-| 4 | 0 | 0 | 4 | 400 |
-| 12 | 2 | 10 | 2 | 10×80 + 2×100 = 1000 |
-| 30 | 2 (límite) | 10 | 20 | 10×80 + 20×100 = 2800 |
+| 4 | 1 | 4 | 0 | 320 |
+| 5 | 1 | 4 | 1 | 420 |
+| 8 | 2 | 8 | 0 | 640 |
+| 9 | 2 | 8 | 1 | 740 |
+
+Con límite (`maxRepetitions: 1`):
+
+| Cantidad | Lotes aplicados | Unidades promocionales | Unidades normales | Subtotal |
+| --- | --- | --- | --- | --- |
+| 4 | 1 | 4 | 0 | 320 |
+| 5 | 1 | 4 | 1 | 420 |
+| 8 | 1 (límite) | 4 | 4 | 720 |
+
+Un límite de 2 produce 640 para 8 unidades, igual que el ilimitado en esa cantidad. Los casos 4, 5 y 8 con y sin límite se prueban en `tests/lotPricing.test.ts` y en persistencia real/flujo de compra en `tests/lotUnlimitedPersistence.test.ts`.
 
 El precio unitario efectivo se redondea a 4 decimales para mostrarse; el subtotal y los totales se redondean a centavos. La función pura está en `src/lotPricing.ts` y su prueba unitaria en `tests/lotPricing.test.ts`.
 
@@ -210,7 +224,7 @@ Requisito: MongoDB debe ser replica set o mongos. Un `mongod` standalone no sopo
 
 Precedencia del flujo nuevo:
 
-- **400**: IDs con formato inválido, cantidades no numéricas o ≤ 0, descuento con forma inválida, `promotionalPrice > normalPrice`, `maxRepetitions` no entero, `unitCost` distinto de `normalPrice`, campos de oferta ausentes.
+- **400**: IDs con formato inválido, cantidades no numéricas o ≤ 0, descuento con forma inválida, `promotionalPrice > normalPrice`, `maxRepetitions` ausente/`"null"`/no entero/≤ 0/no finito (`Infinity`, `1e400`), `unitCost` distinto de `normalPrice`, campos de oferta ausentes. `maxRepetitions: null` es válido y significa ilimitado.
 - **404**: solicitud, borrador, cotización o proveedor con ID válido pero inexistente; producto consultado que no pertenece a la solicitud.
 - **409**: solicitud/borrador cerrados, cotización de otra solicitud, producto no incluido en la oferta, cantidad que excede lo ofrecido o lo solicitado, falta de cualquier selección al cerrar, precios pendientes de confirmar, selección con oferta histórica, conflicto de concurrencia. La compra parcial (menos partidas o menos unidades) no es un error.
 - **Validaciones E2 adicionales:** un `departmentId` con formato inválido responde 400 (`ID de departamento inválido`) y solo una referencia válida inexistente responde 404. Los IDs hexadecimales se comparan sin distinguir mayúsculas y minúsculas al detectar duplicados. Los errores de índice único (`E11000`) se traducen a un 409 sin colección, índice ni valores internos.
@@ -265,15 +279,17 @@ $env:PROVER_TEST_MONGODB_URI='mongodb://127.0.0.1:27018/?directConnection=true'
 node tests/run-tests.cjs
 ```
 
-Resultado real de la revisión cruzada: **71 tests, 71 pass, 0 fail, 0 skipped**. Incluye:
+Resultado real de esta copia de integración: **149 tests, 149 pass, 0 fail, 0 skipped**. Incluye:
 
-- `tests/lotPricing.test.ts`: lotes, resto a precio normal, límite de repeticiones, validaciones.
+- `tests/lotPricing.test.ts`: lotes, resto a precio normal, límite de repeticiones, `null` explícito ilimitado, rechazo de ausente/`Infinity`/`NaN`/cadenas/decimales, cantidades 4, 5, 8 y 9 con y sin límite, y ausencia de un máximo artificial.
+- `tests/lotUnlimitedPersistence.test.ts`: persistencia real en MongoDB de `maxRepetitions: null`, historial, listado de ofertas para 4/5/8, snapshots de borrador con 4/5/8 y compra real de 8+8 hasta `PurchaseOrder`; rechazo HTTP de `1e400`/`"null"`/campo ausente y aceptación de enteros grandes.
 - `tests/purchaseFlow.test.ts`: ofertas parciales, selección manual sin cierre, agrupación por proveedor, cargos separados, cierre explícito, cierre con compra parcial por producto y por cantidad, selección vacía sin pedidos, rechazo de excesos solicitados u ofrecidos, reapertura con pedidos históricos, precios recientes, notificación/confirmación, validaciones 400/404/409, compatibilidad anterior y concurrencia cierre-oferta / dos cierres.
 - `tests/confirmationAndFreshness.test.ts`: confirmación real del mismo proveedor con recálculo e historial; confirmación de otro proveedor que no cambia la selección; aviso reemplazado (409) y cantidad ya no disponible; dos proveedores y versiones históricas; recargas fuera de orden por `priceUploadedAt`; comparación e historial que excluyen la oferta histórica más barata; alta manual que no acepta fecha del cliente; confirmación concurrente con oferta nueva; oferta del mismo proveedor con el mismo precio que exige confirmar vigencia; cambio de cantidad que conserva el aviso y bloquea el cierre histórico; cambio de cantidad concurrente con una oferta nueva.
 - `tests/legacyDraftRace.test.ts`: cinco rondas reales de `/selection` contra `PUT /draft` verificando que exactamente una vía gana y que nunca queda una solicitud cerrada con un borrador abierto; rechazo de ofertas incompletas u obsoletas por la vía anterior.
 - `tests/apiValidation.test.ts`: `departmentId` 400/404, duplicados de IDs con distinta caja y sanitización de `E11000`.
 - `tests/comparison.test.ts`: menor precio por producto con todos los empates vigentes (incluida una oferta reemplazada solo para otro producto), separación de históricos y total no comparable con ofertas parciales.
 - `tests/config.test.ts`: escucha loopback por defecto y host explícito.
+- `tests/requestGuard.test.ts`: allowlist de `Host`, validación de `Origin`, rechazo de `Origin: null`/comodines/sufijos y `Sec-Fetch-Site: cross-site`, compatibilidad de clientes sin cabeceras y ausencia de CORS. La política se documenta en `docs/MITIGACION_SOLICITUDES_WEB_LOCALHOST.md` y no sustituye autenticación.
 - `tests/quoteConcurrency.test.ts`: competencia entre alta de oferta y cierre del contrato anterior.
 - Las pruebas heredadas de historial, precios y ciclo anterior.
 
@@ -311,6 +327,7 @@ Notas de ejecución: la primera corrida del script de evidencia falló por una e
 - **Sin autenticación ni aislamiento entre empresas.** Sigue siendo una demostración local de una sola empresa; no debe exponerse públicamente. `src/server.ts` escucha en `127.0.0.1` por defecto; `HOST` puede sobrescribirlo, pero un valor no loopback genera una advertencia y no sustituye la falta de identidad/TLS.
 - **Compra parcial explícita.** Se puede cerrar con menos partidas o menos unidades de las solicitadas. Los pedidos contienen solo lo seleccionado; lo cotizado permanece en la solicitud, las cotizaciones y el historial. No se permite una selección vacía ni exceder las cantidades solicitadas u ofrecidas.
 - **Precios por unidad.** Se interpreta que `normalPrice` y `promotionalPrice` son unitarios. Si el negocio define el precio del lote completo, habría que cambiar la fórmula y documentarlo.
+- **Sin límite solo con `null` explícito.** Un campo ausente no se interpreta como ilimitado y no existe un valor máximo inventado. La API rechaza `Infinity`, `1e400`, cadenas y decimales antes de guardar; los snapshots históricos conservan `null` cuando el proveedor no fijó límite.
 - **Sin envío ni impuestos de compra.** `deliveryDays` es una condición de la oferta, no un costo. `extraCharges` es un cargo de la oferta y se guarda separado; no se añaden impuestos inventados. `suggestedPrice` sigue siendo el precio de venta sugerido configurado por el usuario, no un impuesto de compra.
 - **Notificaciones acotadas y confirmación explícita.** El alta de una oferta notifica cuando cubre la cantidad de la línea y cambia el precio unitario efectivo, o cuando es del mismo proveedor y reemplaza la seleccionada aunque el precio sea igual. Además, `PUT /draft` conserva o crea el aviso si la línea seleccionada quedó histórica, aunque cambie la cantidad. Confirmar actualiza la selección únicamente si la oferta es del mismo proveedor y producto; una oferta de otro proveedor solo se informa. Para cambiar de proveedor hay que volver a guardar el borrador. Los avisos obsoletos no se aplican, quedan auditables como `stale` y no habilitan el cierre con precio histórico.
 - **Histórico de pedidos, no edición.** Reabrir no edita los pedidos anteriores: los marca `superseded`. No hay endpoint para borrar pedidos históricos.
@@ -329,9 +346,11 @@ Notas de ejecución: la primera corrida del script de evidencia falló por una e
 - `src/quoteRequestService.ts`: oferta parcial, notificaciones, fecha real de carga y compatibilidad con selección/reapertura anteriores.
 - `src/offerFreshness.ts`: comparación de ofertas por fecha real de carga e identificación de vigentes/históricas.
 - `src/supplierRoutes.ts`, `src/supplierController.ts`, `src/supplierService.ts`, `src/departmentRoutes.ts`, `src/departmentController.ts`, `src/departmentService.ts`, `src/productRoutes.ts`, `src/productController.ts`, `src/productService.ts`: separación de proveedores, departamentos y productos.
-- `src/config.ts`: host de escucha loopback por defecto.
-- `src/app.ts`: montaje de routers; conserva sin cambios la implementación de adjuntos de otro modelo.
-- `tests/testMongo.ts`, `tests/lotPricing.test.ts`, `tests/purchaseFlow.test.ts`, `tests/confirmationAndFreshness.test.ts`, `tests/legacyDraftRace.test.ts`, `tests/apiValidation.test.ts`, `tests/comparison.test.ts`, `tests/config.test.ts` y ajustes a las pruebas heredadas.
+- `src/config.ts`: host de escucha loopback por defecto y normalización de `Host`/`Origin`.
+- `src/requestGuard.ts`: mitigación de solicitudes web ajenas contra localhost (no es autenticación).
+- `src/app.ts`: montaje de routers y guardia de Host/Origin antes del parser JSON; conserva la implementación de adjuntos de otro modelo.
+- `src/priceHistory.ts`: nota de contrato con `maxRepetitions` entero o `null`.
+- `tests/testMongo.ts`, `tests/lotPricing.test.ts`, `tests/lotUnlimitedPersistence.test.ts`, `tests/requestGuard.test.ts`, `tests/purchaseFlow.test.ts`, `tests/confirmationAndFreshness.test.ts`, `tests/legacyDraftRace.test.ts`, `tests/apiValidation.test.ts`, `tests/comparison.test.ts`, `tests/config.test.ts` y ajustes a las pruebas heredadas.
 - `examples/verify-purchase-flow.cjs`: evidencia HTTP real.
 - `README.md`, `.env.example`, `docs/CORRECCIONES_BACKEND_OFERTAS.md` y este documento.
 
