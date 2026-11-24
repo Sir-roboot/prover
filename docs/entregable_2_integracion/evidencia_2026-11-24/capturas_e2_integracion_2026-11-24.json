@@ -1,0 +1,1669 @@
+{
+  "titulo": "Evidencia E2 - backend PROVEr (copia de integración)",
+  "proposito": "Intercambios HTTP reales de comparación con ofertas parciales y empate, borrador de compra dividida/parcial, cierre, rechazo de oferta tras cierre, historial, importación, adjuntos y errores 400/404/409.",
+  "fecha": "2026-11-24T18:15:09.590Z",
+  "baseUrl": "http://127.0.0.1:3325",
+  "database": "prover_e2_evidencia_20261124_e2c003",
+  "mongoBase": "mongodb://127.0.0.1:27018",
+  "datos": "Ficticios. No contiene credenciales, datos personales ni datos de producción.",
+  "nota": "Las capturas PNG se renderizan a partir de los mismos registros JSON capturados por HTTP; no son maquetas ni respuestas inventadas.",
+  "status": "failed",
+  "records": [
+    {
+      "sequence": 1,
+      "label": "Salud del servicio",
+      "description": "Verificación inicial de que el servidor HTTP real responde y está conectado.",
+      "executedAt": "2026-11-24T18:15:09.619Z",
+      "durationMs": 25.71,
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:3325/api/health",
+        "path": "/api/health",
+        "headers": {
+          "accept": "application/json"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "statusText": "OK",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "15",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"f-VaSQ4oDUiZblZNAEkkN+sX+q3Sg\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "status": "ok"
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 2,
+      "label": "Base temporal vacía al iniciar",
+      "description": "Comprueba que la base aislada no contiene solicitudes previas antes de crear los datos ficticios.",
+      "executedAt": "2026-11-24T18:15:09.638Z",
+      "durationMs": 17.71,
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:3325/api/quote-requests",
+        "path": "/api/quote-requests",
+        "headers": {
+          "accept": "application/json"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "statusText": "OK",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "2",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"2-l9Fw4VUO7kr8CvBlt4zaMCqXZ0w\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": []
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 3,
+      "label": "Crear proveedor Alfa ficticio",
+      "description": "Alta de proveedor ficticio para la oferta parcial y el empate.",
+      "executedAt": "2026-11-24T18:15:09.679Z",
+      "durationMs": 40.3,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/suppliers",
+        "path": "/api/suppliers",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "name": "Proveedor Alfa (ficticio)",
+          "contact": "alfa@example.test",
+          "channel": "correo"
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "204",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"cc-Wp1BBsH/gn1U0nxfA+L4LfDj1J8\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "name": "Proveedor Alfa (ficticio)",
+          "contact": "alfa@example.test",
+          "channel": "correo",
+          "_id": "6b05d42d771cf3500321b767",
+          "createdAt": "2026-11-24T18:15:09.663Z",
+          "updatedAt": "2026-11-24T18:15:09.663Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 4,
+      "label": "Crear proveedor Beta ficticio",
+      "description": "Alta de proveedor ficticio para la segunda oferta parcial.",
+      "executedAt": "2026-11-24T18:15:09.690Z",
+      "durationMs": 11.32,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/suppliers",
+        "path": "/api/suppliers",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "name": "Proveedor Beta (ficticio)",
+          "contact": "beta@example.test",
+          "channel": "telefono"
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "206",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"ce-R99eYPfpz5zOZzFSTi8Nz63qlcQ\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "name": "Proveedor Beta (ficticio)",
+          "contact": "beta@example.test",
+          "channel": "telefono",
+          "_id": "6b05d42d771cf3500321b769",
+          "createdAt": "2026-11-24T18:15:09.682Z",
+          "updatedAt": "2026-11-24T18:15:09.682Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 5,
+      "label": "Crear proveedor Gamma ficticio",
+      "description": "Alta de proveedor ficticio para una tercera oferta y el adjunto PDF.",
+      "executedAt": "2026-11-24T18:15:09.701Z",
+      "durationMs": 10.42,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/suppliers",
+        "path": "/api/suppliers",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "name": "Proveedor Gamma (ficticio)",
+          "contact": "gamma@example.test",
+          "channel": "mostrador"
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "209",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"d1-R4p4pkmYYtY9txAuKKuQoz0qNjQ\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "name": "Proveedor Gamma (ficticio)",
+          "contact": "gamma@example.test",
+          "channel": "mostrador",
+          "_id": "6b05d42d771cf3500321b76b",
+          "createdAt": "2026-11-24T18:15:09.693Z",
+          "updatedAt": "2026-11-24T18:15:09.693Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 6,
+      "label": "Crear departamento ficticio",
+      "description": "Departamento con regla de precio de venta ficticia (markup 30 %, sin impuestos).",
+      "executedAt": "2026-11-24T18:15:09.716Z",
+      "durationMs": 14.03,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/departments",
+        "path": "/api/departments",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "name": "Abarrotes de prueba 2026-11-24 (ficticio)",
+          "pricing": {
+            "method": "markup",
+            "rate": 0.3,
+            "taxes": []
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "223",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"df-0nWhq6ubcXRXoLwzPg7iBtf0VyA\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "name": "Abarrotes de prueba 2026-11-24 (ficticio)",
+          "pricing": {
+            "method": "markup",
+            "rate": 0.3,
+            "taxes": []
+          },
+          "_id": "6b05d42d771cf3500321b76d",
+          "createdAt": "2026-11-24T18:15:09.707Z",
+          "updatedAt": "2026-11-24T18:15:09.707Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 7,
+      "label": "Crear producto A ficticio",
+      "description": "Producto ficticio que se compra dividido entre dos proveedores.",
+      "executedAt": "2026-11-24T18:15:09.733Z",
+      "durationMs": 17.27,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/products",
+        "path": "/api/products",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "name": "Café molido 500 g (ficticio)",
+          "unit": "pieza",
+          "departmentId": "6b05d42d771cf3500321b76d"
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "216",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"d8-wW5YOlGgKcdj9e+nRDpm0b5o6jY\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "name": "Café molido 500 g (ficticio)",
+          "unit": "pieza",
+          "departmentId": "6b05d42d771cf3500321b76d",
+          "_id": "6b05d42d771cf3500321b770",
+          "createdAt": "2026-11-24T18:15:09.724Z",
+          "updatedAt": "2026-11-24T18:15:09.724Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 8,
+      "label": "Crear producto B ficticio",
+      "description": "Segundo producto ficticio para demostrar compra parcial de una partida.",
+      "executedAt": "2026-11-24T18:15:09.746Z",
+      "durationMs": 12.54,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/products",
+        "path": "/api/products",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "name": "Azúcar estándar 1 kg (ficticio)",
+          "unit": "bolsa",
+          "departmentId": "6b05d42d771cf3500321b76d"
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "220",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"dc-RWmtk3TOWOrc2L8kTnXwGUVriHE\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "name": "Azúcar estándar 1 kg (ficticio)",
+          "unit": "bolsa",
+          "departmentId": "6b05d42d771cf3500321b76d",
+          "_id": "6b05d42d771cf3500321b773",
+          "createdAt": "2026-11-24T18:15:09.739Z",
+          "updatedAt": "2026-11-24T18:15:09.739Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 9,
+      "label": "Crear solicitud principal ficticia",
+      "description": "Solicitud con dos partidas: 10 piezas del producto A y 4 bolsas del producto B.",
+      "executedAt": "2026-11-24T18:15:09.765Z",
+      "durationMs": 17.85,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/quote-requests",
+        "path": "/api/quote-requests",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "title": "Compra semanal ficticia 2026-11-24",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 10
+            },
+            {
+              "productId": "6b05d42d771cf3500321b773",
+              "quantity": 4
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "340",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"154-0jXgggQ8xeJ+sgO5rbiPxdH39TY\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "title": "Compra semanal ficticia 2026-11-24",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 10
+            },
+            {
+              "productId": "6b05d42d771cf3500321b773",
+              "quantity": 4
+            }
+          ],
+          "status": "open",
+          "offersRevision": 0,
+          "_id": "6b05d42d771cf3500321b776",
+          "decisionHistory": [],
+          "createdAt": "2026-11-24T18:15:09.756Z",
+          "updatedAt": "2026-11-24T18:15:09.756Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 10,
+      "label": "Crear solicitud para importación ficticia",
+      "description": "Solicitud separada para confirmar una importación CSV con un proveedor.",
+      "executedAt": "2026-11-24T18:15:09.780Z",
+      "durationMs": 14.55,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/quote-requests",
+        "path": "/api/quote-requests",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "title": "Compra para importación ficticia 2026-11-24",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 10
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "296",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"128-mJOTAuTD6OMT5TN7CD8Z9q+voTc\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "title": "Compra para importación ficticia 2026-11-24",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 10
+            }
+          ],
+          "status": "open",
+          "offersRevision": 0,
+          "_id": "6b05d42d771cf3500321b779",
+          "decisionHistory": [],
+          "createdAt": "2026-11-24T18:15:09.772Z",
+          "updatedAt": "2026-11-24T18:15:09.772Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 11,
+      "label": "Crear solicitud para cierre vacío",
+      "description": "Solicitud auxiliar para demostrar el rechazo 409 al cerrar un borrador sin partidas.",
+      "executedAt": "2026-11-24T18:15:09.794Z",
+      "durationMs": 13.8,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/quote-requests",
+        "path": "/api/quote-requests",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "title": "Solicitud auxiliar ficticia sin selecciones",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 1
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "294",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"126-J+o77NzpB/dWeJW2YQhlaLJ0fSc\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "title": "Solicitud auxiliar ficticia sin selecciones",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 1
+            }
+          ],
+          "status": "open",
+          "offersRevision": 0,
+          "_id": "6b05d42d771cf3500321b77c",
+          "decisionHistory": [],
+          "createdAt": "2026-11-24T18:15:09.786Z",
+          "updatedAt": "2026-11-24T18:15:09.786Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 12,
+      "label": "Oferta parcial Alfa (A, 6 unidades, lote)",
+      "description": "Oferta parcial con precio normal 30 y lote de 2 unidades a 24, sin límite de repeticiones; cargo adicional 5.",
+      "executedAt": "2026-11-24T18:15:09.841Z",
+      "durationMs": 46.32,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/quote-requests/6b05d42d771cf3500321b776/offers",
+        "path": "/api/quote-requests/6b05d42d771cf3500321b776/offers",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "supplierId": "6b05d42d771cf3500321b767",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 6,
+              "unitCost": 30,
+              "discount": {
+                "lotQuantity": 2,
+                "normalPrice": 30,
+                "promotionalPrice": 24,
+                "maxRepetitions": null
+              }
+            }
+          ],
+          "extraCharges": 5,
+          "deliveryDays": 1,
+          "paymentTerms": "Contado ficticio",
+          "sourceChannel": "correo"
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "669",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"29d-YEmcm+FdRLN6iepRNMDVmRe5edM\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "requestId": "6b05d42d771cf3500321b776",
+          "supplierId": "6b05d42d771cf3500321b767",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 6,
+              "unitCost": 30,
+              "discount": {
+                "lotQuantity": 2,
+                "normalPrice": 30,
+                "promotionalPrice": 24,
+                "maxRepetitions": null
+              },
+              "suggestedPrice": {
+                "source": "department",
+                "cost": 30,
+                "method": "markup",
+                "rate": 0.3,
+                "profit": 9,
+                "subtotal": 39,
+                "taxes": [],
+                "finalPrice": 39,
+                "calculatedAt": "2026-11-24T18:15:09.819Z"
+              }
+            }
+          ],
+          "extraCharges": 5,
+          "deliveryDays": 1,
+          "paymentTerms": "Contado ficticio",
+          "sourceChannel": "correo",
+          "total": 149,
+          "priceSource": "manual",
+          "_id": "6b05d42d771cf3500321b782",
+          "createdAt": "2026-11-24T18:15:09.823Z",
+          "updatedAt": "2026-11-24T18:15:09.823Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 13,
+      "label": "Oferta parcial Beta (A, 5 unidades, empate)",
+      "description": "Oferta parcial con el mismo costo anunciado 30 que Alfa, pero cantidad 5; empate real en la comparación.",
+      "executedAt": "2026-11-24T18:15:09.878Z",
+      "durationMs": 36.83,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/quote-requests/6b05d42d771cf3500321b776/offers",
+        "path": "/api/quote-requests/6b05d42d771cf3500321b776/offers",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "supplierId": "6b05d42d771cf3500321b769",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 5,
+              "unitCost": 30,
+              "discount": {
+                "lotQuantity": 5,
+                "normalPrice": 30,
+                "promotionalPrice": 27,
+                "maxRepetitions": 1
+              }
+            }
+          ],
+          "extraCharges": 0,
+          "deliveryDays": 1,
+          "paymentTerms": "Contado ficticio",
+          "sourceChannel": "correo"
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "666",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"29a-bEvGtB+s3/jtzNoojddghOmDPMY\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "requestId": "6b05d42d771cf3500321b776",
+          "supplierId": "6b05d42d771cf3500321b769",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 5,
+              "unitCost": 30,
+              "discount": {
+                "lotQuantity": 5,
+                "normalPrice": 30,
+                "promotionalPrice": 27,
+                "maxRepetitions": 1
+              },
+              "suggestedPrice": {
+                "source": "department",
+                "cost": 30,
+                "method": "markup",
+                "rate": 0.3,
+                "profit": 9,
+                "subtotal": 39,
+                "taxes": [],
+                "finalPrice": 39,
+                "calculatedAt": "2026-11-24T18:15:09.859Z"
+              }
+            }
+          ],
+          "extraCharges": 0,
+          "deliveryDays": 1,
+          "paymentTerms": "Contado ficticio",
+          "sourceChannel": "correo",
+          "total": 135,
+          "priceSource": "manual",
+          "_id": "6b05d42d771cf3500321b789",
+          "createdAt": "2026-11-24T18:15:09.861Z",
+          "updatedAt": "2026-11-24T18:15:09.861Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 14,
+      "label": "Oferta parcial Gamma (A, 3 unidades)",
+      "description": "Tercera oferta parcial con costo 35; queda en segundo lugar de la comparación por costo anunciado.",
+      "executedAt": "2026-11-24T18:15:09.912Z",
+      "durationMs": 33.88,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/quote-requests/6b05d42d771cf3500321b776/offers",
+        "path": "/api/quote-requests/6b05d42d771cf3500321b776/offers",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "supplierId": "6b05d42d771cf3500321b76b",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 3,
+              "unitCost": 35
+            }
+          ],
+          "extraCharges": 0,
+          "deliveryDays": 1,
+          "paymentTerms": "Contado ficticio",
+          "sourceChannel": "correo"
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "586",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"24a-9WjE2QykrkaGtTDVU31dQugNHU4\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "requestId": "6b05d42d771cf3500321b776",
+          "supplierId": "6b05d42d771cf3500321b76b",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 3,
+              "unitCost": 35,
+              "suggestedPrice": {
+                "source": "department",
+                "cost": 35,
+                "method": "markup",
+                "rate": 0.3,
+                "profit": 10.5,
+                "subtotal": 45.5,
+                "taxes": [],
+                "finalPrice": 45.5,
+                "calculatedAt": "2026-11-24T18:15:09.896Z"
+              }
+            }
+          ],
+          "extraCharges": 0,
+          "deliveryDays": 1,
+          "paymentTerms": "Contado ficticio",
+          "sourceChannel": "correo",
+          "total": 105,
+          "priceSource": "manual",
+          "_id": "6b05d42d771cf3500321b790",
+          "createdAt": "2026-11-24T18:15:09.898Z",
+          "updatedAt": "2026-11-24T18:15:09.898Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 15,
+      "label": "Oferta Alfa (B, 4 unidades)",
+      "description": "Oferta para la segunda partida; cargo adicional 15 y sin descuento por lote.",
+      "executedAt": "2026-11-24T18:15:09.945Z",
+      "durationMs": 32.04,
+      "request": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3325/api/quote-requests/6b05d42d771cf3500321b776/offers",
+        "path": "/api/quote-requests/6b05d42d771cf3500321b776/offers",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": {
+          "supplierId": "6b05d42d771cf3500321b767",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b773",
+              "quantity": 4,
+              "unitCost": 50
+            }
+          ],
+          "extraCharges": 15,
+          "deliveryDays": 1,
+          "paymentTerms": "Contado ficticio",
+          "sourceChannel": "correo"
+        }
+      },
+      "response": {
+        "status": 201,
+        "statusText": "Created",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "581",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"245-SFrhUIKlOIDvUNcT+FUBXXjFKRU\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "requestId": "6b05d42d771cf3500321b776",
+          "supplierId": "6b05d42d771cf3500321b767",
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b773",
+              "quantity": 4,
+              "unitCost": 50,
+              "suggestedPrice": {
+                "source": "department",
+                "cost": 50,
+                "method": "markup",
+                "rate": 0.3,
+                "profit": 15,
+                "subtotal": 65,
+                "taxes": [],
+                "finalPrice": 65,
+                "calculatedAt": "2026-11-24T18:15:09.930Z"
+              }
+            }
+          ],
+          "extraCharges": 15,
+          "deliveryDays": 1,
+          "paymentTerms": "Contado ficticio",
+          "sourceChannel": "correo",
+          "total": 215,
+          "priceSource": "manual",
+          "_id": "6b05d42d771cf3500321b797",
+          "createdAt": "2026-11-24T18:15:09.932Z",
+          "updatedAt": "2026-11-24T18:15:09.932Z",
+          "__v": 0
+        }
+      },
+      "validation": {
+        "passed": true
+      }
+    },
+    {
+      "sequence": 16,
+      "label": "Comparación con ofertas parciales y empate",
+      "description": "Ninguna oferta cubre sola las 10 unidades; se muestran todas las ofertas vigentes por costo anunciado y el empate real 30 entre Alfa y Beta. No se elige proveedor.",
+      "executedAt": "2026-11-24T18:15:09.983Z",
+      "durationMs": 37.65,
+      "request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:3325/api/quote-requests/6b05d42d771cf3500321b776/comparison",
+        "path": "/api/quote-requests/6b05d42d771cf3500321b776/comparison",
+        "headers": {
+          "accept": "application/json"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "statusText": "OK",
+        "headers": {
+          "connection": "keep-alive",
+          "content-length": "13248",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Tue, 24 Nov 2026 18:15:09 GMT",
+          "etag": "W/\"33c0-86OW0TAYuy073hLs7CdiffbJct4\"",
+          "keep-alive": "timeout=5",
+          "x-powered-by": "Express"
+        },
+        "body": {
+          "requestId": "6b05d42d771cf3500321b776",
+          "title": "Compra semanal ficticia 2026-11-24",
+          "quotes": [
+            {
+              "_id": "6b05d42d771cf3500321b790",
+              "requestId": "6b05d42d771cf3500321b776",
+              "supplierId": {
+                "_id": "6b05d42d771cf3500321b76b",
+                "name": "Proveedor Gamma (ficticio)",
+                "id": "6b05d42d771cf3500321b76b"
+              },
+              "items": [
+                {
+                  "productId": "6b05d42d771cf3500321b770",
+                  "quantity": 3,
+                  "unitCost": 35,
+                  "suggestedPrice": {
+                    "source": "department",
+                    "cost": 35,
+                    "method": "markup",
+                    "rate": 0.3,
+                    "profit": 10.5,
+                    "subtotal": 45.5,
+                    "taxes": [],
+                    "finalPrice": 45.5,
+                    "calculatedAt": "2026-11-24T18:15:09.896Z"
+                  }
+                }
+              ],
+              "extraCharges": 0,
+              "deliveryDays": 1,
+              "paymentTerms": "Contado ficticio",
+              "sourceChannel": "correo",
+              "total": 105,
+              "priceSource": "manual",
+              "createdAt": "2026-11-24T18:15:09.898Z",
+              "updatedAt": "2026-11-24T18:15:09.898Z",
+              "__v": 0,
+              "id": "6b05d42d771cf3500321b790",
+              "priceLoadDate": "2026-11-24T18:15:09.898Z",
+              "isCurrent": true,
+              "currentProducts": [
+                "6b05d42d771cf3500321b770"
+              ],
+              "supersededProducts": [],
+              "supersededBy": {}
+            },
+            {
+              "_id": "6b05d42d771cf3500321b789",
+              "requestId": "6b05d42d771cf3500321b776",
+              "supplierId": {
+                "_id": "6b05d42d771cf3500321b769",
+                "name": "Proveedor Beta (ficticio)",
+                "id": "6b05d42d771cf3500321b769"
+              },
+              "items": [
+                {
+                  "productId": "6b05d42d771cf3500321b770",
+                  "quantity": 5,
+                  "unitCost": 30,
+                  "discount": {
+                    "lotQuantity": 5,
+                    "normalPrice": 30,
+                    "promotionalPrice": 27,
+                    "maxRepetitions": 1
+                  },
+                  "suggestedPrice": {
+                    "source": "department",
+                    "cost": 30,
+                    "method": "markup",
+                    "rate": 0.3,
+                    "profit": 9,
+                    "subtotal": 39,
+                    "taxes": [],
+                    "finalPrice": 39,
+                    "calculatedAt": "2026-11-24T18:15:09.859Z"
+                  }
+                }
+              ],
+              "extraCharges": 0,
+              "deliveryDays": 1,
+              "paymentTerms": "Contado ficticio",
+              "sourceChannel": "correo",
+              "total": 135,
+              "priceSource": "manual",
+              "createdAt": "2026-11-24T18:15:09.861Z",
+              "updatedAt": "2026-11-24T18:15:09.861Z",
+              "__v": 0,
+              "id": "6b05d42d771cf3500321b789",
+              "priceLoadDate": "2026-11-24T18:15:09.861Z",
+              "isCurrent": true,
+              "currentProducts": [
+                "6b05d42d771cf3500321b770"
+              ],
+              "supersededProducts": [],
+              "supersededBy": {}
+            },
+            {
+              "_id": "6b05d42d771cf3500321b782",
+              "requestId": "6b05d42d771cf3500321b776",
+              "supplierId": {
+                "_id": "6b05d42d771cf3500321b767",
+                "name": "Proveedor Alfa (ficticio)",
+                "id": "6b05d42d771cf3500321b767"
+              },
+              "items": [
+                {
+                  "productId": "6b05d42d771cf3500321b770",
+                  "quantity": 6,
+                  "unitCost": 30,
+                  "discount": {
+                    "lotQuantity": 2,
+                    "normalPrice": 30,
+                    "promotionalPrice": 24,
+                    "maxRepetitions": null
+                  },
+                  "suggestedPrice": {
+                    "source": "department",
+                    "cost": 30,
+                    "method": "markup",
+                    "rate": 0.3,
+                    "profit": 9,
+                    "subtotal": 39,
+                    "taxes": [],
+                    "finalPrice": 39,
+                    "calculatedAt": "2026-11-24T18:15:09.819Z"
+                  }
+                }
+              ],
+              "extraCharges": 5,
+              "deliveryDays": 1,
+              "paymentTerms": "Contado ficticio",
+              "sourceChannel": "correo",
+              "total": 149,
+              "priceSource": "manual",
+              "createdAt": "2026-11-24T18:15:09.823Z",
+              "updatedAt": "2026-11-24T18:15:09.823Z",
+              "__v": 0,
+              "id": "6b05d42d771cf3500321b782",
+              "priceLoadDate": "2026-11-24T18:15:09.823Z",
+              "isCurrent": true,
+              "currentProducts": [
+                "6b05d42d771cf3500321b770"
+              ],
+              "supersededProducts": [],
+              "supersededBy": {}
+            },
+            {
+              "_id": "6b05d42d771cf3500321b797",
+              "requestId": "6b05d42d771cf3500321b776",
+              "supplierId": {
+                "_id": "6b05d42d771cf3500321b767",
+                "name": "Proveedor Alfa (ficticio)",
+                "id": "6b05d42d771cf3500321b767"
+              },
+              "items": [
+                {
+                  "productId": "6b05d42d771cf3500321b773",
+                  "quantity": 4,
+                  "unitCost": 50,
+                  "suggestedPrice": {
+                    "source": "department",
+                    "cost": 50,
+                    "method": "markup",
+                    "rate": 0.3,
+                    "profit": 15,
+                    "subtotal": 65,
+                    "taxes": [],
+                    "finalPrice": 65,
+                    "calculatedAt": "2026-11-24T18:15:09.930Z"
+                  }
+                }
+              ],
+              "extraCharges": 15,
+              "deliveryDays": 1,
+              "paymentTerms": "Contado ficticio",
+              "sourceChannel": "correo",
+              "total": 215,
+              "priceSource": "manual",
+              "createdAt": "2026-11-24T18:15:09.932Z",
+              "updatedAt": "2026-11-24T18:15:09.932Z",
+              "__v": 0,
+              "id": "6b05d42d771cf3500321b797",
+              "priceLoadDate": "2026-11-24T18:15:09.932Z",
+              "isCurrent": true,
+              "currentProducts": [
+                "6b05d42d771cf3500321b773"
+              ],
+              "supersededProducts": [],
+              "supersededBy": {}
+            }
+          ],
+          "currentQuotes": [
+            {
+              "_id": "6b05d42d771cf3500321b790",
+              "requestId": "6b05d42d771cf3500321b776",
+              "supplierId": {
+                "_id": "6b05d42d771cf3500321b76b",
+                "name": "Proveedor Gamma (ficticio)",
+                "id": "6b05d42d771cf3500321b76b"
+              },
+              "items": [
+                {
+                  "productId": "6b05d42d771cf3500321b770",
+                  "quantity": 3,
+                  "unitCost": 35,
+                  "suggestedPrice": {
+                    "source": "department",
+                    "cost": 35,
+                    "method": "markup",
+                    "rate": 0.3,
+                    "profit": 10.5,
+                    "subtotal": 45.5,
+                    "taxes": [],
+                    "finalPrice": 45.5,
+                    "calculatedAt": "2026-11-24T18:15:09.896Z"
+                  }
+                }
+              ],
+              "extraCharges": 0,
+              "deliveryDays": 1,
+              "paymentTerms": "Contado ficticio",
+              "sourceChannel": "correo",
+              "total": 105,
+              "priceSource": "manual",
+              "createdAt": "2026-11-24T18:15:09.898Z",
+              "updatedAt": "2026-11-24T18:15:09.898Z",
+              "__v": 0,
+              "id": "6b05d42d771cf3500321b790",
+              "priceLoadDate": "2026-11-24T18:15:09.898Z",
+              "isCurrent": true,
+              "currentProducts": [
+                "6b05d42d771cf3500321b770"
+              ],
+              "supersededProducts": [],
+              "supersededBy": {}
+            },
+            {
+              "_id": "6b05d42d771cf3500321b789",
+              "requestId": "6b05d42d771cf3500321b776",
+              "supplierId": {
+                "_id": "6b05d42d771cf3500321b769",
+                "name": "Proveedor Beta (ficticio)",
+                "id": "6b05d42d771cf3500321b769"
+              },
+              "items": [
+                {
+                  "productId": "6b05d42d771cf3500321b770",
+                  "quantity": 5,
+                  "unitCost": 30,
+                  "discount": {
+                    "lotQuantity": 5,
+                    "normalPrice": 30,
+                    "promotionalPrice": 27,
+                    "maxRepetitions": 1
+                  },
+                  "suggestedPrice": {
+                    "source": "department",
+                    "cost": 30,
+                    "method": "markup",
+                    "rate": 0.3,
+                    "profit": 9,
+                    "subtotal": 39,
+                    "taxes": [],
+                    "finalPrice": 39,
+                    "calculatedAt": "2026-11-24T18:15:09.859Z"
+                  }
+                }
+              ],
+              "extraCharges": 0,
+              "deliveryDays": 1,
+              "paymentTerms": "Contado ficticio",
+              "sourceChannel": "correo",
+              "total": 135,
+              "priceSource": "manual",
+              "createdAt": "2026-11-24T18:15:09.861Z",
+              "updatedAt": "2026-11-24T18:15:09.861Z",
+              "__v": 0,
+              "id": "6b05d42d771cf3500321b789",
+              "priceLoadDate": "2026-11-24T18:15:09.861Z",
+              "isCurrent": true,
+              "currentProducts": [
+                "6b05d42d771cf3500321b770"
+              ],
+              "supersededProducts": [],
+              "supersededBy": {}
+            },
+            {
+              "_id": "6b05d42d771cf3500321b782",
+              "requestId": "6b05d42d771cf3500321b776",
+              "supplierId": {
+                "_id": "6b05d42d771cf3500321b767",
+                "name": "Proveedor Alfa (ficticio)",
+                "id": "6b05d42d771cf3500321b767"
+              },
+              "items": [
+                {
+                  "productId": "6b05d42d771cf3500321b770",
+                  "quantity": 6,
+                  "unitCost": 30,
+                  "discount": {
+                    "lotQuantity": 2,
+                    "normalPrice": 30,
+                    "promotionalPrice": 24,
+                    "maxRepetitions": null
+                  },
+                  "suggestedPrice": {
+                    "source": "department",
+                    "cost": 30,
+                    "method": "markup",
+                    "rate": 0.3,
+                    "profit": 9,
+                    "subtotal": 39,
+                    "taxes": [],
+                    "finalPrice": 39,
+                    "calculatedAt": "2026-11-24T18:15:09.819Z"
+                  }
+                }
+              ],
+              "extraCharges": 5,
+              "deliveryDays": 1,
+              "paymentTerms": "Contado ficticio",
+              "sourceChannel": "correo",
+              "total": 149,
+              "priceSource": "manual",
+              "createdAt": "2026-11-24T18:15:09.823Z",
+              "updatedAt": "2026-11-24T18:15:09.823Z",
+              "__v": 0,
+              "id": "6b05d42d771cf3500321b782",
+              "priceLoadDate": "2026-11-24T18:15:09.823Z",
+              "isCurrent": true,
+              "currentProducts": [
+                "6b05d42d771cf3500321b770"
+              ],
+              "supersededProducts": [],
+              "supersededBy": {}
+            },
+            {
+              "_id": "6b05d42d771cf3500321b797",
+              "requestId": "6b05d42d771cf3500321b776",
+              "supplierId": {
+                "_id": "6b05d42d771cf3500321b767",
+                "name": "Proveedor Alfa (ficticio)",
+                "id": "6b05d42d771cf3500321b767"
+              },
+              "items": [
+                {
+                  "productId": "6b05d42d771cf3500321b773",
+                  "quantity": 4,
+                  "unitCost": 50,
+                  "suggestedPrice": {
+                    "source": "department",
+                    "cost": 50,
+                    "method": "markup",
+                    "rate": 0.3,
+                    "profit": 15,
+                    "subtotal": 65,
+                    "taxes": [],
+                    "finalPrice": 65,
+                    "calculatedAt": "2026-11-24T18:15:09.930Z"
+                  }
+                }
+              ],
+              "extraCharges": 15,
+              "deliveryDays": 1,
+              "paymentTerms": "Contado ficticio",
+              "sourceChannel": "correo",
+              "total": 215,
+              "priceSource": "manual",
+              "createdAt": "2026-11-24T18:15:09.932Z",
+              "updatedAt": "2026-11-24T18:15:09.932Z",
+              "__v": 0,
+              "id": "6b05d42d771cf3500321b797",
+              "priceLoadDate": "2026-11-24T18:15:09.932Z",
+              "isCurrent": true,
+              "currentProducts": [
+                "6b05d42d771cf3500321b773"
+              ],
+              "supersededProducts": [],
+              "supersededBy": {}
+            }
+          ],
+          "historicalQuotes": [],
+          "lowestPriceByProduct": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "requestedQuantity": 10,
+              "lowestSubtotal": null,
+              "lowestUnitPrice": null,
+              "quoteIds": [],
+              "currentOffers": [
+                {
+                  "quoteId": "6b05d42d771cf3500321b790",
+                  "supplierId": "6b05d42d771cf3500321b76b",
+                  "supplierName": "Proveedor Gamma (ficticio)",
+                  "offeredQuantity": 3,
+                  "coversRequestedQuantity": false,
+                  "quantityPriced": 3,
+                  "unitCost": 35,
+                  "discount": null,
+                  "unitPrice": 35,
+                  "subtotal": 105,
+                  "priceLoadDate": "2026-11-24T18:15:09.898Z",
+                  "priceSource": "manual"
+                },
+                {
+                  "quoteId": "6b05d42d771cf3500321b789",
+                  "supplierId": "6b05d42d771cf3500321b769",
+                  "supplierName": "Proveedor Beta (ficticio)",
+                  "offeredQuantity": 5,
+                  "coversRequestedQuantity": false,
+                  "quantityPriced": 5,
+                  "unitCost": 30,
+                  "discount": {
+                    "lotQuantity": 5,
+                    "normalPrice": 30,
+                    "promotionalPrice": 27,
+                    "maxRepetitions": 1
+                  },
+                  "unitPrice": 27,
+                  "subtotal": 135,
+                  "priceLoadDate": "2026-11-24T18:15:09.861Z",
+                  "priceSource": "manual"
+                },
+                {
+                  "quoteId": "6b05d42d771cf3500321b782",
+                  "supplierId": "6b05d42d771cf3500321b767",
+                  "supplierName": "Proveedor Alfa (ficticio)",
+                  "offeredQuantity": 6,
+                  "coversRequestedQuantity": false,
+                  "quantityPriced": 6,
+                  "unitCost": 30,
+                  "discount": {
+                    "lotQuantity": 2,
+                    "normalPrice": 30,
+                    "promotionalPrice": 24,
+                    "maxRepetitions": null
+                  },
+                  "unitPrice": 24,
+                  "subtotal": 144,
+                  "priceLoadDate": "2026-11-24T18:15:09.823Z",
+                  "priceSource": "manual"
+                }
+              ],
+              "historicalOffers": [],
+              "currentOffersByUnitCost": [
+                {
+                  "quoteId": "6b05d42d771cf3500321b782",
+                  "supplierId": "6b05d42d771cf3500321b767",
+                  "supplierName": "Proveedor Alfa (ficticio)",
+                  "announcedUnitCost": 30,
+                  "displayUnitCost": 30,
+                  "offeredQuantity": 6,
+                  "coversRequestedQuantity": false,
+                  "lotConditions": {
+                    "lotQuantity": 2,
+                    "normalPrice": 30,
+                    "promotionalPrice": 24,
+                    "maxRepetitions": null
+                  },
+                  "priceLoadDate": "2026-11-24T18:15:09.823Z",
+                  "priceSource": "manual",
+                  "rank": 1,
+                  "tied": true
+                },
+                {
+                  "quoteId": "6b05d42d771cf3500321b789",
+                  "supplierId": "6b05d42d771cf3500321b769",
+                  "supplierName": "Proveedor Beta (ficticio)",
+                  "announcedUnitCost": 30,
+                  "displayUnitCost": 30,
+                  "offeredQuantity": 5,
+                  "coversRequestedQuantity": false,
+                  "lotConditions": {
+                    "lotQuantity": 5,
+                    "normalPrice": 30,
+                    "promotionalPrice": 27,
+                    "maxRepetitions": 1
+                  },
+                  "priceLoadDate": "2026-11-24T18:15:09.861Z",
+                  "priceSource": "manual",
+                  "rank": 1,
+                  "tied": true
+                },
+                {
+                  "quoteId": "6b05d42d771cf3500321b790",
+                  "supplierId": "6b05d42d771cf3500321b76b",
+                  "supplierName": "Proveedor Gamma (ficticio)",
+                  "announcedUnitCost": 35,
+                  "displayUnitCost": 35,
+                  "offeredQuantity": 3,
+                  "coversRequestedQuantity": false,
+                  "lotConditions": null,
+                  "priceLoadDate": "2026-11-24T18:15:09.898Z",
+                  "priceSource": "manual",
+                  "rank": 2,
+                  "tied": false
+                }
+              ],
+              "lowestAnnouncedUnitCost": 30,
+              "lowestAnnouncedUnitCostQuoteIds": [
+                "6b05d42d771cf3500321b782",
+                "6b05d42d771cf3500321b789"
+              ],
+              "announcedUnitCostTies": [
+                {
+                  "rank": 1,
+                  "announcedUnitCost": 30,
+                  "quoteIds": [
+                    "6b05d42d771cf3500321b782",
+                    "6b05d42d771cf3500321b789"
+                  ]
+                }
+              ],
+              "note": "Ninguna oferta vigente cubre por sí sola la cantidad solicitada; `lowestSubtotal`, `lowestUnitPrice` y `quoteIds` quedan vacíos. `currentOffersByUnitCost` sigue mostrando todas las ofertas vigentes, incluidas las parciales, por costo unitario anunciado (`unitCost`) con la precisión guardada, sin redondear para decidir empates; `displayUnitCost` es solo una representación de 4 decimales. Incluye proveedor, cantidad disponible y reglas por lote, para que el usuario reparta el producto. No compara subtotales de cantidades distintas, no aplica precios promocionales sin una cantidad elegida y no elige proveedor."
+            },
+            {
+              "productId": "6b05d42d771cf3500321b773",
+              "requestedQuantity": 4,
+              "lowestSubtotal": 200,
+              "lowestUnitPrice": 50,
+              "quoteIds": [
+                "6b05d42d771cf3500321b797"
+              ],
+              "currentOffers": [
+                {
+                  "quoteId": "6b05d42d771cf3500321b797",
+                  "supplierId": "6b05d42d771cf3500321b767",
+                  "supplierName": "Proveedor Alfa (ficticio)",
+                  "offeredQuantity": 4,
+                  "coversRequestedQuantity": true,
+                  "quantityPriced": 4,
+                  "unitCost": 50,
+                  "discount": null,
+                  "unitPrice": 50,
+                  "subtotal": 200,
+                  "priceLoadDate": "2026-11-24T18:15:09.932Z",
+                  "priceSource": "manual"
+                }
+              ],
+              "historicalOffers": [],
+              "currentOffersByUnitCost": [
+                {
+                  "quoteId": "6b05d42d771cf3500321b797",
+                  "supplierId": "6b05d42d771cf3500321b767",
+                  "supplierName": "Proveedor Alfa (ficticio)",
+                  "announcedUnitCost": 50,
+                  "displayUnitCost": 50,
+                  "offeredQuantity": 4,
+                  "coversRequestedQuantity": true,
+                  "lotConditions": null,
+                  "priceLoadDate": "2026-11-24T18:15:09.932Z",
+                  "priceSource": "manual",
+                  "rank": 1,
+                  "tied": false
+                }
+              ],
+              "lowestAnnouncedUnitCost": 50,
+              "lowestAnnouncedUnitCostQuoteIds": [
+                "6b05d42d771cf3500321b797"
+              ],
+              "announcedUnitCostTies": [],
+              "note": "`lowestSubtotal`, `lowestUnitPrice` y `quoteIds` solo consideran ofertas vigentes que cubren la cantidad solicitada y conservan todos los empates de subtotal. `currentOffersByUnitCost` ordena todas las ofertas vigentes del producto, incluidas las parciales, por costo unitario anunciado (`unitCost`) con la precisión guardada, sin redondear para decidir empates; `displayUnitCost` es solo una representación de 4 decimales. Incluye proveedor, cantidad disponible y reglas por lote. No compara subtotales de cantidades distintas, no aplica precios promocionales sin una cantidad elegida y no elige proveedor."
+            }
+          ],
+          "lowestPriceComparison": {
+            "comparable": false,
+            "reason": "No todas las ofertas vigentes cubren el mismo conjunto de productos y cantidades; compara por producto.",
+            "quoteIds": []
+          },
+          "lowestPriceQuoteIds": [],
+          "note": "La comparación distingue ofertas vigentes (`isCurrent: true`, última cargada por proveedor y producto según `priceLoadDate`) de históricas (`supersededBy`/`supersededProducts`). `lowestPriceByProduct` calcula el menor precio por producto solo entre ofertas vigentes que cubren la cantidad solicitada e incluye todos los empates. `lowestPriceByProduct[].currentOffersByUnitCost` ordena TODAS las ofertas vigentes del producto (incluidas las parciales) por costo unitario anunciado, con proveedor, cantidad disponible, reglas por lote, posición y todos los empates; no compara subtotales de cantidades distintas, no aplica precios promocionales sin una cantidad elegida y no elige proveedor. `lowestPriceQuoteIds` solo declara un total menor cuando todas las ofertas vigentes cubren el mismo conjunto y cantidades; si son parciales, queda vacío. El usuario decide considerando también entrega y pago; no hay autoselección."
+        }
+      },
+      "validation": {
+        "passed": false,
+        "error": "Cannot read properties of undefined (reading 'id')"
+      }
+    }
+  ],
+  "images": [],
+  "error": {
+    "message": "Cannot read properties of undefined (reading 'id')",
+    "stack": "Error: Cannot read properties of undefined (reading 'id')\n    at callJson (C:\\Users\\santi\\OneDrive - ITESO\\documentos_que_eran_de_escritorio\\santiago\\html\\serviciosWeb\\web2\\.prover_e2_integracion\\examples\\capture-e2-integracion.cjs:120:33)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)\n    at async capture (C:\\Users\\santi\\OneDrive - ITESO\\documentos_que_eran_de_escritorio\\santiago\\html\\serviciosWeb\\web2\\.prover_e2_integracion\\examples\\capture-e2-integracion.cjs:613:3)\n    at async main (C:\\Users\\santi\\OneDrive - ITESO\\documentos_que_eran_de_escritorio\\santiago\\html\\serviciosWeb\\web2\\.prover_e2_integracion\\examples\\capture-e2-integracion.cjs:1019:5)"
+  },
+  "persistence": {
+    "checkedAt": "2026-11-24T18:15:10.155Z",
+    "read": {
+      "collections": {
+        "purchaseorders": 0,
+        "quoterequests": 3,
+        "quotes": 4,
+        "importrevisions": 0,
+        "importevidences": 0,
+        "purchasedrafts": 0,
+        "products": 2,
+        "catalog_creation_locks": 0,
+        "departments": 1,
+        "suppliers": 3
+      },
+      "requests": [
+        {
+          "id": "6b05d42d771cf3500321b776",
+          "title": "Compra semanal ficticia 2026-11-24",
+          "status": "open",
+          "selectedQuoteId": null,
+          "offersRevision": 4,
+          "purchaseMode": null
+        },
+        {
+          "id": "6b05d42d771cf3500321b779",
+          "title": "Compra para importación ficticia 2026-11-24",
+          "status": "open",
+          "selectedQuoteId": null,
+          "offersRevision": 0,
+          "purchaseMode": null
+        },
+        {
+          "id": "6b05d42d771cf3500321b77c",
+          "title": "Solicitud auxiliar ficticia sin selecciones",
+          "status": "open",
+          "selectedQuoteId": null,
+          "offersRevision": 0,
+          "purchaseMode": null
+        }
+      ],
+      "drafts": [],
+      "orders": [],
+      "evidence": [],
+      "quotes": [
+        {
+          "id": "6b05d42d771cf3500321b782",
+          "requestId": "6b05d42d771cf3500321b776",
+          "supplierId": "6b05d42d771cf3500321b767",
+          "priceSource": "manual",
+          "priceUploadedAt": null,
+          "attachment": null,
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 6,
+              "unitCost": 30,
+              "note": null
+            }
+          ]
+        },
+        {
+          "id": "6b05d42d771cf3500321b789",
+          "requestId": "6b05d42d771cf3500321b776",
+          "supplierId": "6b05d42d771cf3500321b769",
+          "priceSource": "manual",
+          "priceUploadedAt": null,
+          "attachment": null,
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 5,
+              "unitCost": 30,
+              "note": null
+            }
+          ]
+        },
+        {
+          "id": "6b05d42d771cf3500321b790",
+          "requestId": "6b05d42d771cf3500321b776",
+          "supplierId": "6b05d42d771cf3500321b76b",
+          "priceSource": "manual",
+          "priceUploadedAt": null,
+          "attachment": null,
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b770",
+              "quantity": 3,
+              "unitCost": 35,
+              "note": null
+            }
+          ]
+        },
+        {
+          "id": "6b05d42d771cf3500321b797",
+          "requestId": "6b05d42d771cf3500321b776",
+          "supplierId": "6b05d42d771cf3500321b767",
+          "priceSource": "manual",
+          "priceUploadedAt": null,
+          "attachment": null,
+          "items": [
+            {
+              "productId": "6b05d42d771cf3500321b773",
+              "quantity": 4,
+              "unitCost": 50,
+              "note": null
+            }
+          ]
+        }
+      ],
+      "expectedCaptureIds": {
+        "suppliers": {
+          "alfa": "6b05d42d771cf3500321b767",
+          "beta": "6b05d42d771cf3500321b769",
+          "gamma": "6b05d42d771cf3500321b76b"
+        },
+        "departmentId": "6b05d42d771cf3500321b76d",
+        "products": {
+          "a": "6b05d42d771cf3500321b770",
+          "b": "6b05d42d771cf3500321b773"
+        },
+        "requests": {
+          "main": "6b05d42d771cf3500321b776",
+          "import": "6b05d42d771cf3500321b779",
+          "emptyDraft": "6b05d42d771cf3500321b77c"
+        },
+        "offers": {
+          "alfaA": "6b05d42d771cf3500321b782",
+          "betaA": "6b05d42d771cf3500321b789",
+          "gammaA": "6b05d42d771cf3500321b790",
+          "alfaB": "6b05d42d771cf3500321b797"
+        }
+      },
+      "note": "Lectura directa de la base temporal con la conexión del script, antes de eliminarla. No se usan credenciales."
+    },
+    "dropCommandResult": true,
+    "remainingMatches": [],
+    "dropped": true
+  },
+  "cleanup": {
+    "completedAt": "2026-11-24T18:15:10.161Z",
+    "database": {
+      "name": "prover_e2_evidencia_20261124_e2c003",
+      "dropped": true,
+      "remainingMatches": [],
+      "error": null
+    },
+    "uploads": {
+      "path": "C:\\Users\\santi\\AppData\\Local\\Temp\\prover-e2-evidence-e2c003",
+      "existed": true,
+      "filesBefore": [],
+      "removed": true,
+      "note": "Solo se eliminó el directorio temporal dedicado a esta captura."
+    }
+  },
+  "finishedAt": "2026-11-24T18:15:10.161Z",
+  "summary": {
+    "totalIntercambios": 16,
+    "porMetodo": {
+      "GET": 3,
+      "POST": 13
+    },
+    "porEstadoHttp": {
+      "200": 3,
+      "201": 13
+    },
+    "validacionesFallidas": 1,
+    "cobertura": {
+      "comparacionEmpatesOfertasParciales": true,
+      "compraDivididaParcialCierre": false,
+      "rechazoOfertaTrasCierre": false,
+      "historial": false,
+      "importacion": false,
+      "adjuntos": false,
+      "error400": false,
+      "error404": false,
+      "error409": false
+    }
+  }
+}

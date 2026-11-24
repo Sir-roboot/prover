@@ -38,6 +38,11 @@ Para compilar: `npm run build`; para ejecutar el compilado: `npm start`; para la
 
 El flujo completo de ejemplo y los resultados reales están en `docs/entregable_2/evidencia/requests.json`; el reporte incremental y las capturas están en `docs/entregable_2/`. Para regenerar las peticiones con MongoDB local, compilar y ejecutar `node examples/capture-e2.cjs docs/entregable_2/evidencia/requests.json`. El comando crea y conserva una base de datos de ejemplo con nombre único; no utiliza datos reales. Regenerar las capturas requiere la instalación de Playwright y Microsoft Edge disponible en el espacio de trabajo original.
 
+
+La evidencia E2 de integración (35 intercambios HTTP reales, JSON completo y capturas paginadas legibles) está documentada en `docs/entregable_2_integracion/EVIDENCIA_E2_INTEGRACION.md`; el JSON y las páginas están en `docs/entregable_2_integracion/evidencia_2026-11-24_1246/`.
+
+
+
 `POST /api/quotes/<id cotización>/attachment` acepta `multipart/form-data` con campo `file` (PDF, CSV, XLSX, JPG o PNG; 5 MB). El ID se valida antes de escribir el archivo y el contenido se inspecciona por bytes reales: PDF con pdf.js, XLSX con ExcelJS, CSV con el parser local y JPG/PNG con `image-size`. `GET /api/quotes/<id cotización>/attachment` lo descarga. El archivo sirve como evidencia; la descarga no activa ninguna lectura automática. `examples/cotizacion-ejemplo.csv` es un archivo de prueba. Al reemplazar un adjunto, la actualización es compare-and-set sobre el valor leído: solo persiste el reemplazo que todavía ve el adjunto vigente. Si dos reemplazos compiten, el perdedor elimina compensatoriamente su propio archivo nuevo y responde 409, sin tocar al ganador; el anterior solo se borra después de un reemplazo persistido y si ninguna otra cotización ni la evidencia de importación lo referencia. La respuesta incluye `previousCleanup` (`none`, `removed`, `kept-shared`, `kept-evidence` o `cleanup-failed`).
 
 ## Importación asistida (borrador editable)
