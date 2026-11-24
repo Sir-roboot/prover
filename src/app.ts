@@ -1,16 +1,14 @@
 import express, { Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
-import multer from 'multer';
-import path from 'node:path';
-import fs from 'node:fs';
-import crypto from 'node:crypto';
 import { Supplier, Department, Product, QuoteRequest, Quote } from './models';
 import { calculatePrice, PricingRule } from './pricing';
 import priceHistoryRouter from './priceHistory';
 import quoteLifecycleRouter from './quoteLifecycle';
+import attachmentsRouter from './attachments';
+import importsRouter from './imports/router';
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 const asyncRoute = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req, res)).catch(next);
 const validId = (id: unknown) => typeof id === 'string' && mongoose.isObjectIdOrHexString(id);
 const httpError = (status: number, message: string) => Object.assign(new Error(message), { status });
@@ -151,27 +149,8 @@ app.get('/api/quote-requests/:id/comparison', asyncRoute(async (req, res) => {
   res.json({ requestId: request.id, title: request.title, quotes, lowestPriceQuoteIds, note: 'El usuario decide entre las ofertas, incluidas las que empatan en precio, considerando también entrega y pago.' });
 }));
 
-const uploadDir = path.join(process.cwd(), 'uploads');
-const upload = multer({
-  storage: multer.diskStorage({ destination: (_req, _file, cb) => { fs.mkdirSync(uploadDir, { recursive: true }); cb(null, uploadDir); }, filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`) }),
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => cb(null, ['application/pdf', 'text/csv', 'image/jpeg', 'image/png', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'].includes(file.mimetype)),
-});
-app.post('/api/quotes/:id/attachment', upload.single('file'), asyncRoute(async (req, res) => {
-  requireId(req.params.id);
-  if (!req.file) throw httpError(400, 'Archivo requerido: PDF, CSV, XLSX, JPG o PNG (máximo 5 MB)');
-  const quote = await Quote.findByIdAndUpdate(req.params.id, { attachment: req.file.filename }, { new: true });
-  if (!quote) { fs.unlinkSync(req.file.path); throw httpError(404, 'Cotización no encontrada'); }
-  res.json({ quoteId: quote.id, attachment: quote.attachment });
-}));
-app.get('/api/quotes/:id/attachment', asyncRoute(async (req, res) => {
-  requireId(req.params.id);
-  const quote = await Quote.findById(req.params.id);
-  if (!quote) throw httpError(404, 'Cotización no encontrada');
-  if (!quote.attachment) throw httpError(404, 'La cotización no tiene adjunto');
-  res.download(path.join(uploadDir, path.basename(quote.attachment)));
-}));
-
+app.use('/api/quotes', attachmentsRouter);
+app.use('/api/imports', importsRouter);
 app.use('/api/products', priceHistoryRouter);
 app.use('/api/quote-requests', quoteLifecycleRouter);
 

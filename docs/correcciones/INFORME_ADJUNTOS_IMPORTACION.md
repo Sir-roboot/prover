@@ -1,0 +1,237 @@
+# Informe de corrección: adjuntos e importación asistida
+
+Worktree: `.prover_correcciones_deepseek2` (rama `correcciones-e2-deepseek2`). Los cambios de esta corrección se consolidan en un commit local de esta rama aislada; no se hizo push ni despliegue. No se modificaron otros worktrees, configuraciones de Cline ni credenciales. Los datos de prueba se generaron localmente y las bases de prueba se eliminaron al terminar.
+
+## 1. Alcance entregado
+
+1. **Módulo de adjuntos** (`src/attachments/`): validación del ID antes de escribir, inspección del contenido real, límite de 5 MB, reemplazo con limpieza segura y descarga protegida.
+2. **Módulo de importación** (`src/imports/`): lectura local de CSV, XLSX, PDF de texto, PDF escaneado e imágenes; borrador editable; confirmación humana; plan de ofertas sin persistencia; utilidades de historial y comparación por fecha de carga confirmada.
+3. **Vista de revisión** en `GET /api/imports/review` (HTML autocontenido, sin recursos externos).
+4. **Pruebas** con archivos reales generados con ExcelJS, pdf-lib, @napi-rs/canvas y Tesseract real.
+5. **Documentación** de integración, dependencias, pruebas, fallos encontrados y limitaciones.
+
+No se modificaron los flujos de selección, cierre o reapertura (`src/quoteLifecycle.ts`) ni el cálculo de precios.
+
+## 2. Integración mínima en `src/app.ts`
+
+El trabajo interrumpido ya había extraído los manejadores de adjuntos dentro de `src/app.ts`; se conservó ese cambio y se añadieron solo dos mounts:
+
+```ts
+import attachmentsRouter from './attachments';
+import importsRouter from './imports/router';
+
+// ...
+app.use('/api/quotes', attachmentsRouter);
+app.use('/api/imports', importsRouter);
+```
+
+Los routers tienen su propio manejador de errores y no dependen de cambios adicionales en `app.ts`. Si otro agente reescribe `app.ts`, basta con volver a montar ambos routers en ese orden (antes del manejador global de errores). También se amplió el límite global de JSON a `1mb` para que el cuerpo de confirmación de importación no quede limitado a 100 KB; no cambia la lógica de las rutas existentes.
+
+## 3. Módulo de adjuntos
+
+### Contrato HTTP
+
+- `POST /api/quotes/:id/attachment` con `multipart/form-data`, campo `file`.
+  - Respuesta 200: `{ quoteId, attachment, type, previousCleanup }`.
+  - `type`: `pdf | csv | xlsx | jpeg | png`.
+  - `previousCleanup`: `none | removed | kept-shared | cleanup-failed`.
+- `GET /api/quotes/:id/attachment` descarga el archivo almacenado.
+- El contrato anterior se mantiene; `previousCleanup` es un campo adicional.
+
+### Validación aplicada
+
+| Tipo | MIME aceptado | Extensión | Validación de contenido |
+| --- | --- | --- | --- |
+| PDF | `application/pdf` | `.pdf` | pdf.js abre el documento y exige páginas legibles; PDF cifrado se acepta como evidencia válida pero no se descifra |
+| CSV | `text/csv`, `application/csv`, `text/plain`, `application/vnd.ms-excel` | `.csv` | parser CSV local: comillas, saltos, delimitadores `, ; tab`, codificación UTF-8/UTF-16/Windows-1252, columnas consistentes |
+| XLSX | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` | `.xlsx` | ExcelJS abre el libro y exige al menos una hoja |
+| JPG | `image/jpeg` | `.jpg`, `.jpeg` | firma JPEG + `image-size` valida estructura y dimensiones |
+| PNG | `image/png` | `.png` | firma PNG + `image-size` valida estructura y dimensiones |
+
+Reglas adicionales:
+
+- El ID se valida antes de ejecutar multer: una petición con ID inválido no crea archivos ni directorios.
+- Se rechaza `.xls`/OLE, ZIP que no sea un XLSX legible, archivos vacíos, contenido que no coincide con MIME/extensión y archivos mayores a 5 MB.
+- Imágenes limitadas a 40 megapíxeles. La validación de imágenes es estructural (cabecera/dimensiones), no decodifica todos los píxeles; el OCR usa WASM y falla de forma controlada si el contenido está dañado.
+- La extensión guardada se normaliza a una lista segura; el nombre almacenado es un UUID.
+- La descarga valida que el nombre sea un basename y que la ruta resuelta permanezca dentro de `uploads/`. Se usa `dotfiles: 'allow'` únicamente después de esa validación, porque `send()` devolvía 404 cuando el worktree vive en una carpeta que empieza con punto (`.prover_...`).
+
+### Orden y semántica de limpieza
+
+1. Si falla la validación, la cotización no existe o MongoDB falla al actualizar: se elimina **el archivo nuevo** y se propaga el error original.
+2. Si la limpieza del archivo nuevo falla, se registra un warning y **no** se oculta el error de MongoDB; la respuesta sigue siendo el error original (por ejemplo 500).
+3. El reemplazo usa **compare-and-set**: `findOneAndUpdate({ _id, attachment: anterior }, { $set: { attachment: nuevo } })`. Solo persiste la petición que todavía observa el adjunto vigente; si dos peticiones leyeron el mismo anterior, solo una condición se cumple.
+4. El perdedor de la carrera aplica **limpieza compensatoria**: elimina su propio archivo nuevo, que nunca quedó referenciado, conserva el anterior y el ganador, y responde **409** con el mensaje de que se conserva el adjunto ganador. Si esa limpieza falla, registra el archivo para limpieza manual y el 409 se mantiene.
+5. El archivo anterior se elimina **solo** después de que el compare-and-set confirmó el reemplazo.
+6. Antes de eliminar el anterior se comprueba que ninguna otra cotización lo referencie; si está compartido, se conserva (`kept-shared`).
+7. Si no se puede verificar el uso compartido o falla el borrado, el anterior se conserva y se informa `cleanup-failed`; el reemplazo ya persistido se devuelve 200.
+8. La prueba de concurrencia fuerza a dos peticiones a leer el mismo adjunto anterior con una barrera y emula el compare-and-set atómico; verifica que una responde 200, la otra 409, que la base conserva el archivo ganador, que el perdedor no deja archivo y que el anterior se elimina tras el reemplazo exitoso. La prueba de limpieza compensatoria verifica la eliminación del nuevo y la conservación del anterior; una tercera cubre el fallo de esa limpieza sin ocultar el 409.
+9. Residual: el compare-and-set protege el documento, pero el cliente que recibe 409 debe reintentar si quiere imponer su archivo. La limpieza del anterior es best-effort: `cleanup-failed` puede dejar un archivo sin referencia para revisión manual.
+
+### Seguridad
+
+No hay autenticación ni aislamiento por empresa. `uploads/` es privado y está en `.gitignore`, pero el servicio **no debe exponerse abierto**. La descarga no revisa identidad ni permisos. Para reducir el riesgo, `src/server.ts` escucha únicamente en `127.0.0.1`; aun así se requiere autenticación, autorización por recurso y almacenamiento privado antes de cualquier despliegue.
+
+## 4. Módulo de importación
+
+### Endpoints
+
+| Endpoint | Función |
+| --- | --- |
+| `POST /api/imports/inspect` | Recibe `file` (multipart, 5 MB) y devuelve `extraction` + `draft` editable. No escribe en MongoDB. |
+| `POST /api/imports/confirm` | Recibe `confirmedByHuman`, `confirmedUploadedAt`, `requestId` y `rows`; devuelve un plan. No escribe en MongoDB. |
+| `GET /api/imports/capabilities` | Formatos, límites, dependencias de parser y disponibilidad instalada de OCR. |
+| `POST /api/imports/ocr-check` | Autoprueba de OCR real sobre una imagen generada localmente. |
+| `GET /api/imports/review` | Página de revisión editable y confirmación (sin persistencia). |
+
+`inspect` acepta `?ocr=off` para desactivar OCR y dejar la captura manual. El MIME declarado se informa como `declaredMime`, pero el tipo se decide por bytes reales.
+
+### Formatos y procesamiento
+
+| Formato | Parser | Resultado | OCR |
+| --- | --- | --- | --- |
+| CSV | Parser local acotado | Filas y columnas, sin asumir encabezado | No |
+| XLSX | ExcelJS 4 | Primera hoja como filas de texto; fórmulas con resultado almacenado | No |
+| PDF texto | pdf.js 5 | Texto por página y reconstrucción de columnas por coordenadas | No |
+| PDF escaneado | pdf.js + `@napi-rs/canvas` + tesseract.js | Rasteriza hasta 3 páginas y aplica OCR real | Sí |
+| Imagen JPG/PNG | `image-size` + tesseract.js | Valida estructura y aplica OCR real | Sí |
+
+Límites: 5 MB por archivo; PDF texto hasta 50 páginas y 200 000 caracteres; XLSX hasta 5 000 filas y 200 columnas; OCR hasta 3 páginas de PDF, dimensión máxima de rasterizado 2200 px; imágenes hasta 40 MP; 90 s por reconocimiento.
+
+### OCR real, no simulado
+
+- Motor: `tesseract.js` 7 (WASM) con OEM LSTM.
+- Idiomas: `spa+eng`, datos de `@tesseract.js-data/spa` y `@tesseract.js-data/eng`, copiados a `%TEMP%/prover-ocr-data-v1` y caché en `%TEMP%/prover-ocr-cache-v1`.
+- No se usa red después de `npm install`; no hay descarga de modelos en tiempo de ejecución.
+- El worker se serializa, se cierra tras 30 s de inactividad y se descarta si excede el tiempo máximo.
+- `ocr.applied`, `ocr.engine`, `ocr.languages`, `ocr.confidence`, `ocr.pagesOccluded` y `ocr.error` reflejan lo ocurrido. Si el OCR falla, el borrador queda sin filas y con la limitación explícita; nunca se inventan datos.
+- `POST /api/imports/ocr-check` dibuja `PROVER OCR 123` y devuelve el texto realmente reconocido, su confianza y duración. En este equipo la autoprueba reconoció el texto y devolvió confianza mayor que cero. En la prueba de PDF escaneado se reconoció `Cotizacion escaneada 456` y `Costo 78.90` desde una imagen sin capa de texto.
+
+Si en otro entorno faltan los paquetes de datos, `ocrInstallation()` informa `available: false` con el motivo; el endpoint de autoprueba responde 503 y las importaciones indican que se requiere captura manual. No se simula OCR.
+
+### Revisión editable y confirmación
+
+`draft.rows` parte con `include: false`, `product: null`, `supplierId: ''` y `quantity/unitCost/deliveryDays: null`. No se adivina el significado de las columnas ni se copian precios del archivo a campos confirmados. La página `GET /api/imports/review` permite:
+
+1. Subir y analizar el archivo.
+2. Ver resumen, OCR aplicado, warnings y limitaciones.
+3. Editar cada fila: proveedor, producto existente o nuevo, unidad, departamento, cantidad, costo, entrega, pago, canal, cargo extra y nota.
+4. Marcar las filas confirmadas y enviar `POST /api/imports/confirm`.
+
+La confirmación es puramente de negocio: devuelve `offers`, `pendingProducts`, `omitted` y `warnings` con `persisted: false` y `catalogModified: false`. **La importación no está terminada:** este comportamiento es conocido y la persistencia se integrará después con el trabajo del otro modelo.
+
+**Limitación vigente de la fecha:** la vista de revisión todavía ofrece un campo `datetime-local` editable y `confirmedUploadedAt` llega desde el cliente; el servidor solo valida el formato ISO 8601 con zona horaria y lo normaliza a UTC. Por tanto, hoy la fecha no es necesariamente el momento real de carga. La fase de integración conjunta debe eliminar la captura manual de esa fecha y asignar el instante capturado por el servidor al recibir o confirmar el archivo, conservándolo como fecha de la oferta, la comparación y el historial. No se presenta este cambio como realizado.
+
+### Reglas de ofertas, productos e historial
+
+- `confirmedUploadedAt` debe ser ISO 8601 con zona horaria y se normaliza a UTC; es la fecha de carga confirmada usada para comparar, no la fecha del documento. En esta fase la captura el cliente (ver limitación de fecha); la integración debe sustituirla por el instante del servidor.
+- Varias filas del mismo proveedor se agrupan en una oferta; los cargos extra se suman.
+- Un producto nuevo se lista en `pendingProducts` **solo** si la fila tiene `product.kind = 'new'` y `create: true`. El módulo no crea productos.
+- Una fila no confirmada, incompleta o con producto nuevo sin `create: true` se **omite** y se reporta con `rowNumber` y motivo.
+- `appendOfferHistory` conserva todas las revisiones, asigna `revision` y `supersedesOfferId`, y no muta el arreglo recibido.
+- `comparisonView` elige la revisión vigente por `uploadedAt` confirmado y conserva el historial completo; ordena ofertas por total.
+
+## 5. Dependencias añadidas y límites
+
+| Dependencia | Versión | Uso | Licencia / nota |
+| --- | --- | --- | --- |
+| `exceljs` | ^4.4.0 | Leer XLSX (primera hoja, valores, fórmulas almacenadas) | MIT. Requiere archivo `.xlsx` legible; no `.xls`, `.xlsb` ni cifrados |
+| `pdfjs-dist` | ^5.4.149 | Texto y rasterizado de PDF | Apache-2.0. Requiere Node >= 20.16; se usa el build legacy ESM mediante import dinámico nativo |
+| `tesseract.js` | ^7.0.0 | OCR local WASM | Apache-2.0. Solo spa+eng; preciso con escaneos legibles, no con manuscritos |
+| `@tesseract.js-data/spa`, `@tesseract.js-data/eng` | ^1.0.0 | Datos de idioma locales | Apache-2.0. Se copian a `%TEMP%` (≈19 MB) al primer OCR |
+| `@napi-rs/canvas` | ^0.1.100 | Rasterizar páginas PDF y generar imagen de autoprueba | MIT. Versión unificada con la dependencia opcional de pdfjs para evitar dos binarios nativos |
+| `image-size` | ^2.0.2 | Validación estructural de JPG/PNG | MIT. No decodifica píxeles |
+| `pdf-lib` (dev) | ^1.17.1 | Generar PDF de texto y PDF escaneado en pruebas | MIT. No se usa en producción |
+
+`package-lock.json` fija el árbol resuelto. No se instalaron tecnologías fuera de estas dependencias. Nota de entorno: el `npm` del PATH no estaba disponible; se usó temporalmente npm 10.9.4 descargado a `%TEMP%` para instalar y generar el lock. No se guardaron credenciales ni secretos.
+
+Sobre el trabajo interrumpido: se conservaron los requisitos y las pruebas previstas, pero los parsers ZIP/PDF artesanales se sustituyeron por bibliotecas mantenidas (ExcelJS para XLSX y pdf.js para PDF). Se retiraron `src/imports/zip.ts` y `tests/helpers/zip.ts` por quedar sin uso; no contenían lógica de negocio adicional. El router de adjuntos, la validación y el borrador de importación se completaron y probaron.
+
+## 6. Pruebas ejecutadas
+
+Comando principal:
+
+```powershell
+node tests/run-tests.cjs
+```
+
+Resultado: **78 pruebas, 78 aprobadas, 0 fallidas, 0 omitidas** (≈8.8 s). Incluye las pruebas existentes de precios, historial, ciclo de cotización y validación, más las nuevas:
+
+- `tests/attachments.test.ts` (19): IDs inválidos, cinco tipos válidos, contenido falso, archivos corruptos, exceso de 5 MB, MIME no permitido, extensión inconsistente, cotización inexistente, fallo de MongoDB, fallo de limpieza nueva, reemplazo exitoso, fallo de limpieza anterior, adjunto compartido, actualización condicional que devuelve null, **dos reemplazos simultáneos con compare-and-set**, **limpieza compensatoria del perdedor**, **fallo de esa limpieza sin ocultar el 409**, descarga, path traversal, ruta con carpeta que empieza con punto y respuestas 404.
+- `tests/imports.test.ts` (25): CSV con coma/punto y coma/Windows-1252/columnas inconsistentes; XLSX real y corrupto; PDF de texto con tabla y sin tabla; PDF dañado; PDF escaneado e imagen con OCR desactivado; `.xls`, binario, vacío y >5 MB; borrador editable; confirmación con fecha/humana; agrupación y totales; filas omitidas; producto nuevo pendiente solo con `create: true`; historial y comparación por fecha confirmada; endpoints de capacidades, página de revisión, inspect, confirm y errores.
+- `tests/importsOcr.test.ts` (6): instalación, autoprueba, PNG, JPEG, PDF escaneado y endpoint `/ocr-check`, todos con OCR real.
+
+Solo archivos/importación/OCR: **50 pruebas, 50 aprobadas, 0 fallidas, 0 omitidas** (19 + 25 + 6).
+
+También se ejecutó `node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit` sin errores y se compiló con `tsc`. Sobre `dist/` se verificaron `capabilities`, la página de revisión, `inspect` con CSV real y PDF real (`pdf-text`), y la autoprueba de OCR compilada (`PROVER OCR 123`, confianza 93).
+
+### Evidencia de OCR real (capturada de la ejecución)
+
+```json
+{"matched":true,"text":"PROVER OCR 123","confidence":93,"durationMs":1039,"languages":["spa","eng"]}
+{"format":"pdf-scanned","applied":true,"confidence":96,"pagesOccluded":1,
+ "text":"--- Página 1 ---\nCotizacion escaneada 456\nCosto 78.90"}
+```
+
+### Prueba de humo contra MongoDB réplica aislada
+
+Se ejecutó un script temporal (ya eliminado) con:
+
+```text
+mongodb://127.0.0.1:27018/prover_smoke_<timestamp>?directConnection=true
+```
+
+Resultados: health 200; alta de proveedor, departamento, producto, solicitud y cotización 201; subida de PDF 200 (`type: pdf`, `previousCleanup: none`); descarga 200 (`application/pdf`, 918 bytes); `inspect` CSV 200 con 2 filas; `confirm` 200 con 1 oferta y total 200. La base se eliminó (`dropDatabase`) y los archivos de prueba se borraron. No se detuvieron contenedores ni se tocaron bases ajenas.
+
+### Pruebas con archivos reales
+
+Los fixtures no son cadenas simuladas: XLSX se escribe con ExcelJS; los PDF se generan con pdf-lib (texto y PDF escaneado con imagen PNG embebida); JPG/PNG se generan con `@napi-rs/canvas`; el OCR se ejecuta con Tesseract real sobre esas imágenes. El PDF escaneado no tiene capa de texto: se verificó que pdf.js no extrae texto y que el texto reportado proviene del OCR.
+
+## 7. Fallos encontrados y corregidos durante la validación
+
+1. `standardFontDataUrl` de pdf.js debe terminar en `/` (no en `\` de Windows). Sin esto, la validación de PDF fallaba con “must include trailing slash”. Se normaliza a separadores `/`.
+2. El selector de delimitador CSV prefería un delimitador de una sola columna por ser “consistente”, ocultando columnas inconsistentes. Se cambió a priorizar número de columnas y luego consistencia; se añadió prueba.
+3. pdf.js colapsaba los espacios de tablas; se implementó reconstrucción por coordenadas (`transform`, `width`) para emitir tabuladores entre columnas. Se añadió prueba con celdas posicionadas.
+4. `@napi-rs/canvas.loadImage` sobre PNG/JPEG corruptos provocaba un **crash nativo** (0xC0000005) que no se podía capturar. Se reemplazó la validación de imágenes por `image-size` (puro JS); el proceso ya no se cae con archivos malformados. Se documentó que la validación es estructural.
+5. Tener dos versiones de `@napi-rs/canvas` (1.2.0 y la anidada 0.1.100 de pdfjs) provocaba un crash al rasterizar + OCR. Se unificó a 0.1.100.
+6. `res.download` respondía 404 con rutas que contienen una carpeta que empieza con punto (el propio worktree `.prover_...`) por la regla `dotfiles: 'ignore'` de `send`. Se usa `dotfiles: 'allow'` después de validar basename y raíz; se añadió prueba.
+7. `@types/node` quedó incompleto tras una instalación interrumpida (faltaban `stream.d.ts` y aparecían errores de `Response.end`); se reinstaló la misma versión y `tsc` quedó limpio.
+
+Estos fallos se registran aquí; no se ocultaron ni se marcaron como aprobados sin corregirlos.
+
+## 8. Limitaciones vigentes
+
+- **Sin persistencia**: `inspect` y `confirm` no escriben ofertas ni productos y responden `persisted: false`. Es un estado conocido, no una funcionalidad terminada. El historial y la comparación son utilidades en memoria; falta integrarlas a MongoDB sin tocar los flujos de cierre/selección del otro agente.
+- **Fecha de carga**: `confirmedUploadedAt` todavía puede ser digitada/editada por una persona en la vista de revisión. Debe reemplazarse en la fase conjunta por el momento real de carga capturado por el servidor al recibir o confirmar el archivo; mientras tanto no es una fuente definitiva.
+- **Sin autenticación**: los endpoints y la descarga de adjuntos no verifican identidad. No deben exponerse públicamente. Como mitigación, el proceso escucha solo en `127.0.0.1`; esto no sustituye la autenticación.
+- **XLSX**: solo primera hoja; `.xls`, `.xlsb`, cifrados, macros y estilos no soportados; fechas se muestran en ISO; fórmulas no se recalculan.
+- **PDF**: hasta 50 páginas de texto; orden de lectura y tablas dependen de la estructura del PDF; CMaps personalizados, RTL y páginas rotadas pueden fallar; PDF con contraseña no se descifra. La rama de PDF cifrado (`PasswordException` → `pdf-encrypted`) está implementada, pero no tiene prueba automatizada porque el entorno no cuenta con un generador local de PDF cifrados (pdf-lib no cifra y no se instaló una herramienta adicional solo para el fixture).
+- **OCR**: solo PDF escaneado hasta 3 páginas; español e inglés; manuscritos, sellos, tablas complejas y escaneos de baja calidad pueden producir errores. La confianza se informa, pero no garantiza exactitud; la revisión humana es obligatoria.
+- **Imágenes**: validación estructural de cabecera/dimensiones; no se decodifican todos los píxeles.
+- **Concurrencia de adjuntos**: el compare-and-set evita que dos reemplazos dejen sin referencia al ganador. El perdedor responde 409 y limpia su archivo. Si el cliente necesita imponer su archivo, debe reintentar. La limpieza del anterior y del nuevo perdedor es best-effort: `cleanup-failed` o un fallo de limpieza compensatoria puede dejar un archivo para revisión manual.
+- **Vista de revisión**: página mínima con IDs capturados a mano; no incluye autenticación, selectores de catálogo ni internacionalización.
+- **Rendimiento**: el primer OCR inicializa ≈19 MB de datos; el rasterizado y OCR de PDFs grandes pueden tardar. Los límites acotan el costo.
+
+## 9. Integración pendiente recomendada
+
+1. Montar los routers (ya incluido) y proteger todo con autenticación/autorización.
+2. Al persistir un plan: validar `requestId`, `supplierId`, productos y departamentos contra MongoDB; crear productos solo para `pendingProducts` con decisión explícita y mapear `tempId` al ID real; crear las ofertas con el **instante de carga capturado por el servidor** y guardar el historial de revisiones.
+3. Si la creación de un producto o de una oferta falla, no guardar parcialmente: aplicar transacción o compensación; las filas omitidas no deben crear productos.
+4. Retirar de la vista y del contrato la fecha digitada: el servidor debe fijar el momento real de recepción/confirmación del archivo y usarlo como criterio de comparación e historial, sin permitir que el cliente lo sobrescriba.
+5. Servir `uploads/` fuera de estáticos públicos y aplicar respaldo/limpieza periódica.
+6. Monitorear `previousCleanup: cleanup-failed` para detectar fallos de limpieza.
+
+## 10. Archivos principales
+
+- `src/attachments/index.ts`, `storage.ts`, `validation.ts`
+- `src/imports/detect.ts`, `csv.ts`, `xlsx.ts`, `pdf.ts`, `image.ts`, `ocr.ts`, `extract.ts`, `review.ts`, `router.ts`, `reviewPage.ts`, `reviewScript.ts`, `reviewStyles.ts`
+- `src/app.ts` (solo imports y dos mounts)
+- `src/server.ts` (escucha solo en `127.0.0.1` mientras no haya autenticación)
+- `tests/attachments.test.ts`, `tests/imports.test.ts`, `tests/importsOcr.test.ts`, `tests/helpers/files.ts`
+- `package.json`, `package-lock.json`
+- `README.md`, este informe
+
+Los cambios se consolidaron en un commit local de la rama aislada; no se hizo push ni despliegue. Las pruebas y la base de humo quedaron limpias; `uploads/` se eliminó tras las pruebas.
+
+
+

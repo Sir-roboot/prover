@@ -9,16 +9,24 @@
     "test": "node tests/run-tests.cjs"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^0.1.100",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/spa": "^1.0.0",
     "dotenv": "^16.6.1",
+    "exceljs": "^4.4.0",
     "express": "^5.1.0",
+    "image-size": "^2.0.2",
     "mongoose": "^8.18.1",
-    "multer": "^2.4.0"
+    "multer": "^2.4.0",
+    "pdfjs-dist": "^5.4.149",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.3",
     "@types/multer": "^2.2.0",
     "@types/node": "^22.10.5",
     "@types/supertest": "^6.0.3",
+    "pdf-lib": "^1.17.1",
     "supertest": "^7.1.4",
     "tsx": "^4.20.5",
     "typescript": "^5.9.2"
