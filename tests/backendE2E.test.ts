@@ -583,6 +583,7 @@ test('adjuntos sobre una oferta importada: reemplazos simultáneos con compare-a
   assert.equal(confirmed.status, 200, confirmed.text);
   assert.equal(confirmed.body.requestedProducts[0].requestedQuantity, 3);
   assert.equal(confirmed.body.requestedProducts[0].addedToRequest, false, 'el producto ya estaba en la solicitud');
+  assert.equal(confirmed.body.evidence.associated, true, 'la oferta importada conserva su archivo como evidencia');
   const quoteId = confirmed.body.offers[0].id as string;
 
   const uploadDir = path.resolve(process.cwd(), 'uploads');
@@ -600,7 +601,9 @@ test('adjuntos sobre una oferta importada: reemplazos simultáneos con compare-a
 
     const winner = firstUpload.status === 200 ? firstUpload : secondUpload;
     assert.equal(winner.body.type, 'pdf');
-    assert.equal(winner.body.previousCleanup, 'none');
+    // La oferta venía de una importación y su adjunto anterior es la evidencia
+    // retenida: el reemplazo manual no debe borrarla.
+    assert.equal(winner.body.previousCleanup, 'kept-evidence');
     const download = await request(app).get(`/api/quotes/${quoteId}/attachment`);
     assert.equal(download.status, 200, download.text);
     assert.match(download.headers['content-type'] ?? '', /application\/pdf/);

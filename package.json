@@ -6,7 +6,8 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "node tests/run-tests.cjs"
+    "test": "node tests/run-tests.cjs",
+    "evidence:cleanup": "tsx src/imports/evidenceCleanup.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.100",

@@ -273,10 +273,48 @@ const importRevision = new Schema({
   failure: { type: String },
   confirmedAt: { type: Date },
   expiresAt: { type: Date },
+  // Archivo original conservado como evidencia. La revisión guarda la referencia;
+  // el documento ImportEvidence conserva hash, tamaño, estado y ofertas asociadas.
+  evidenceId: { type: Schema.Types.ObjectId, ref: 'ImportEvidence' },
 }, { timestamps: true });
 importRevision.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const ImportRevision = mongoose.model('ImportRevision', importRevision);
+
+/**
+ * Evidencia del archivo original de una importación.
+ *
+ * El archivo se escribe en el directorio de adjuntos con nombre aleatorio
+ * (`import-<uuid>.<ext>`), nunca con el nombre del usuario. Este documento es la
+ * fuente de verdad para retención y limpieza: un archivo con evidencia
+ * `stored`/`linking`/`linked` está protegido; solo se purga cuando la política
+ * explícita lo autoriza y ninguna oferta lo referencia.
+ *
+ * `confirmStartedAt` protege una confirmación en curso frente a la limpieza: la
+ * limpieza no purga evidencia `stored` mientras ese instante sea reciente.
+ */
+const importEvidence = new Schema({
+  revisionId: { type: Schema.Types.ObjectId, ref: 'ImportRevision', required: true, unique: true },
+  fileName: { type: String, required: true, trim: true },
+  originalName: { type: String, required: true, trim: true, maxlength: 255 },
+  mime: { type: String, required: true },
+  type: { type: String, enum: ['pdf', 'csv', 'xlsx', 'jpeg', 'png'], required: true },
+  size: { type: Number, required: true, min: 1 },
+  sha256: { type: String, required: true, match: /^[a-f0-9]{64}$/ },
+  status: { type: String, enum: ['stored', 'linking', 'linked', 'purging', 'purged'], default: 'stored' },
+  scope: { type: String, enum: ['unassociated', 'single-supplier', 'multi-supplier'], default: 'unassociated' },
+  supplierIds: [{ type: Schema.Types.ObjectId, ref: 'Supplier' }],
+  quoteIds: [{ type: Schema.Types.ObjectId, ref: 'Quote' }],
+  linkedAt: { type: Date },
+  linkClaimedAt: { type: Date },
+  confirmStartedAt: { type: Date },
+  purgeClaimedAt: { type: Date },
+  purgedAt: { type: Date },
+}, { timestamps: true });
+importEvidence.index({ fileName: 1 });
+importEvidence.index({ status: 1, createdAt: 1 });
+
+export const ImportEvidence = mongoose.model('ImportEvidence', importEvidence);
 
 /**
  * Coordinación aditiva para altas concurrentes de productos de catálogo.

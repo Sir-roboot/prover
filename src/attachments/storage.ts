@@ -25,6 +25,15 @@ export const defaultLogger: AttachmentLogger = {
 
 const SAFE_EXTENSIONS = new Set(['.pdf', '.csv', '.xlsx', '.jpg', '.jpeg', '.png']);
 
+/**
+ * Prefijo exclusivo de los archivos que conserva la importación. Permite que la
+ * limpieza de huérfanos reconozca sus propios archivos sin tocar adjuntos que el
+ * usuario ya tenía en el directorio.
+ */
+export const EVIDENCE_FILE_PREFIX = 'import-';
+
+const EVIDENCE_FILE_PATTERN = /^import-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|csv|xlsx|jpg|jpeg|png)$/i;
+
 function safeExtension(originalName: string): string {
   const extension = path.extname(path.basename(originalName)).toLowerCase();
   return SAFE_EXTENSIONS.has(extension) ? extension : '';
@@ -32,6 +41,80 @@ function safeExtension(originalName: string): string {
 
 function resolveUploadDir(uploadDir: string): string {
   return path.resolve(uploadDir);
+}
+
+/**
+ * Directorio de adjuntos compartido por cotizaciones e importaciones. Se puede
+ * aislar con `PROVER_UPLOAD_DIR` (las pruebas lo apuntan a un directorio temporal).
+ */
+export function defaultUploadDir(rawDir: string | undefined = process.env.PROVER_UPLOAD_DIR): string {
+  const value = rawDir?.trim();
+  return path.resolve(value || path.join(process.cwd(), 'uploads'));
+}
+
+/** Solo los nombres creados por `writeEvidenceFile` se consideran evidencia. */
+export function isEvidenceFileName(filename: string | undefined): boolean {
+  return typeof filename === 'string' && EVIDENCE_FILE_PATTERN.test(filename);
+}
+
+export function createEvidenceFileName(originalName: string): string {
+  return `${EVIDENCE_FILE_PREFIX}${crypto.randomUUID()}${safeExtension(originalName)}`;
+}
+
+export type WrittenEvidenceFile = {
+  fileName: string;
+  size: number;
+  sha256: string;
+};
+
+/**
+ * Escribe el archivo original con nombre aleatorio y bandera exclusiva (`wx`):
+ * nunca sobrescribe un archivo existente. Verifica tamaño y hash leyendo de
+ * vuelta; si algo falla, elimina su propio archivo antes de propagar el error.
+ */
+export async function writeEvidenceFile(
+  uploadDir: string,
+  buffer: Buffer,
+  originalName: string,
+  fileOperations: FileOperations = defaultFileOperations,
+  logger: AttachmentLogger = defaultLogger,
+): Promise<WrittenEvidenceFile> {
+  if (buffer.length === 0) throw new Error('No se puede conservar un archivo vacío como evidencia');
+  const root = resolveUploadDir(uploadDir);
+  await fs.promises.mkdir(root, { recursive: true });
+
+  let fileName = createEvidenceFileName(originalName);
+  let filePath = path.join(root, fileName);
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await fs.promises.writeFile(filePath, buffer, { flag: 'wx', mode: 0o600 });
+      break;
+    } catch (error) {
+      // Colisión de UUID: se reintenta con otro nombre; cualquier otro error se propaga.
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST' && attempt < 3) {
+        fileName = createEvidenceFileName(originalName);
+        filePath = path.join(root, fileName);
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  try {
+    const stat = await fs.promises.stat(filePath);
+    if (!stat.isFile() || stat.size !== buffer.length) {
+      throw new Error('El archivo de evidencia no se escribió completo');
+    }
+    const onDisk = await fs.promises.readFile(filePath);
+    const sha256 = crypto.createHash('sha256').update(onDisk).digest('hex');
+    if (sha256 !== crypto.createHash('sha256').update(buffer).digest('hex')) {
+      throw new Error('El archivo de evidencia no coincide con el contenido recibido');
+    }
+    return { fileName, size: stat.size, sha256 };
+  } catch (error) {
+    await removeFileSafely(filePath, fileOperations, logger, 'evidencia incompleta de importación');
+    throw error;
+  }
 }
 
 export function createUpload(uploadDir: string) {

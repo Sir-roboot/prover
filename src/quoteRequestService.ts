@@ -36,6 +36,12 @@ export type CreateQuoteInput = {
 export type CreateQuoteOptions = {
   priceUploadedAt?: Date;
   priceSource?: 'manual' | 'import';
+  /**
+   * Adjunto de evidencia ya almacenado (nombre seguro del directorio de
+   * adjuntos). Solo lo aporta la confirmación de importación dentro de su
+   * transacción. El alta manual HTTP no acepta este campo del cliente.
+   */
+  attachment?: string;
 };
 
 
@@ -296,6 +302,10 @@ export const createQuoteInTransaction = async (
     if (priceSource !== 'manual' && priceSource !== 'import') {
       throw httpError(400, 'El origen del precio debe ser manual o import');
     }
+    const attachment = options?.attachment;
+    if (attachment !== undefined && (typeof attachment !== 'string' || !attachment.trim())) {
+      throw httpError(400, 'El adjunto de la oferta no es válido');
+    }
     if (priceSource === 'import' && !priceUploadedAt) {
       // La integración de importación debe aportar la fecha observada por el
       // servidor; nunca se acepta una fecha proporcionada por el cliente HTTP.
@@ -312,6 +322,7 @@ export const createQuoteInTransaction = async (
       total,
       priceSource,
       ...(priceUploadedAt ? { priceUploadedAt } : {}),
+      ...(attachment ? { attachment } : {}),
     }], { session });
 
     await notifyDraftOfOffer(session, request._id, quote as unknown as OfferQuoteLike, calculatedAt);

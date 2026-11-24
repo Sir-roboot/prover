@@ -280,7 +280,7 @@ $env:PROVER_TEST_MONGODB_URI='mongodb://127.0.0.1:27018/?directConnection=true'
 node tests/run-tests.cjs
 ```
 
-Resultado real de esta copia de integración: **164 tests, 164 pass, 0 fail, 0 skipped**. Incluye:
+Resultado real de esta copia de integración: **179 tests, 179 pass, 0 fail, 0 skipped**. Incluye:
 
 - `tests/lotPricing.test.ts`: lotes, resto a precio normal, límite de repeticiones, `null` explícito ilimitado, rechazo de ausente/`Infinity`/`NaN`/cadenas/decimales, cantidades 4, 5, 8 y 9 con y sin límite, y ausencia de un máximo artificial.
 - `tests/lotUnlimitedPersistence.test.ts`: persistencia real en MongoDB de `maxRepetitions: null`, historial, listado de ofertas para 4/5/8, snapshots de borrador con 4/5/8 y compra real de 8+8 hasta `PurchaseOrder`; rechazo HTTP de `1e400`/`"null"`/campo ausente y aceptación de enteros grandes.
@@ -288,7 +288,8 @@ Resultado real de esta copia de integración: **164 tests, 164 pass, 0 fail, 0 s
 - `tests/confirmationAndFreshness.test.ts`: confirmación real del mismo proveedor con recálculo e historial; confirmación de otro proveedor que no cambia la selección; aviso reemplazado (409) y cantidad ya no disponible; dos proveedores y versiones históricas; recargas fuera de orden por `priceUploadedAt`; comparación e historial que excluyen la oferta histórica más barata; alta manual que no acepta fecha del cliente; confirmación concurrente con oferta nueva; oferta del mismo proveedor con el mismo precio que exige confirmar vigencia; cambio de cantidad que conserva el aviso y bloquea el cierre histórico; cambio de cantidad concurrente con una oferta nueva.
 - `tests/legacyDraftRace.test.ts`: cinco rondas reales de `/selection` contra `PUT /draft` verificando que exactamente una vía gana y que nunca queda una solicitud cerrada con un borrador abierto; rechazo de ofertas incompletas u obsoletas por la vía anterior.
 - `tests/apiValidation.test.ts`: `departmentId` 400/404, duplicados de IDs con distinta caja y sanitización de `E11000`.
-- `tests/comparison.test.ts`: menor precio por producto con todos los empates vigentes (incluida una oferta reemplazada solo para otro producto), separación de históricos y total no comparable con ofertas parciales; orden de todas las ofertas parciales por costo anunciado con tres proveedores, empate, lotes y reemplazo; y parcial más barata que no altera el menor subtotal que cubre la cantidad.
+- `tests/comparison.test.ts`: menor precio por producto con todos los empates vigentes (incluida una oferta reemplazada solo para otro producto), separación de históricos y total no comparable con ofertas parciales; orden de todas las ofertas parciales por costo anunciado con tres proveedores, empate, lotes y reemplazo; parcial más barata que no altera el menor subtotal que cubre la cantidad; importes `10.00001`/`10.00002` que no empatan ni se reordenan pese a compartir `displayUnitCost`; empates reales de cinco decimales; y lotes que no alteran el rango por costo anunciado.
+- `tests/importsEvidence.test.ts`: archivo original como evidencia, SHA-256, asociación transaccional, modos explícitos, PDF corregido, fallo de MongoDB, carreras de limpieza/confirmación, retención y conservación del adjunto de evidencia al reemplazo manual.
 - `tests/config.test.ts`: escucha loopback por defecto y host explícito.
 - `tests/requestGuard.test.ts`: allowlist de `Host`, validación de `Origin`, rechazo de `Origin: null`/comodines/sufijos y `Sec-Fetch-Site: cross-site`, compatibilidad de clientes sin cabeceras y ausencia de CORS. La política se documenta en `docs/MITIGACION_SOLICITUDES_WEB_LOCALHOST.md` y no sustituye autenticación.
 - `tests/quoteConcurrency.test.ts`: competencia entre alta de oferta y cierre del contrato anterior.

@@ -52,6 +52,7 @@ Cuerpo:
 - `confirmedUploadedAt` y `uploadedAt` se **rechazan con 400**. La fecha sale de la revisión almacenada.
 - `revisionId` se busca por hash. Token inválido: 400; inexistente: 404; confirmado, en proceso, fallido o expirado: 409.
 - La confirmación ocurre una sola vez por revisión mediante compare-and-set (`pending → confirming → confirmed`).
+- La evidencia del archivo original se asocia en la misma transacción. Su contrato (`evidence.mode`: `auto | single-supplier | shared | none`) y la política de retención están en `docs/EVIDENCIA_IMPORTACION.md`.
 
 ## 2. Revisión editable (JSON, solo backend)
 
@@ -106,14 +107,14 @@ La importación no tiene permisos por usuario porque el proyecto todavía no imp
 ## 6. Límites conocidos
 
 - No hay autenticación ni aislamiento multiempresa. El servidor escucha en `127.0.0.1` por defecto y no debe exponerse abierto.
-- Las revisiones pendientes expiran por TTL en 24 h; las confirmadas se conservan 30 días para auditoría. El TTL lo aplica MongoDB en segundo plano, no es una garantía exacta al milisegundo.
+- Las revisiones pendientes expiran por TTL en 24 h; las confirmadas se conservan 30 días para auditoría. El TTL lo aplica MongoDB en segundo plano, no es una garantía exacta al milisegundo. La evidencia del archivo original tiene su propia política de retención y gracia; nunca se borra mientras alguna oferta la referencie (ver `docs/EVIDENCIA_IMPORTACION.md`).
 - No se sirve interfaz web: esta entrega es solo de backend. El borrador editable se entrega como JSON y un frontend posterior hará la captura y edición. La compra parcial, la última oferta vigente por proveedor/producto, la confirmación del cambio de precio y el cierre/reapertura por borrador viven en el flujo de pedidos (`src/purchaseFlowService.ts`); la importación solo registra ofertas y no cierra ni reabre solicitudes.
 - La creación de productos no asigna una regla de precios propia: usa la del departamento elegido. Si el producto ya existe con el mismo nombre, unidad y departamento, responde 409 para evitar duplicados.
 - La importación no modifica la cantidad de un producto que ya está en la solicitud. Si `requestedQuantity` no coincide, responde 409; corregir la solicitud requiere un flujo explícito distinto, que no forma parte de esta rama.
 - El OCR sigue siendo local y real. No se simula reconocimiento.
 - No se probó con archivos de producción ni datos reales.
 - Sin página de revisión: el contrato JSON de `/api/imports/inspect` y `/api/imports/confirm` es el único cliente documentado. Una fila incluida sin `requestedQuantity` recibe 400, y un producto existente fuera de la solicitud sin `associateToRequest: true` también; no hay interfaz heredada que sirva de referencia.
-- Las notas se limitan a 500 caracteres y se guardan por partida. No se almacenan adjuntos por fila ni se deduplican notas repetidas.
+- Las notas se limitan a 500 caracteres y se guardan por partida. No se almacenan adjuntos por fila ni se deduplican notas repetidas; el archivo original se conserva una sola vez por revisión como evidencia (sección 9).
 - El candado de creación requiere permiso de escritura en la colección nueva `catalog_creation_locks`. Un despliegue con un rol restringido que no pueda crear/insertar en esa colección fallará con error de servidor; habría que precrearla o conceder el permiso.
 
 ## 7. Pruebas
@@ -158,24 +159,28 @@ Límite: la perdedora no reutiliza automáticamente el producto creado por la ot
 
 Los documentos de `catalog_creation_locks` son pequeños pero no tienen TTL ni se borran automáticamente; se acumulan uno por especificación creada. Si un administrador borra manualmente un producto, el candado anterior puede impedir recrearlo con la misma especificación hasta limpiar esa fila. Es una limitación operativa aceptada y documentada, no un índice sobre el catálogo existente.
 
-## 9. Evidencia de archivos originales: propuesta, no implementada
+## 9. Evidencia de archivos originales: implementación
 
-Hoy `POST /api/imports/inspect` usa `multer.memoryStorage()`: conserva el archivo en memoria durante la extracción y guarda `extraction`/`draft` en `ImportRevision`, pero **no conserva los bytes originales ni un hash**. No se implementó retención de evidencia en esta rama.
+La versión anterior de este documento describía una propuesta de evidencia. La
+versión actual **sí conserva el archivo original**:
 
-Propuesta para una corrección futura de cotizaciones:
+1. `inspect` valida el contenido con la infraestructura de adjuntos y escribe el
+   archivo con nombre aleatorio `import-<uuid>.<ext>`, tamaño y `sha256`
+   verificados.
+2. `ImportEvidence` registra el archivo y `ImportRevision.evidenceId` lo vincula
+   a la revisión. Un fallo posterior de extracción o de guardado ejecuta limpieza
+   compensatoria.
+3. `confirm` asocia la evidencia a las ofertas en la misma transacción de
+   MongoDB. Con varios proveedores el modo `auto` no adivina; se exige
+   `evidence.mode: "shared"` o `"single-supplier"`.
+4. Una importación posterior de un PDF corregido crea ofertas nuevas con nueva
+   evidencia; las anteriores conservan su archivo mientras estén referenciadas.
+5. La retención y la limpieza son explícitas (`src/imports/evidence.ts` y
+   `src/imports/evidenceCleanup.ts`): nunca se borra un archivo referenciado ni
+   una confirmación en curso, y el barrido de huérfanos solo toca `import-*`.
 
-1. Calcular `sha256` del buffer y guardar un identificador de evidencia en la revisión (hash, nombre original, MIME, tamaño, fecha, revisión).
-2. Escribir el archivo en un directorio dedicado (mismo mecanismo seguro de `src/attachments`) o en GridFS/almacenamiento de objetos, con nombre aleatorio y sin confiar en el nombre del usuario.
-3. Registrar la evidencia en MongoDB con estado `pending` y pasar a `stored` solo después de verificar tamaño y hash. Si la transacción de confirmación falla, la evidencia puede quedar huérfana y debe limpiarse por un proceso idempotente.
-4. Política de retención alineada con la revisión (por ejemplo, 24 h para pendientes y 30 días para confirmadas), con borrado verificable y auditoría de accesos.
-
-Riesgos de consistencia con el sistema de archivos que deben resolverse antes de implementarlo:
-
-- MongoDB y el sistema de archivos **no comparten transacción**. Un fallo entre la escritura del archivo y el registro en la base deja huérfanos o referencias rotas; se necesita reconciliación y limpieza reintentable.
-- Un fallo entre la confirmación de la base y el borrado deja evidencia retenida más tiempo del previsto; el borrado no debe ser la única fuente de verdad.
-- Los respaldos de MongoDB y del directorio/objeto pueden desincronizarse; hay que versionar y restaurar ambos de forma coordinada.
-- Hay datos personales y comerciales en cotizaciones. Se requiere control de acceso, cifrado en reposo, retención y eliminación; hoy no hay autenticación.
-- El mismo archivo puede subirse varias veces. El hash ayuda a deduplicar, pero compartir un archivo entre revisiones complica el borrado; conviene separar metadatos de referencia y conteo de uso.
-- El límite de 5 MB y el OCR local no cambian; almacenar evidencia no debe bloquear la inspección si el almacenamiento falla, pero debe reportarse explícitamente en lugar de fingir que se guardó.
-
-Este diseño es una propuesta. Ningún punto de esta sección está implementado todavía.
+Los riesgos de consistencia entre MongoDB y el sistema de archivos siguen
+existiendo (no comparten transacción); se mitigan con escritura exclusiva,
+reclamos compare-and-set, limpieza compensatoria, política de gracia y barrido
+idempotente, no con una garantía distribuida. El detalle completo, el contrato y
+las limitaciones están en `docs/EVIDENCIA_IMPORTACION.md`.

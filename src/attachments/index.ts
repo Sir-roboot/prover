@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import mongoose from 'mongoose';
 import path from 'node:path';
 import multer from 'multer';
-import { Quote } from '../models';
+import { ImportEvidence, Quote } from '../models';
 import {
   AttachmentValidationError,
   MAX_ATTACHMENT_BYTES,
@@ -15,7 +15,9 @@ import {
   createUpload,
   defaultFileOperations,
   defaultLogger,
+  defaultUploadDir,
   discardUploadedFile,
+  isEvidenceFileName,
   removeStoredAttachment,
   resolveStoredAttachmentPath,
 } from './storage';
@@ -35,7 +37,7 @@ const validId = (id: unknown) => typeof id === 'string' && mongoose.isObjectIdOr
  * No implementa autenticación: el servicio no debe exponerse abierto.
  */
 export function createAttachmentsRouter(options: AttachmentsRouterOptions = {}) {
-  const uploadDir = path.resolve(options.uploadDir ?? path.join(process.cwd(), 'uploads'));
+  const uploadDir = defaultUploadDir(options.uploadDir);
   const fileOperations = options.fileOperations ?? defaultFileOperations;
   const logger = options.logger ?? defaultLogger;
   const upload = createUpload(uploadDir);
@@ -116,18 +118,30 @@ export function createAttachmentsRouter(options: AttachmentsRouterOptions = {}) 
     }
 
     // El anterior solo se elimina después de que MongoDB confirmó el reemplazo.
-    let previousCleanup: 'none' | 'removed' | 'kept-shared' | 'cleanup-failed' = 'none';
+    let previousCleanup: 'none' | 'removed' | 'kept-shared' | 'kept-evidence' | 'cleanup-failed' = 'none';
     if (previousAttachment && previousAttachment !== file.filename) {
       try {
         const sharedByAnotherQuote = await Quote.exists({ attachment: previousAttachment, _id: { $ne: updated._id } });
+        // Un archivo `import-*` puede seguir siendo la evidencia registrada de
+        // esta o de otras ofertas aunque esta cotización ya no lo referencie.
+        // Esa referencia la gobierna la política de retención, no este endpoint.
+        const keptByEvidence = !sharedByAnotherQuote
+          && isEvidenceFileName(previousAttachment)
+          && Boolean(await ImportEvidence.exists({
+            fileName: previousAttachment,
+            status: { $in: ['stored', 'linking', 'linked', 'purging'] },
+          }));
         if (sharedByAnotherQuote) {
           previousCleanup = 'kept-shared';
           logger.warn('El adjunto anterior está referenciado por otra cotización; se conserva.', { file: previousAttachment });
+        } else if (keptByEvidence) {
+          previousCleanup = 'kept-evidence';
+          logger.warn('El adjunto anterior es evidencia de importación retenida; se conserva.', { file: previousAttachment });
         } else {
           previousCleanup = await removeStoredAttachment(uploadDir, previousAttachment, fileOperations, logger) ? 'removed' : 'cleanup-failed';
         }
       } catch (error) {
-        // Si no se puede verificar el uso compartido, se conserva el anterior.
+        // Si no se puede verificar el uso compartido o de evidencia, se conserva el anterior.
         previousCleanup = 'cleanup-failed';
         logger.warn('No se pudo verificar si el adjunto anterior estaba compartido; se conserva.', {
           file: previousAttachment,

@@ -12,11 +12,24 @@ import { CatalogCreationLock, Department, ImportRevision, Product, Quote, QuoteR
 import { httpError } from '../http';
 import { ImportReviewError, ReviewRow, confirmHumanReview, type ConfirmedReviewResult } from './review';
 import { createOfferInTransaction, lockRequestForOfferWrite, runOfferTransaction } from '../quoteRequestService';
+import {
+  claimEvidenceForLink,
+  evidenceRetentionDescription,
+  finalizeEvidenceLink,
+  findRevisionEvidence,
+  markEvidenceConfirmationStarted,
+  resolveEvidenceAssociation,
+  type EvidenceAssociation,
+  type EvidenceRecord,
+  type EvidenceRequest,
+  type EvidenceScope,
+} from './evidence';
 
 const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
 const CONFIRMED_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const tokenPattern = /^[A-Za-z0-9_-]{32,128}$/;
 const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+const EVIDENCE_KEYS = new Set(['mode', 'supplierId', 'confirmSharedDocument']);
 
 export type ImportConfirmationHooks = {
   /** Punto de control para pruebas de carrera; no se expone por HTTP. */
@@ -41,6 +54,22 @@ export type ConfirmImportInput = {
   requestId: string;
   confirmedByHuman: true;
   rows: ReviewRow[];
+  evidence?: EvidenceRequest;
+};
+
+export type ConfirmedEvidenceResult = {
+  associated: boolean;
+  scope: EvidenceScope;
+  status: 'linked' | 'stored' | 'none';
+  evidenceId: string | null;
+  fileName: string | null;
+  originalName: string | null;
+  sha256: string | null;
+  size: number | null;
+  type: string | null;
+  supplierIds: string[];
+  quoteIds: string[];
+  retention: string;
 };
 
 export type ConfirmedImportResult = {
@@ -70,6 +99,7 @@ export type ConfirmedImportResult = {
   }[];
   omitted: ConfirmedReviewResult['omitted'];
   warnings: string[];
+  evidence: ConfirmedEvidenceResult;
   note: string;
 };
 
@@ -135,6 +165,46 @@ const loadPendingRevision = async (token: unknown) => {
   return revision;
 };
 
+/**
+ * Contrato explícito de evidencia. Se rechazan claves desconocidas para que un
+ * cliente no crea que activó una asociación distinta. Si se omite, el modo es
+ * `auto`: solo asocia cuando todas las ofertas son de un único proveedor.
+ */
+const parseEvidenceRequest = (value: unknown): EvidenceRequest | undefined => {
+  if (value === undefined) return undefined;
+  if (value === null) return { mode: 'none' };
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw httpError(400, 'evidence debe ser un objeto con mode, supplierId y confirmSharedDocument');
+  }
+  const body = value as Record<string, unknown>;
+  const unknownKey = Object.keys(body).find(key => !EVIDENCE_KEYS.has(key));
+  if (unknownKey) throw httpError(400, `Campo de evidencia no reconocido: ${unknownKey}`);
+  const mode = body.mode === undefined ? 'auto' : body.mode;
+  if (mode !== 'auto' && mode !== 'single-supplier' && mode !== 'shared' && mode !== 'none') {
+    throw httpError(400, 'evidence.mode debe ser auto, single-supplier, shared o none');
+  }
+  if (body.supplierId !== undefined && typeof body.supplierId !== 'string') {
+    throw httpError(400, 'evidence.supplierId debe ser un ObjectId');
+  }
+  if (body.supplierId !== undefined && !mongoose.isObjectIdOrHexString(body.supplierId)) {
+    throw httpError(400, 'evidence.supplierId debe ser un ObjectId válido');
+  }
+  if (body.confirmSharedDocument !== undefined && typeof body.confirmSharedDocument !== 'boolean') {
+    throw httpError(400, 'evidence.confirmSharedDocument debe ser booleano');
+  }
+  if (mode !== 'single-supplier' && body.supplierId !== undefined) {
+    throw httpError(400, 'evidence.supplierId solo aplica a evidence.mode "single-supplier"');
+  }
+  if (mode !== 'shared' && body.confirmSharedDocument !== undefined) {
+    throw httpError(400, 'evidence.confirmSharedDocument solo aplica a evidence.mode "shared"');
+  }
+  return {
+    mode,
+    ...(typeof body.supplierId === 'string' ? { supplierId: body.supplierId } : {}),
+    ...(typeof body.confirmSharedDocument === 'boolean' ? { confirmSharedDocument: body.confirmSharedDocument } : {}),
+  };
+};
+
 const validateConfirmBody = (input: unknown): ConfirmImportInput => {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw httpError(400, 'Se requiere un objeto JSON de confirmación');
@@ -157,6 +227,7 @@ const validateConfirmBody = (input: unknown): ConfirmImportInput => {
     requestId: body.requestId,
     confirmedByHuman: true,
     rows: body.rows as ReviewRow[],
+    evidence: parseEvidenceRequest(body.evidence),
   };
 };
 
@@ -279,14 +350,22 @@ type QuoteWithId = {
   deliveryDays: number;
   paymentTerms: string;
   sourceChannel: string;
+  attachment?: string;
   items: { productId: unknown; quantity: number; unitCost: number; note?: string }[];
+};
+
+type EvidenceContext = {
+  evidence: EvidenceRecord | null;
+  association: EvidenceAssociation;
+  attach: boolean;
 };
 
 const confirmOffersInTransaction = async (
   session: ClientSession,
-  revision: { _id: unknown; uploadedAt: Date },
+  revision: { _id: unknown; uploadedAt: Date; evidenceId?: unknown },
   input: ConfirmImportInput,
   plan: ConfirmedReviewResult,
+  evidenceContext: EvidenceContext,
 ) => {
   // Compare-and-set sobre la revisión: una sola confirmación puede continuar.
   const claimed = await ImportRevision.findOneAndUpdate(
@@ -295,6 +374,13 @@ const confirmOffersInTransaction = async (
     { new: true, session },
   );
   if (!claimed) throw httpError(409, 'La revisión ya fue confirmada o está en proceso');
+
+  // Reclamo de la evidencia dentro de la misma transacción. Si la limpieza la
+  // reclamó antes, esta condición no se cumple y toda la confirmación aborta.
+  if (evidenceContext.attach) {
+    if (!evidenceContext.evidence) throw httpError(409, 'La revisión no tiene evidencia asociada');
+    await claimEvidenceForLink(session, evidenceContext.evidence._id, new Date());
+  }
 
   await assertOfferReferences(session, plan.offers);
 
@@ -376,6 +462,8 @@ const confirmOffersInTransaction = async (
   }
 
   const offers: QuoteWithId[] = [];
+  const attachSupplierIds = new Set(evidenceContext.association.attachSupplierIds.map(id => id.toLowerCase()));
+  const attachedOffers: QuoteWithId[] = [];
   for (const offer of plan.offers) {
     const duplicate = await Quote.findOne({
       requestId: input.requestId,
@@ -397,6 +485,9 @@ const confirmOffersInTransaction = async (
       };
     });
 
+    const attachToOffer = evidenceContext.attach
+      && attachSupplierIds.has(String(offer.supplierId).toLowerCase())
+      && Boolean(evidenceContext.evidence);
     const quote = await createOfferInTransaction(session, input.requestId, {
       supplierId: offer.supplierId,
       items,
@@ -407,9 +498,37 @@ const confirmOffersInTransaction = async (
     }, {
       priceUploadedAt: revision.uploadedAt,
       priceSource: 'import',
+      ...(attachToOffer ? { attachment: evidenceContext.evidence!.fileName } : {}),
     });
-    offers.push(quote as unknown as QuoteWithId);
+    const created = quote as unknown as QuoteWithId;
+    offers.push(created);
+    if (attachToOffer) attachedOffers.push(created);
   }
+
+  // El enlace de evidencia se confirma en la misma transacción que las ofertas:
+  // si algo falla después, MongoDB revierte ambos y la evidencia vuelve a `stored`.
+  if (evidenceContext.attach) {
+    await finalizeEvidenceLink(session, evidenceContext.evidence!._id, {
+      scope: evidenceContext.association.scope,
+      supplierIds: [...new Set(attachedOffers.map(quote => String(quote.supplierId).toLowerCase()))],
+      quoteIds: attachedOffers.map(quote => String(quote._id)),
+      at: new Date(),
+    });
+  }
+
+  const evidenceSummary = evidenceContext.evidence
+    ? {
+      evidenceId: String(evidenceContext.evidence._id),
+      associated: evidenceContext.attach,
+      scope: evidenceContext.association.scope,
+      supplierIds: attachedOffers.map(quote => String(quote.supplierId).toLowerCase()),
+      quoteIds: attachedOffers.map(quote => String(quote._id)),
+      fileName: evidenceContext.attach ? evidenceContext.evidence.fileName : null,
+      sha256: evidenceContext.evidence.sha256,
+      size: evidenceContext.evidence.size,
+      type: evidenceContext.evidence.type,
+    }
+    : null;
 
   const confirmation = {
     confirmedByHuman: true,
@@ -419,7 +538,8 @@ const confirmOffersInTransaction = async (
     createdProductIds: createdProducts.map(product => product.id),
     requestedProducts: [...requestedByProduct.values()],
     omitted: plan.omitted,
-    warnings: plan.warnings,
+    warnings: [...evidenceContext.association.warnings, ...plan.warnings],
+    evidence: evidenceSummary,
   };
   const updated = await ImportRevision.findOneAndUpdate(
     { _id: revision._id, status: 'confirming' },
@@ -437,7 +557,15 @@ const confirmOffersInTransaction = async (
     { new: true, session, runValidators: true },
   );
   if (!updated) throw httpError(409, 'La revisión cambió durante la confirmación');
-  return { offers, createdProducts, requestedProducts: [...requestedByProduct.values()] };
+  return {
+    offers,
+    createdProducts,
+    requestedProducts: [...requestedByProduct.values()],
+    attachedQuotes: attachedOffers.map(quote => ({
+      id: String(quote._id),
+      supplierId: String(quote.supplierId).toLowerCase(),
+    })),
+  };
 };
 
 /**
@@ -458,12 +586,43 @@ export const confirmImportRevision = async (
     throw httpError(400, 'No hay ofertas incluidas para confirmar; revise las filas omitidas');
   }
 
+  // La asociación se resuelve antes de escribir. Con varios proveedores el modo
+  // `auto` no adivina: no asocia y explica cómo optar explícitamente.
+  const evidence = revision.evidenceId ? await findRevisionEvidence(revision.evidenceId) : null;
+  if (revision.evidenceId && !evidence) {
+    throw httpError(409, 'La evidencia registrada para esta revisión no existe; vuelva a cargar el archivo');
+  }
+  const association = resolveEvidenceAssociation(
+    input.evidence,
+    evidence,
+    plan.offers.map(offer => offer.supplierId),
+  );
+  const attach = association.attachSupplierIds.length > 0;
+
   await assertRequestOpen(input.requestId);
+  // Aviso de confirmación en curso: la limpieza no debe purgar esta evidencia
+  // mientras la transacción se está ejecutando.
+  if (attach) await markEvidenceConfirmationStarted(evidence!._id, new Date());
   await hooks.beforeConfirmWrite?.();
 
-  const { offers, createdProducts, requestedProducts } = await runOfferTransaction(session =>
-    confirmOffersInTransaction(session, revision, input, plan),
+  const { offers, createdProducts, requestedProducts, attachedQuotes } = await runOfferTransaction(session =>
+    confirmOffersInTransaction(session, revision, input, plan, { evidence, association, attach }),
   );
+
+  const evidenceResult: ConfirmedEvidenceResult = {
+    associated: attach,
+    scope: attach ? association.scope : 'unassociated',
+    status: evidence ? (attach ? 'linked' : 'stored') : 'none',
+    evidenceId: evidence ? String(evidence._id) : null,
+    fileName: attach ? evidence!.fileName : null,
+    originalName: evidence ? evidence.originalName : null,
+    sha256: evidence ? evidence.sha256 : null,
+    size: evidence ? evidence.size : null,
+    type: evidence ? evidence.type : null,
+    supplierIds: attachedQuotes.map(quote => quote.supplierId),
+    quoteIds: attachedQuotes.map(quote => quote.id),
+    retention: evidenceRetentionDescription,
+  };
 
   return {
     persisted: true,
@@ -496,8 +655,9 @@ export const confirmImportRevision = async (
       addedToRequest: requested.addedToRequest,
     })),
     omitted: plan.omitted,
-    warnings: plan.warnings,
-    note: 'Las ofertas se guardaron en una sola transacción con la fecha real de carga registrada por el servidor. La cantidad solicitada proviene de requestedQuantity y no se suman cantidades ofrecidas. No se cerró la solicitud ni se modificó una orden en borrador; esas decisiones son explícitas del usuario.',
+    warnings: [...association.warnings, ...plan.warnings],
+    evidence: evidenceResult,
+    note: 'Las ofertas se guardaron en una sola transacción con la fecha real de carga registrada por el servidor y, cuando se asoció, con el archivo original como evidencia. La cantidad solicitada proviene de requestedQuantity y no se suman cantidades ofrecidas. No se cerró la solicitud ni se modificó una orden en borrador; esas decisiones son explícitas del usuario.',
   };
 };
 

@@ -154,6 +154,6 @@ El ejemplo no afirma que 6 + 5 + 3 sea una asignación válida ni elige cómo re
 ### 9.6 Verificación
 
 - `node node_modules/typescript/bin/tsc --noEmit` y `node node_modules/typescript/bin/tsc`: sin errores.
-- Suite completa contra el replica set aislado `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`: **167 tests, 167 pass, 0 fail, 0 skipped** (incluye OCR real y MongoDB real; ninguna prueba omitida). Los tres casos nuevos cubren `10.00001`/`10.00002`, empates reales de cinco decimales y condiciones por lote.
+- Suite completa contra el replica set aislado `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`: **179 tests, 179 pass, 0 fail, 0 skipped** (incluye OCR real y MongoDB real; ninguna prueba omitida). Tres casos cubren `10.00001`/`10.00002`, empates reales de cinco decimales y condiciones por lote; la integración posterior de evidencia del archivo original añade 12 casos de importación, retención y adjuntos.
 - El cambio es local a esta copia de integración: no se modificó la interfaz, otras copias ni la configuración global, y no se publicó (sin push ni despliegue).
 
