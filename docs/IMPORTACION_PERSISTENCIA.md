@@ -112,7 +112,7 @@ La importación no tiene permisos por usuario porque el proyecto todavía no imp
 - La importación no modifica la cantidad de un producto que ya está en la solicitud. Si `requestedQuantity` no coincide, responde 409; corregir la solicitud requiere un flujo explícito distinto, que no forma parte de esta rama.
 - El OCR sigue siendo local y real. No se simula reconocimiento.
 - No se probó con archivos de producción ni datos reales.
-- Sin página de revisión: el contrato JSON de `/api/imports/inspect` y `/api/imports/confirm` es el único cliente documentado. Un cliente que omita `requestedQuantity` o `associateToRequest` recibe 400; no hay interfaz heredada que sirva de referencia.
+- Sin página de revisión: el contrato JSON de `/api/imports/inspect` y `/api/imports/confirm` es el único cliente documentado. Una fila incluida sin `requestedQuantity` recibe 400, y un producto existente fuera de la solicitud sin `associateToRequest: true` también; no hay interfaz heredada que sirva de referencia.
 - Las notas se limitan a 500 caracteres y se guardan por partida. No se almacenan adjuntos por fila ni se deduplican notas repetidas.
 - El candado de creación requiere permiso de escritura en la colección nueva `catalog_creation_locks`. Un despliegue con un rol restringido que no pueda crear/insertar en esa colección fallará con error de servidor; habría que precrearla o conceder el permiso.
 
