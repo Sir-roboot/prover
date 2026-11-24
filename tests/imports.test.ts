@@ -167,6 +167,7 @@ test('la vista editable no adivina proveedor, producto ni precios', async () => 
   assert.equal(draft.rows[0].supplierId, '');
   assert.equal(draft.rows[0].product, null);
   assert.equal(draft.rows[0].quantity, null);
+  assert.equal(draft.rows[0].requestedQuantity, null);
   assert.equal(draft.rows[0].unitCost, null);
   assert.ok(draft.instructions.length > 0);
 });
@@ -177,6 +178,7 @@ const baseRow = (overrides: Record<string, unknown> = {}) => ({
   supplierId,
   product: { kind: 'existing' as const, productId },
   quantity: 2,
+  requestedQuantity: 2,
   unitCost: 10.25,
   deliveryDays: 3,
   paymentTerms: 'Contado',
@@ -243,6 +245,86 @@ test('confirmación: producto nuevo solo se lista como pendiente con create=true
   assert.equal(result.pendingProducts.length, 1);
   assert.equal(result.pendingProducts[0].tempId, 'row-1');
   assert.deepEqual(result.offers[0].items[0].product, { kind: 'new', tempId: 'row-1', name: 'Producto nuevo' });
+});
+
+test('confirmación: requestedQuantity es única por producto y no suma ofertas de dos proveedores', () => {
+  const newProduct = { kind: 'new' as const, name: 'Tornillo', unit: 'pieza', departmentId, create: true };
+  const result = confirmHumanReview({
+    confirmedByHuman: true,
+    requestId,
+    rows: [
+      baseRow({ rowNumber: 1, supplierId, product: newProduct, quantity: 5, requestedQuantity: 6 }),
+      baseRow({ rowNumber: 2, supplierId: '507f1f77bcf86cd799439099', product: newProduct, quantity: 3, requestedQuantity: 6 }),
+    ],
+  }, new Date('2026-11-20T10:00:00Z'));
+  assert.equal(result.offers.length, 2);
+  assert.equal(result.pendingProducts.length, 1, 'el producto nuevo se crea una sola vez');
+  assert.equal(result.requestedProducts.length, 1, 'una sola cantidad solicitada por producto');
+  assert.equal(result.requestedProducts[0].requestedQuantity, 6, 'no se suma 5 + 3');
+  const offered = result.offers.flatMap(offer => offer.items.map(item => item.quantity)).sort((a, b) => a - b);
+  assert.deepEqual(offered, [3, 5], 'las cantidades ofrecidas se conservan independientes');
+});
+
+test('confirmación: rechaza requestedQuantity contradictoria o faltante sin inventar cantidades', () => {
+  const newProduct = { kind: 'new' as const, name: 'Tornillo', unit: 'pieza', departmentId, create: true };
+  assert.throws(
+    () => confirmHumanReview({
+      confirmedByHuman: true,
+      requestId,
+      rows: [
+        baseRow({ rowNumber: 1, supplierId, product: newProduct, quantity: 5, requestedQuantity: 6 }),
+        baseRow({ rowNumber: 2, supplierId: '507f1f77bcf86cd799439099', product: newProduct, quantity: 3, requestedQuantity: 7 }),
+      ],
+    }, new Date()),
+    /única por producto/,
+  );
+  assert.throws(
+    () => confirmHumanReview({ confirmedByHuman: true, requestId, rows: [baseRow({ requestedQuantity: undefined })] }, new Date()),
+    /requestedQuantity/,
+  );
+  assert.throws(
+    () => confirmHumanReview({ confirmedByHuman: true, requestId, rows: [baseRow({ requestedQuantity: 0 })] }, new Date()),
+    /requestedQuantity/,
+  );
+});
+
+test('confirmación: conserva la nota con la partida y rechaza notas que no puede guardar', () => {
+  const result = confirmHumanReview({
+    confirmedByHuman: true,
+    requestId,
+    rows: [baseRow({ note: '  Revisar empaque contra factura  ' })],
+  }, new Date('2026-11-20T10:00:00Z'));
+  assert.equal(result.offers[0].items[0].note, 'Revisar empaque contra factura');
+
+  assert.throws(
+    () => confirmHumanReview({ confirmedByHuman: true, requestId, rows: [baseRow({ note: 'x'.repeat(501) })] }, new Date()),
+    /nota supera 500/,
+  );
+  assert.throws(
+    () => confirmHumanReview({ confirmedByHuman: true, requestId, rows: [baseRow({ note: 42 })] }, new Date()),
+    /nota debe ser texto/,
+  );
+
+  const omitted = confirmHumanReview({
+    confirmedByHuman: true,
+    requestId,
+    rows: [baseRow({ include: false, note: 'No se cotizó' })],
+  }, new Date());
+  assert.equal(omitted.omitted[0].note, 'No se cotizó');
+});
+
+test('confirmación: marca la asociación explícita de un producto existente fuera de la solicitud', () => {
+  const result = confirmHumanReview({
+    confirmedByHuman: true,
+    requestId,
+    rows: [baseRow({
+      product: { kind: 'existing', productId, associateToRequest: true },
+      requestedQuantity: 4,
+    })],
+  }, new Date('2026-11-20T10:00:00Z'));
+  assert.equal(result.requestedProducts.length, 1);
+  assert.equal(result.requestedProducts[0].associateToRequest, true);
+  assert.equal(result.requestedProducts[0].requestedQuantity, 4);
 });
 
 test('confirmación: rechaza proveedor y producto repetidos en la misma revisión', () => {

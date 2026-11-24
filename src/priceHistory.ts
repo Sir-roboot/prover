@@ -16,7 +16,7 @@ type QuoteWithReferences = {
   total?: number;
   supplierId?: unknown;
   requestId?: unknown;
-  items: { productId: unknown; quantity: number; unitCost: number; discount?: unknown; suggestedPrice?: unknown }[];
+  items: { productId: unknown; quantity: number; unitCost: number; discount?: unknown; suggestedPrice?: unknown; note?: string }[];
 };
 
 const referenceId = (reference: unknown) => {
@@ -68,6 +68,7 @@ router.get('/:id/quote-history', asyncRoute(async (req, res) => {
           unitCost: item.unitCost,
           discount: item.discount ?? null,
           suggestedPrice: item.suggestedPrice ?? null,
+          note: item.note ?? null,
           quoteExtraCharges: quote.extraCharges ?? 0,
           quoteTotal: quote.total ?? null,
         };
@@ -81,7 +82,7 @@ router.get('/:id/quote-history', asyncRoute(async (req, res) => {
   res.json({
     product,
     history,
-    note: 'date y priceLoadDate usan la fecha real de carga del archivo (`priceUploadedAt`) y, para ofertas manuales sin ese dato, `createdAt`; no usan el momento de confirmación. createdAt conserva la creación del registro. unitCost es el costo unitario capturado. discount conserva la oferta por lotes (cantidad, precio normal, precio promocional y límite de repeticiones) y no es un impuesto; en `maxRepetitions`, un entero mayor o igual a 1 limita los lotes promocionales y `null` significa sin límite. suggestedPrice conserva la regla, los impuestos de venta y el precio sugerido al registrar la cotización; es null para registros anteriores sin cálculo guardado. quoteExtraCharges es un cargo de toda la cotización y no está incluido en unitCost. Los nombres de proveedor y solicitud reflejan sus datos actuales.',
+    note: 'date y priceLoadDate usan la fecha real de carga del archivo (`priceUploadedAt`) y, para ofertas manuales sin ese dato, `createdAt`; no usan el momento de confirmación. createdAt conserva la creación del registro. unitCost es el costo unitario capturado. discount conserva la oferta por lotes (cantidad, precio normal, precio promocional y límite de repeticiones) y no es un impuesto; en `maxRepetitions`, un entero mayor o igual a 1 limita los lotes promocionales y `null` significa sin límite. suggestedPrice conserva la regla, los impuestos de venta y el precio sugerido al registrar la cotización; es null para registros anteriores sin cálculo guardado. note conserva la nota de revisión de la partida cuando la importación la recibió; es null para registros sin nota. quoteExtraCharges es un cargo de toda la cotización y no está incluido en unitCost. Los nombres de proveedor y solicitud reflejan sus datos actuales.',
   });
 }));
 

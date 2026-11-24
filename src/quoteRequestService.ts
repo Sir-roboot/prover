@@ -15,6 +15,8 @@ export type QuoteItemInput = {
   quantity: number;
   unitCost: number;
   discount?: LotDiscount;
+  /** Nota de revisión opcional; se conserva con la partida y el historial. */
+  note?: string;
 };
 
 export type CreateQuoteInput = {
@@ -182,6 +184,25 @@ const notifyDraftOfOffer = async (
 
 
 /**
+ * Punto único de serialización con el cierre: actualiza la solicitud solo si
+ * sigue abierta e incrementa `offersRevision`. Debe ejecutarse dentro de la
+ * transacción que escribirá ofertas o partidas nuevas. Si el cierre ganó,
+ * responde 409 y el llamador aborta sin dejar escrituras parciales.
+ */
+export const lockRequestForOfferWrite = async (session: ClientSession, requestId: string) => {
+  const request = await QuoteRequest.findOneAndUpdate(
+    { _id: requestId, status: 'open' },
+    { $inc: { offersRevision: 1 } },
+    { new: true, session, timestamps: false },
+  );
+  if (!request) {
+    const exists = await QuoteRequest.findOne({ _id: requestId }, { _id: 1 }).session(session).lean();
+    throw exists ? httpError(409, 'La solicitud está cerrada') : httpError(404, 'Solicitud no encontrada');
+  }
+  return request;
+};
+
+/**
  * Núcleo de alta de oferta que puede participar en una transacción ya abierta.
  * La importación lo reutiliza para guardar varias ofertas y la revisión de
  * forma atómica. No inicia ni termina sesión: el llamador controla la
@@ -212,16 +233,11 @@ export const createQuoteInTransaction = async (
     if (input.items.some(item => item.discount && item.discount.normalPrice !== item.unitCost)) {
       throw httpError(400, 'El costo unitario debe coincidir con el precio normal del lote');
     }
+    const invalidNote = input.items.find(item => item.note !== undefined
+      && (typeof item.note !== 'string' || item.note.trim().length > 500));
+    if (invalidNote) throw httpError(400, 'La nota de la partida no es válida');
 
-    const request = await QuoteRequest.findOneAndUpdate(
-      { _id: requestId, status: 'open' },
-      { $inc: { offersRevision: 1 } },
-      { new: true, session, timestamps: false },
-    );
-    if (!request) {
-      const exists = await QuoteRequest.findOne({ _id: requestId }, { _id: 1 }).session(session).lean();
-      throw exists ? httpError(409, 'La solicitud está cerrada') : httpError(404, 'Solicitud no encontrada');
-    }
+    const request = await lockRequestForOfferWrite(session, requestId);
 
     const expected = new Map(request.items.map(item => [String(item.productId).toLowerCase(), item.quantity]));
     const ids = input.items.map(item => item.productId.toLowerCase());
@@ -261,6 +277,7 @@ export const createQuoteInTransaction = async (
           quantity: item.quantity,
           unitCost: item.unitCost,
           ...(item.discount ? { discount: { ...item.discount } } : {}),
+          ...(item.note && item.note.trim() ? { note: item.note.trim() } : {}),
           suggestedPrice: { source: product.pricing ? 'product' : 'department', ...calculatePrice(item.unitCost, rule), calculatedAt },
         };
       } catch {

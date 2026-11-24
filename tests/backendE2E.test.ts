@@ -93,6 +93,8 @@ type ImportRow = {
   productId?: string;
   product?: Record<string, unknown>;
   quantity: number;
+  /** Cantidad que necesita el comprador; es explícita y única por producto. */
+  requestedQuantity: number;
   unitCost: number;
   deliveryDays?: number;
   paymentTerms?: string;
@@ -106,6 +108,7 @@ const importedRow = (input: ImportRow) => ({
   supplierId: input.supplierId,
   product: input.product ?? { kind: 'existing', productId: input.productId },
   quantity: input.quantity,
+  requestedQuantity: input.requestedQuantity,
   unitCost: input.unitCost,
   deliveryDays: input.deliveryDays ?? 2,
   paymentTerms: input.paymentTerms ?? 'Contado',
@@ -202,11 +205,14 @@ test('flujo completo: importación real, revisión JSON, precios vigentes, compr
     revisionId: xlsxInspection.body.revisionId,
     requestId,
     confirmedByHuman: true,
-    rows: [importedRow({ supplierId: supplierOne.id, productId: first.id, quantity: 8, unitCost: 11, extraCharges: 5 })],
+    rows: [importedRow({ supplierId: supplierOne.id, productId: first.id, quantity: 8, requestedQuantity: 10, unitCost: 11, extraCharges: 5 })],
   });
   assert.equal(xlsxConfirmed.status, 200, xlsxConfirmed.text);
   assert.equal(xlsxConfirmed.body.persisted, true);
   assert.equal(xlsxConfirmed.body.atomic, true);
+  assert.equal(xlsxConfirmed.body.requestedProducts.length, 1, 'una sola cantidad solicitada por producto');
+  assert.equal(xlsxConfirmed.body.requestedProducts[0].requestedQuantity, 10, 'la cantidad solicitada no depende de lo ofrecido');
+  assert.equal(xlsxConfirmed.body.requestedProducts[0].addedToRequest, false, 'el producto ya estaba en la solicitud');
   const quoteFirstNewer = offerOf(xlsxConfirmed.body, supplierOne.id).id as string;
 
   const csvConfirmed = await confirmImport({
@@ -214,12 +220,13 @@ test('flujo completo: importación real, revisión JSON, precios vigentes, compr
     requestId,
     confirmedByHuman: true,
     rows: [
-      importedRow({ rowNumber: 1, supplierId: supplierOne.id, productId: first.id, quantity: 6, unitCost: 10, extraCharges: 5 }),
+      importedRow({ rowNumber: 1, supplierId: supplierOne.id, productId: first.id, quantity: 6, requestedQuantity: 10, unitCost: 10, extraCharges: 5 }),
       importedRow({
         rowNumber: 2,
         supplierId: supplierTwo.id,
         productId: first.id,
         quantity: 6,
+        requestedQuantity: 10,
         unitCost: 9,
         deliveryDays: 3,
         paymentTerms: '30 días',
@@ -228,6 +235,8 @@ test('flujo completo: importación real, revisión JSON, precios vigentes, compr
   });
   assert.equal(csvConfirmed.status, 200, csvConfirmed.text);
   assert.equal(csvConfirmed.body.offers.length, 2);
+  assert.equal(csvConfirmed.body.requestedProducts.length, 1, 'dos proveedores del mismo producto no crean dos cantidades');
+  assert.equal(csvConfirmed.body.requestedProducts[0].requestedQuantity, 10, '6 + 6 no se convierte en cantidad solicitada');
   const quoteFirstOlder = offerOf(csvConfirmed.body, supplierOne.id).id as string;
   const quoteSecond = offerOf(csvConfirmed.body, supplierTwo.id).id as string;
 
@@ -239,6 +248,7 @@ test('flujo completo: importación real, revisión JSON, precios vigentes, compr
       supplierId: supplierThree.id,
       productId: first.id,
       quantity: 10,
+      requestedQuantity: 10,
       unitCost: 9,
       extraCharges: 2,
       deliveryDays: 1,
@@ -257,6 +267,7 @@ test('flujo completo: importación real, revisión JSON, precios vigentes, compr
       supplierId: supplierThree.id,
       productId: second.id,
       quantity: 2,
+      requestedQuantity: 2,
       unitCost: 5,
       extraCharges: 1,
       deliveryDays: 1,
@@ -438,13 +449,14 @@ test('errores 400/404/409, omisiones, empate y confirmación simultánea', { tim
     requestId,
     confirmedByHuman: true,
     rows: [
-      importedRow({ rowNumber: 1, supplierId: supplier.id, productId: product.id, quantity: 2, unitCost: 10 }),
-      importedRow({ rowNumber: 2, include: false, supplierId: supplier.id, productId: product.id, quantity: 1, unitCost: 99 }),
+      importedRow({ rowNumber: 1, supplierId: supplier.id, productId: product.id, quantity: 2, requestedQuantity: 5, unitCost: 10 }),
+      importedRow({ rowNumber: 2, include: false, supplierId: supplier.id, productId: product.id, quantity: 1, requestedQuantity: 5, unitCost: 99 }),
       importedRow({
         rowNumber: 3,
         supplierId: supplier.id,
         product: { kind: 'new', name: `No creado ${oid()}`, unit: 'pieza', departmentId: department.id, create: false },
         quantity: 1,
+        requestedQuantity: 1,
         unitCost: 3,
       }),
     ],
@@ -463,10 +475,25 @@ test('errores 400/404/409, omisiones, empate y confirmación simultánea', { tim
     requestId,
     confirmedByHuman: true,
     confirmedUploadedAt: '2000-01-01T00:00:00.000Z',
-    rows: [importedRow({ supplierId: supplier.id, productId: product.id, quantity: 1, unitCost: 10 })],
+    rows: [importedRow({ supplierId: supplier.id, productId: product.id, quantity: 1, requestedQuantity: 5, unitCost: 10 })],
   });
   assert.equal(browserDate.status, 400, browserDate.text);
   assert.match(browserDate.body.error, /servidor/);
+
+  // 400: la cantidad solicitada es obligatoria y no se inventa sumando ofertas.
+  const missingRequestedQuantity = await confirmImport({
+    revisionId: browserDateInspection.body.revisionId,
+    requestId,
+    confirmedByHuman: true,
+    rows: [{
+      ...importedRow({ supplierId: supplier.id, productId: product.id, quantity: 1, requestedQuantity: 5, unitCost: 10 }),
+      requestedQuantity: undefined,
+    }],
+  });
+  assert.equal(missingRequestedQuantity.status, 400, missingRequestedQuantity.text);
+  assert.match(missingRequestedQuantity.body.error, /requestedQuantity/);
+  assert.equal(await Quote.countDocuments({ requestId }), 1, 'el 400 no deja escrituras');
+
   const invalidDraftId = await request(app).get('/api/quote-requests/no-es-un-id/draft');
   assert.equal(invalidDraftId.status, 400, invalidDraftId.text);
 
@@ -475,7 +502,7 @@ test('errores 400/404/409, omisiones, empate y confirmación simultánea', { tim
     revisionId: browserDateInspection.body.revisionId,
     requestId: oid(),
     confirmedByHuman: true,
-    rows: [importedRow({ supplierId: supplier.id, productId: product.id, quantity: 1, unitCost: 10 })],
+    rows: [importedRow({ supplierId: supplier.id, productId: product.id, quantity: 1, requestedQuantity: 5, unitCost: 10 })],
   });
   assert.equal(missingRequest.status, 404, missingRequest.text);
   assert.equal(await Quote.countDocuments({ requestId }), 1, 'el 404 no deja escrituras');
@@ -483,7 +510,7 @@ test('errores 400/404/409, omisiones, empate y confirmación simultánea', { tim
   assert.equal(missingOrders.status, 404, missingOrders.text);
 
   // 409 + carrera: dos confirmaciones simultáneas de la MISMA revisión.
-  const raceRow = importedRow({ supplierId: otherSupplier.id, productId: product.id, quantity: 3, unitCost: 7 });
+  const raceRow = importedRow({ supplierId: otherSupplier.id, productId: product.id, quantity: 3, requestedQuantity: 5, unitCost: 7 });
   const [firstAttempt, secondAttempt] = await Promise.all([
     confirmImport({
       revisionId: browserDateInspection.body.revisionId,
@@ -551,9 +578,11 @@ test('adjuntos sobre una oferta importada: reemplazos simultáneos con compare-a
     revisionId: inspection.body.revisionId,
     requestId,
     confirmedByHuman: true,
-    rows: [importedRow({ supplierId: supplier.id, productId: product.id, quantity: 3, unitCost: 6 })],
+    rows: [importedRow({ supplierId: supplier.id, productId: product.id, quantity: 3, requestedQuantity: 3, unitCost: 6 })],
   });
   assert.equal(confirmed.status, 200, confirmed.text);
+  assert.equal(confirmed.body.requestedProducts[0].requestedQuantity, 3);
+  assert.equal(confirmed.body.requestedProducts[0].addedToRequest, false, 'el producto ya estaba en la solicitud');
   const quoteId = confirmed.body.offers[0].id as string;
 
   const uploadDir = path.resolve(process.cwd(), 'uploads');

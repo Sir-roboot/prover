@@ -53,6 +53,7 @@ export function createImportsRouter(options: ImportsRouterOptions = {}) {
       notes: [
         'El servidor captura la fecha real de carga antes de procesar el archivo y la asocia a un revisionId aleatorio; la confirmación no acepta fechas del navegador.',
         'La confirmación humana escribe todas las ofertas y productos nuevos en una sola transacción de MongoDB.',
+        'Cada producto requiere requestedQuantity explícita y única; las cantidades ofrecidas por distintos proveedores no se suman.',
         'No se cierra la solicitud ni se modifica una orden en borrador durante la importación; el cliente decide después.',
       ],
     });

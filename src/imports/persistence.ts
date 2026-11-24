@@ -8,10 +8,10 @@
 
 import crypto from 'node:crypto';
 import mongoose, { ClientSession } from 'mongoose';
-import { Department, ImportRevision, Product, Quote, QuoteRequest, Supplier } from '../models';
+import { CatalogCreationLock, Department, ImportRevision, Product, Quote, QuoteRequest, Supplier } from '../models';
 import { httpError } from '../http';
 import { ImportReviewError, ReviewRow, confirmHumanReview, type ConfirmedReviewResult } from './review';
-import { createOfferInTransaction, runOfferTransaction } from '../quoteRequestService';
+import { createOfferInTransaction, lockRequestForOfferWrite, runOfferTransaction } from '../quoteRequestService';
 
 const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
 const CONFIRMED_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -59,9 +59,15 @@ export type ConfirmedImportResult = {
     sourceChannel: string;
     priceUploadedAt: string;
     priceSource: 'import';
-    items: { productId: string; quantity: number; unitCost: number }[];
+    items: { productId: string; quantity: number; unitCost: number; note: string | null }[];
   }[];
   createdProducts: { id: string; name: string; unit: string; departmentId: string }[];
+  requestedProducts: {
+    productId: string;
+    requestedQuantity: number;
+    source: 'existing' | 'new';
+    addedToRequest: boolean;
+  }[];
   omitted: ConfirmedReviewResult['omitted'];
   warnings: string[];
   note: string;
@@ -162,6 +168,17 @@ const assertRequestOpen = async (requestId: string) => {
 };
 
 type CreatedProduct = { id: string; name: string; unit: string; departmentId: string };
+type RequestedAssignment = {
+  productId: string;
+  requestedQuantity: number;
+  source: 'existing' | 'new';
+  addedToRequest: boolean;
+};
+
+const catalogLockKey = (name: string, unit: string, departmentId: string) => crypto
+  .createHash('sha256')
+  .update(`${name.trim().toLowerCase()}\u0000${unit.trim().toLowerCase()}\u0000${departmentId.toLowerCase()}`)
+  .digest('hex');
 
 const createNewProducts = async (
   session: ClientSession,
@@ -195,6 +212,25 @@ const createNewProducts = async (
       throw httpError(409, `Fila ${pending.rowNumber}: ya existe un producto con ese nombre, unidad y departamento; selecciónelo como existente`);
     }
 
+    // Candado aditivo por especificación. Su único índice es el automático de
+    // `_id`, así que no requiere migración ni toca el catálogo existente.
+    const lockKey = catalogLockKey(pending.name, pending.unit, pending.departmentId);
+    try {
+      await CatalogCreationLock.create([{ _id: lockKey }], { session });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        const raced = await Product.findOne({
+          name: pending.name.trim(),
+          unit: pending.unit.trim(),
+          departmentId: pending.departmentId,
+        }, '_id').session(session).lean();
+        throw httpError(409, raced
+          ? `Fila ${pending.rowNumber}: otra importación creó el mismo producto durante la confirmación; selecciónelo como existente y vuelva a confirmar`
+          : `Fila ${pending.rowNumber}: hay una creación concurrente registrada para este producto; vuelva a revisar la solicitud`);
+      }
+      throw error;
+    }
+
     const [product] = await Product.create([{
       name: pending.name.trim(),
       unit: pending.unit.trim(),
@@ -202,6 +238,7 @@ const createNewProducts = async (
       // No se inventa una regla de precios: se usa la del departamento.
     }], { session });
     const id = String(product._id);
+    await CatalogCreationLock.updateOne({ _id: lockKey }, { $set: { productId: product._id } }, { session });
     idBySpec.set(spec, id);
     productIdByTemp.set(pending.tempId, id);
     created.push({ id, name: product.name, unit: product.unit, departmentId: String(product.departmentId) });
@@ -242,7 +279,7 @@ type QuoteWithId = {
   deliveryDays: number;
   paymentTerms: string;
   sourceChannel: string;
-  items: { productId: unknown; quantity: number; unitCost: number }[];
+  items: { productId: unknown; quantity: number; unitCost: number; note?: string }[];
 };
 
 const confirmOffersInTransaction = async (
@@ -261,29 +298,81 @@ const confirmOffersInTransaction = async (
 
   await assertOfferReferences(session, plan.offers);
 
+  // Bloquea la solicitud abierta dentro de esta misma transacción: cualquier
+  // cierre o alta competidora se serializa aquí. Si el cierre ganó, aborta con
+  // 409 antes de crear productos, agregar partidas o insertar ofertas.
+  const lockedRequest = await lockRequestForOfferWrite(session, input.requestId);
+  const requestQuantities = new Map<string, number>();
+  for (const item of lockedRequest.items) {
+    const key = String(item.productId).toLowerCase();
+    if (requestQuantities.has(key)) {
+      throw httpError(409, 'La solicitud contiene el mismo producto repetido; corríjala antes de importar');
+    }
+    requestQuantities.set(key, item.quantity);
+  }
+
   const productIdByTemp = new Map<string, string>();
   const createdProducts = await createNewProducts(session, plan.pendingProducts, productIdByTemp);
 
-  // Un producto creado explícitamente debe pertenecer a la solicitud para que
-  // el servicio transaccional de ofertas lo acepte. La cantidad solicitada se
-  // calcula con las cantidades confirmadas del mismo producto nuevo; se hace
-  // dentro de la misma transacción para no dejar la solicitud a medias.
-  const requestedByNewProduct = new Map<string, number>();
-  for (const offer of plan.offers) {
-    for (const item of offer.items) {
-      if (item.product.kind !== 'new') continue;
-      const productId = productIdByTemp.get(item.product.tempId);
+  // Las cantidades solicitadas son decisiones explícitas por producto. Nunca
+  // se obtienen sumando las cantidades ofrecidas por distintos proveedores.
+  const additions = new Map<string, number>();
+  const requestedByProduct = new Map<string, RequestedAssignment>();
+  for (const requested of plan.requestedProducts) {
+    let productId: string;
+    if (requested.kind === 'existing') {
+      if (!requested.productId) throw httpError(400, 'No se pudo resolver un producto existente de la revisión');
+      productId = requested.productId;
+    } else {
+      if (!requested.tempId) throw httpError(400, 'No se pudo resolver un producto nuevo de la revisión');
+      productId = productIdByTemp.get(requested.tempId) ?? '';
       if (!productId) throw httpError(400, 'No se pudo resolver un producto nuevo de la revisión');
-      requestedByNewProduct.set(productId, (requestedByNewProduct.get(productId) ?? 0) + item.quantity);
     }
+
+    const key = productId.toLowerCase();
+    const existingQuantity = requestQuantities.get(key);
+    if (existingQuantity !== undefined) {
+      if (Math.abs(existingQuantity - requested.requestedQuantity) > 1e-9) {
+        throw httpError(
+          409,
+          `El producto ${productId} ya está en la solicitud con cantidad ${existingQuantity}; requestedQuantity ${requested.requestedQuantity} no coincide y la importación no modifica cantidades existentes`,
+        );
+      }
+      requestedByProduct.set(key, {
+        productId,
+        requestedQuantity: existingQuantity,
+        source: requested.kind,
+        addedToRequest: false,
+      });
+      continue;
+    }
+
+    if (requested.kind === 'existing' && requested.associateToRequest !== true) {
+      throw httpError(
+        400,
+        `El producto ${productId} existe en catálogo pero no está en la solicitud; envíe associateToRequest: true junto con requestedQuantity para asociarlo explícitamente`,
+      );
+    }
+
+    additions.set(productId, requested.requestedQuantity);
+    requestedByProduct.set(key, {
+      productId,
+      requestedQuantity: requested.requestedQuantity,
+      source: requested.kind,
+      addedToRequest: true,
+    });
   }
-  for (const [productId, quantity] of requestedByNewProduct) {
-    const updated = await QuoteRequest.findByIdAndUpdate(
-      input.requestId,
-      { $push: { items: { productId, quantity } } },
+
+  // Solo se agregan partidas con instrucción explícita (producto nuevo con
+  // create:true o existente con associateToRequest:true) y en la misma
+  // transacción que las ofertas.
+  if (additions.size > 0) {
+    const updated = await QuoteRequest.findOneAndUpdate(
+      { _id: input.requestId, status: 'open' },
+      { $push: { items: { $each: [...additions].map(([productId, quantity]) => ({ productId, quantity })) } } },
       { new: true, session, runValidators: true },
     );
-    if (!updated) throw httpError(404, 'Solicitud no encontrada');
+    if (!updated) throw httpError(409, 'La solicitud está cerrada');
   }
 
   const offers: QuoteWithId[] = [];
@@ -300,7 +389,12 @@ const confirmOffersInTransaction = async (
         ? item.product.productId
         : productIdByTemp.get(item.product.tempId);
       if (!productId) throw httpError(400, 'No se pudo resolver un producto nuevo de la revisión');
-      return { productId, quantity: item.quantity, unitCost: item.unitCost };
+      return {
+        productId,
+        quantity: item.quantity,
+        unitCost: item.unitCost,
+        ...(item.note ? { note: item.note } : {}),
+      };
     });
 
     const quote = await createOfferInTransaction(session, input.requestId, {
@@ -323,6 +417,7 @@ const confirmOffersInTransaction = async (
     uploadedAt: revision.uploadedAt,
     offerIds: offers.map(quote => String(quote._id)),
     createdProductIds: createdProducts.map(product => product.id),
+    requestedProducts: [...requestedByProduct.values()],
     omitted: plan.omitted,
     warnings: plan.warnings,
   };
@@ -342,7 +437,7 @@ const confirmOffersInTransaction = async (
     { new: true, session, runValidators: true },
   );
   if (!updated) throw httpError(409, 'La revisión cambió durante la confirmación');
-  return { offers, createdProducts };
+  return { offers, createdProducts, requestedProducts: [...requestedByProduct.values()] };
 };
 
 /**
@@ -366,7 +461,7 @@ export const confirmImportRevision = async (
   await assertRequestOpen(input.requestId);
   await hooks.beforeConfirmWrite?.();
 
-  const { offers, createdProducts } = await runOfferTransaction(session =>
+  const { offers, createdProducts, requestedProducts } = await runOfferTransaction(session =>
     confirmOffersInTransaction(session, revision, input, plan),
   );
 
@@ -390,12 +485,19 @@ export const confirmImportRevision = async (
         productId: String(item.productId),
         quantity: item.quantity,
         unitCost: item.unitCost,
+        note: item.note ?? null,
       })),
     })),
     createdProducts,
+    requestedProducts: requestedProducts.map(requested => ({
+      productId: requested.productId,
+      requestedQuantity: requested.requestedQuantity,
+      source: requested.source,
+      addedToRequest: requested.addedToRequest,
+    })),
     omitted: plan.omitted,
     warnings: plan.warnings,
-    note: 'Las ofertas se guardaron en una sola transacción con la fecha real de carga registrada por el servidor. No se cerró la solicitud ni se modificó una orden en borrador; esas decisiones son explícitas del usuario.',
+    note: 'Las ofertas se guardaron en una sola transacción con la fecha real de carga registrada por el servidor. La cantidad solicitada proviene de requestedQuantity y no se suman cantidades ofrecidas. No se cerró la solicitud ni se modificó una orden en borrador; esas decisiones son explícitas del usuario.',
   };
 };
 

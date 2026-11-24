@@ -110,6 +110,9 @@ const quoteItem = new Schema({
   unitCost: { type: Number, required: true, min: 0 },
   discount: { type: lotDiscount, default: undefined },
   suggestedPrice: { type: suggestedPriceSnapshot, default: undefined },
+  // Nota de revisión capturada junto a la partida. Es opcional y aditiva: las
+  // cotizaciones anteriores no la tienen y ningún contrato existente la exige.
+  note: { type: String, trim: true, maxlength: 500 },
 }, { _id: false });
 
 const quoteSchema = new Schema({
@@ -274,3 +277,21 @@ const importRevision = new Schema({
 importRevision.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const ImportRevision = mongoose.model('ImportRevision', importRevision);
+
+/**
+ * Coordinación aditiva para altas concurrentes de productos de catálogo.
+ *
+ * No es una migración ni un índice sobre datos existentes. El `_id` es un hash
+ * determinista de nombre|unidad|departamento y su índice único es el automático
+ * de `_id`. Dos importaciones simultáneas que intenten crear el mismo producto
+ * chocan en este documento; una confirma y la otra recibe 409 en lugar de
+ * duplicar el catálogo. La colección se crea sola la primera vez y solo contiene
+ * una fila pequeña por especificación de producto creada por importación.
+ */
+const catalogCreationLock = new Schema({
+  _id: { type: String, required: true },
+  productId: { type: Schema.Types.ObjectId, ref: 'Product' },
+  createdAt: { type: Date, default: () => new Date() },
+}, { versionKey: false, collection: 'catalog_creation_locks' });
+
+export const CatalogCreationLock = mongoose.model('CatalogCreationLock', catalogCreationLock);

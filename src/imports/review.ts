@@ -11,7 +11,16 @@ export class ImportReviewError extends Error {
 }
 
 export type ProductReference =
-  | { kind: 'existing'; productId: string }
+  | {
+    kind: 'existing';
+    productId: string;
+    /**
+     * Decisión explícita para asociar a la solicitud un producto que ya existe
+     * en catálogo pero todavía no figura en ella. Sin esta bandera el servidor
+     * no agrega la partida; si hace falta y falta, responde 400.
+     */
+    associateToRequest?: boolean;
+  }
   | { kind: 'new'; name: string; unit: string; departmentId: string; create: boolean };
 
 export type ReviewRow = {
@@ -19,7 +28,14 @@ export type ReviewRow = {
   include: boolean;
   supplierId?: string;
   product?: ProductReference;
+  /** Cantidad ofrecida por ese proveedor. Es independiente entre proveedores. */
   quantity?: number;
+  /**
+   * Cantidad que el comprador necesita del producto. Es obligatoria, positiva
+   * y única por producto: si dos filas del mismo producto discrepan, se
+   * rechaza la revisión completa. Nunca se calcula sumando ofertas.
+   */
+  requestedQuantity?: number;
   unitCost?: number;
   deliveryDays?: number;
   paymentTerms?: string;
@@ -39,6 +55,8 @@ export type EditableDraftRow = {
   supplierId: string;
   product: ProductReference | null;
   quantity: number | null;
+  /** Cantidad que necesita el comprador; la confirma una persona por producto. */
+  requestedQuantity: number | null;
   unitCost: number | null;
   deliveryDays: number | null;
   paymentTerms: string;
@@ -74,11 +92,41 @@ export type PendingProduct = {
   name: string;
   unit: string;
   departmentId: string;
+  /** Cantidad solicitada explícita; no se deriva de las ofertas. */
+  requestedQuantity: number;
 };
 
 export type ConfirmedOfferItem =
-  | { product: { kind: 'existing'; productId: string }; quantity: number; unitCost: number }
-  | { product: { kind: 'new'; tempId: string; name: string }; quantity: number; unitCost: number };
+  | {
+    product: { kind: 'existing'; productId: string };
+    quantity: number;
+    unitCost: number;
+    note?: string;
+  }
+  | {
+    product: { kind: 'new'; tempId: string; name: string };
+    quantity: number;
+    unitCost: number;
+    note?: string;
+  };
+
+/**
+ * Decisión de cantidad solicitada por producto. El servidor la usa para
+ * validar la solicitud y, solo con instrucción explícita, agregar la partida.
+ */
+export type RequestedProduct = {
+  key: string;
+  kind: 'existing' | 'new';
+  requestedQuantity: number;
+  rowNumbers: number[];
+  /** true si la persona autorizó asociar un producto existente a la solicitud. */
+  associateToRequest: boolean;
+  productId?: string;
+  tempId?: string;
+  name?: string;
+  unit?: string;
+  departmentId?: string;
+};
 
 export type ConfirmedOffer = {
   supplierId: string;
@@ -95,11 +143,12 @@ export type ConfirmedOffer = {
   offerId?: string;
 };
 
-export type OmittedRow = { rowNumber: number; reason: string };
+export type OmittedRow = { rowNumber: number; reason: string; note?: string };
 
 export type ConfirmedReviewResult = {
   offers: ConfirmedOffer[];
   pendingProducts: PendingProduct[];
+  requestedProducts: RequestedProduct[];
   omitted: OmittedRow[];
   warnings: string[];
 };
@@ -119,6 +168,7 @@ export function editableDraft(extraction: { rows: string[][]; text: string | nul
       supplierId: '',
       product: null,
       quantity: null,
+      requestedQuantity: null,
       unitCost: null,
       deliveryDays: null,
       paymentTerms: '',
@@ -129,8 +179,8 @@ export function editableDraft(extraction: { rows: string[][]; text: string | nul
     textLines: (extraction.text ?? '').replace(/\r/g, '').split('\n').map(line => line.trim()).filter(Boolean),
     instructions: [
       'Revise cada celda contra el documento original; el orden de columnas no se asumió.',
-      'Seleccione el proveedor y el producto existente, o proponga uno nuevo. Un producto nuevo solo se crea con la decisión explícita `create: true`.',
-      'Capture cantidad, costo unitario, entrega, pago y canal. Los precios no se infieren del archivo.',
+      'Seleccione el proveedor y el producto existente, o proponga uno nuevo. Un producto nuevo solo se crea con la decisión explícita `create: true`. Para asociar un producto existente que aún no está en la solicitud use `associateToRequest: true`.',
+      'Capture la cantidad ofrecida por el proveedor (`quantity`), la cantidad que necesita el comprador (`requestedQuantity`, única por producto), costo unitario, entrega, pago y canal. Los precios no se infieren del archivo ni las cantidades se suman entre proveedores.',
       'Marque `include` solo en las filas confirmadas; las demás se omiten y se listan con su motivo.',
       'Al confirmar, el servidor usa la fecha real de carga que registró al analizar el archivo; no se acepta una fecha del navegador.',
     ],
@@ -178,24 +228,46 @@ export function confirmHumanReview(review: ConfirmedReview, uploadedAt: Date): C
   if (!Array.isArray(review.rows)) throw new ImportReviewError('Se requieren filas revisadas');
 
   const pendingProducts: PendingProduct[] = [];
+  const requestedByKey = new Map<string, RequestedProduct>();
   const omitted: OmittedRow[] = [];
   const warnings: string[] = [];
   const groups = new Map<string, OfferGroup>();
   const seen = new Set<string>();
 
-  const omit = (row: ReviewRow, reason: string) => omitted.push({ rowNumber: row.rowNumber, reason });
+  const pushOmitted = (row: ReviewRow, reason: string, note: string | null) =>
+    omitted.push({ rowNumber: row.rowNumber, reason, ...(note ? { note } : {}) });
+  const noteOf = (row: ReviewRow): string | null => {
+    if (row.note === undefined || row.note === null) return null;
+    if (typeof row.note !== 'string') {
+      throw new ImportReviewError(`Fila ${row.rowNumber}: la nota debe ser texto`);
+    }
+    const note = row.note.trim();
+    if (note.length > 500) {
+      throw new ImportReviewError(`Fila ${row.rowNumber}: la nota supera 500 caracteres y no se puede guardar`);
+    }
+    return note || null;
+  };
   const sameTerms = (group: OfferGroup, deliveryDays: number, paymentTerms: string, sourceChannel: string, row: ReviewRow) => {
     if (group.deliveryDays !== deliveryDays || group.paymentTerms !== paymentTerms || group.sourceChannel !== sourceChannel) {
       throw new ImportReviewError(`Fila ${row.rowNumber}: las condiciones de entrega, pago y canal deben ser iguales para todas las filas del mismo proveedor`);
     }
+  };
+  const sameRequestedQuantity = (state: RequestedProduct, requestedQuantity: number, row: ReviewRow) => {
+    if (Math.abs(state.requestedQuantity - requestedQuantity) > 1e-9) {
+      throw new ImportReviewError(
+        `Fila ${row.rowNumber}: el producto ya tiene requestedQuantity ${state.requestedQuantity} y esta fila envía ${requestedQuantity}; la cantidad solicitada debe ser única por producto`,
+      );
+    }
+    state.rowNumbers.push(row.rowNumber);
   };
 
   for (const row of review.rows) {
     if (!row || typeof row.rowNumber !== 'number' || !Number.isInteger(row.rowNumber) || row.rowNumber < 1) {
       throw new ImportReviewError('Cada fila revisada requiere un rowNumber entero positivo');
     }
+    const note = noteOf(row);
     if (!row.include) {
-      omit(row, 'La persona no confirmó la fila');
+      pushOmitted(row, 'La persona no confirmó la fila', note);
       continue;
     }
     const requiredText = (value: unknown, message: string) => {
@@ -208,8 +280,26 @@ export function confirmHumanReview(review: ConfirmedReview, uploadedAt: Date): C
       if (result === null) throw new ImportReviewError(`Fila ${row.rowNumber}: ${message}`);
       return result;
     };
+
+    const product = row.product;
+    if (!product) throw new ImportReviewError(`Fila ${row.rowNumber}: falta la decisión de producto`);
+    if (product.kind === 'new' && product.create !== true) {
+      // Omitir un producto nuevo es una decisión explícita y válida: no se
+      // crea, no se agrega a la solicitud ni se inventa un departamento/precio.
+      pushOmitted(row, 'Producto nuevo sin decisión explícita de creación', note);
+      continue;
+    }
+    if (product.kind !== 'existing' && product.kind !== 'new') {
+      throw new ImportReviewError(`Fila ${row.rowNumber}: la decisión de producto no es válida`);
+    }
+
     const supplierId = requiredText(row.supplierId, 'falta el proveedor confirmado');
-    const quantity = requiredNumber(row.quantity, 0.001, 'la cantidad debe ser mayor que cero');
+    const requestedQuantity = requiredNumber(
+      row.requestedQuantity,
+      0.001,
+      'falta requestedQuantity: la cantidad solicitada debe ser un número positivo',
+    );
+    const quantity = requiredNumber(row.quantity, 0.001, 'la cantidad ofrecida debe ser mayor que cero');
     const unitCost = requiredNumber(row.unitCost, 0, 'el costo unitario no es válido');
     const deliveryDays = requiredNumber(row.deliveryDays, 0, 'los días de entrega no son válidos');
     const extraCharges = row.extraCharges === undefined
@@ -217,33 +307,71 @@ export function confirmHumanReview(review: ConfirmedReview, uploadedAt: Date): C
       : requiredNumber(row.extraCharges, 0, 'el cargo extra no es válido');
     const paymentTerms = requiredText(row.paymentTerms, 'faltan las condiciones de pago');
     const sourceChannel = requiredText(row.sourceChannel, 'falta el canal de origen');
-
-    const product = row.product;
-    if (!product) throw new ImportReviewError(`Fila ${row.rowNumber}: falta la decisión de producto`);
     let item: ConfirmedOfferItem;
     let requiresProductCreation = false;
     let productKey: string;
+    let requested: RequestedProduct;
     if (product.kind === 'existing') {
       const productId = requiredText(product.productId, 'falta el producto existente confirmado');
-      item = { product: { kind: 'existing', productId }, quantity, unitCost };
-      productKey = `existing:${normalized(productId)}`;
-    } else if (product.kind === 'new') {
-      if (product.create !== true) {
-        // Omitir un producto nuevo es una decisión explícita y válida: no se
-        // crea nada ni se inventa un departamento o precio.
-        omit(row, 'Producto nuevo sin decisión explícita de creación');
-        continue;
+      if ('associateToRequest' in product && product.associateToRequest !== undefined
+        && typeof product.associateToRequest !== 'boolean') {
+        throw new ImportReviewError(`Fila ${row.rowNumber}: associateToRequest debe ser booleano`);
       }
+      const associateToRequest = product.associateToRequest === true;
+      productKey = `existing:${normalized(productId)}`;
+      requested = requestedByKey.get(productKey) ?? {
+        key: productKey,
+        kind: 'existing',
+        requestedQuantity,
+        rowNumbers: [],
+        associateToRequest,
+        productId,
+      };
+      sameRequestedQuantity(requested, requestedQuantity, row);
+      requested.associateToRequest ||= associateToRequest;
+      requestedByKey.set(productKey, requested);
+      item = {
+        product: { kind: 'existing', productId },
+        quantity,
+        unitCost,
+        ...(note ? { note } : {}),
+      };
+    } else {
       const name = requiredText(product.name, 'el producto nuevo requiere nombre');
       const unit = requiredText(product.unit, 'el producto nuevo requiere unidad');
       const departmentId = requiredText(product.departmentId, 'el producto nuevo requiere departamento');
-      const tempId = `row-${row.rowNumber}`;
-      pendingProducts.push({ tempId, rowNumber: row.rowNumber, name, unit, departmentId });
-      item = { product: { kind: 'new', tempId, name }, quantity, unitCost };
       productKey = `new:${normalized(name)}|${normalized(unit)}|${normalized(departmentId)}`;
+      requested = requestedByKey.get(productKey) ?? {
+        key: productKey,
+        kind: 'new',
+        requestedQuantity,
+        rowNumbers: [],
+        associateToRequest: true,
+        name,
+        unit,
+        departmentId,
+        tempId: `row-${row.rowNumber}`,
+      };
+      sameRequestedQuantity(requested, requestedQuantity, row);
+      requested.associateToRequest = true;
+      if (!requestedByKey.has(productKey)) {
+        requestedByKey.set(productKey, requested);
+        pendingProducts.push({
+          tempId: requested.tempId!,
+          rowNumber: row.rowNumber,
+          name: requested.name!,
+          unit: requested.unit!,
+          departmentId: requested.departmentId!,
+          requestedQuantity,
+        });
+      }
+      item = {
+        product: { kind: 'new', tempId: requested.tempId!, name: requested.name! },
+        quantity,
+        unitCost,
+        ...(note ? { note } : {}),
+      };
       requiresProductCreation = true;
-    } else {
-      throw new ImportReviewError(`Fila ${row.rowNumber}: la decisión de producto no es válida`);
     }
 
     // Evita dos partidas del mismo proveedor para el mismo producto (existente
@@ -282,10 +410,12 @@ export function confirmHumanReview(review: ConfirmedReview, uploadedAt: Date): C
     requiresProductCreation: group.requiresProductCreation,
     confirmedByHuman: true,
   }));
+  const requestedProducts = [...requestedByKey.values()];
   if (pendingProducts.length > 0) {
     warnings.push('La creación de productos nuevos se ejecutará solo al confirmar, dentro de la misma transacción que las ofertas; no se inventan precios ni departamentos.');
   }
-  return { offers, pendingProducts, omitted, warnings };
+  warnings.push('La cantidad solicitada de cada producto se toma de requestedQuantity; las cantidades ofrecidas por distintos proveedores no se suman.');
+  return { offers, pendingProducts, requestedProducts, omitted, warnings };
 }
 
 export type OfferHistoryEntry = ConfirmedOffer & {
