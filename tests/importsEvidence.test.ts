@@ -630,6 +630,47 @@ test('barrido de huérfanos: solo borra import-* antiguos sin registro y respeta
   });
   assert.ok(dryRun.removed >= 1, JSON.stringify(dryRun));
   assert.ok(fs.existsSync(dryOrphan), 'dry-run no elimina archivos');
+
+  // Un registro `purged` es solo auditoría. Si conserva `quoteIds` de una oferta
+  // existente, el barrido no debe borrar el archivo histórico; si no tiene
+  // referencias, sí puede barrerlo.
+  const historicalName = `import-${crypto.randomUUID()}.pdf`;
+  const historicalBytes = await buildTextPdf(['Evidencia histórica purgada']);
+  fs.writeFileSync(path.join(uploadDir, historicalName), historicalBytes);
+  fs.utimesSync(path.join(uploadDir, historicalName), old, old);
+  await ImportEvidence.create({
+    revisionId: new mongoose.Types.ObjectId(),
+    fileName: historicalName,
+    originalName: 'historica.pdf',
+    mime: 'application/pdf',
+    type: 'pdf',
+    size: historicalBytes.length,
+    sha256: sha256(historicalBytes),
+    status: 'purged',
+    purgedAt: old,
+    quoteIds: [confirmed.body.offers[0].id],
+  });
+
+  const unreferencedPurgedName = `import-${crypto.randomUUID()}.pdf`;
+  const unreferencedBytes = await buildTextPdf(['Sin ofertas']);
+  fs.writeFileSync(path.join(uploadDir, unreferencedPurgedName), unreferencedBytes);
+  fs.utimesSync(path.join(uploadDir, unreferencedPurgedName), old, old);
+  await ImportEvidence.create({
+    revisionId: new mongoose.Types.ObjectId(),
+    fileName: unreferencedPurgedName,
+    originalName: 'sin-ofertas.pdf',
+    mime: 'application/pdf',
+    type: 'pdf',
+    size: unreferencedBytes.length,
+    sha256: sha256(unreferencedBytes),
+    status: 'purged',
+    purgedAt: old,
+  });
+
+  const secondSweep = await sweepOrphanEvidenceFiles({ uploadDir, logger: silentLogger, policy: { orphanFileGraceMs: 0 } });
+  assert.ok(fs.existsSync(path.join(uploadDir, historicalName)), 'quoteIds históricos protegen el archivo aunque el registro esté purged');
+  assert.ok(!fs.existsSync(path.join(uploadDir, unreferencedPurgedName)), 'un registro purged sin ofertas no impide la limpieza');
+  assert.ok(secondSweep.removed >= 1, JSON.stringify(secondSweep));
 });
 
 test('validación, límite y nombres seguros: los rechazos no dejan archivos', async t => {
@@ -752,5 +793,73 @@ test('el reemplazo manual de un adjunto no borra un archivo de evidencia referen
   const quote = await Quote.findById(quoteId).lean();
   assert.equal(quote?.attachment, replacement.body.attachment);
   assert.deepEqual(fileBytes(evidenceFile), evidencePdf);
+});
+
+test('la evidencia histórica se conserva tras reemplazar el adjunto y solo se purga sin ofertas', async t => {
+  if (skip(t)) return;
+  const { requestId, product, supplier } = await seed({ quantity: 10 });
+  const evidencePdf = await buildTextPdf(['Producto  Costo', 'Histórica  10.00']);
+  const inspected = await inspect(evidencePdf, 'historica.pdf', 'application/pdf');
+  assert.equal(inspected.status, 200, inspected.text);
+  const confirmed = await confirm({
+    revisionId: inspected.body.revisionId,
+    confirmedByHuman: true,
+    requestId,
+    rows: [row({ supplierId: supplier.id, productId: product.id, quantity: 2, unitCost: 10 })],
+  });
+  assert.equal(confirmed.status, 200, confirmed.text);
+  const evidenceFile = inspected.body.evidence.fileName;
+  const evidenceId = inspected.body.evidence.id;
+  const quoteId = confirmed.body.offers[0].id;
+  assert.ok(fs.existsSync(path.join(uploadDir, evidenceFile)));
+
+  // Reemplazo manual: el archivo importado deja de ser el adjunto actual, pero
+  // la oferta y el registro histórico `quoteIds` siguen existiendo.
+  const manualBytes = await buildTextPdf(['Adjunto manual nuevo']);
+  const replacement = await request(app)
+    .post(`/api/quotes/${quoteId}/attachment`)
+    .attach('file', manualBytes, { filename: 'manual-historica.pdf', contentType: 'application/pdf' });
+  assert.equal(replacement.status, 200, replacement.text);
+  assert.equal(replacement.body.previousCleanup, 'kept-evidence');
+  assert.equal(await Quote.exists({ attachment: evidenceFile }), null, 'ya no es el adjunto actual');
+  const storedEvidence = await ImportEvidence.findById(evidenceId).lean();
+  assert.equal(storedEvidence?.status, 'linked');
+  assert.deepEqual((storedEvidence?.quoteIds ?? []).map(String), [quoteId]);
+  assert.deepEqual(fileBytes(evidenceFile), evidencePdf, 'el archivo histórico conserva sus bytes');
+
+  // Más de 30 días simulados: aunque el adjunto actual ya no apunta al archivo,
+  // el historial de la oferta lo protege. La limpieza no debe borrarlo.
+  const later = new Date(Date.now() + 31 * 24 * 60 * 60 * 1000);
+  const retained = await cleanupImportEvidence({
+    uploadDir,
+    logger: silentLogger,
+    now: later,
+    policy: { ...zeroPolicy, linkedOrphanGraceMs: 0 },
+  });
+  assert.ok(retained.keptReferenced >= 1, JSON.stringify(retained));
+  assert.ok((retained.reasons['referenciada-por-oferta-historica'] ?? 0) >= 1, JSON.stringify(retained));
+  assert.equal((await ImportEvidence.findById(evidenceId).lean())?.status, 'linked', 'no se reutiliza ni se marca purged');
+  assert.ok(fs.existsSync(path.join(uploadDir, evidenceFile)), 'el documento histórico sigue en disco');
+  assert.deepEqual(fileBytes(evidenceFile), evidencePdf);
+  const quote = await Quote.findById(quoteId).lean();
+  assert.equal(quote?.attachment, replacement.body.attachment);
+  assert.ok(fs.existsSync(path.join(uploadDir, quote!.attachment!)), 'la limpieza no toca el adjunto manual');
+
+  // Si la oferta asociada desaparece, el mismo registro deja de tener
+  // referencias y la limpieza sí puede purgarlo. Se elimina solo esta oferta de
+  // la base temporal y exclusiva de la prueba.
+  const deleted = await Quote.deleteOne({ _id: quoteId });
+  assert.equal(deleted.deletedCount, 1);
+  assert.equal(await Quote.exists({ _id: quoteId }), null);
+  const purged = await cleanupImportEvidence({
+    uploadDir,
+    logger: silentLogger,
+    now: later,
+    policy: zeroPolicy,
+  });
+  assert.ok(purged.purged >= 1, JSON.stringify(purged));
+  assert.equal((await ImportEvidence.findById(evidenceId).lean())?.status, 'purged');
+  assert.ok(!fs.existsSync(path.join(uploadDir, evidenceFile)), 'sin ofertas que lo referencien se purga');
+  assert.ok(fs.existsSync(path.join(uploadDir, quote!.attachment!)), 'el adjunto manual no es evidencia y permanece');
 });
 

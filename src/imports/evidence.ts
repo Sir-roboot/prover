@@ -404,6 +404,34 @@ const timeOf = (value: Date | null | undefined) => (value ? value.getTime() : 0)
 const olderThan = (value: Date | null | undefined, now: Date, ageMs: number) =>
   !value || timeOf(value) <= now.getTime() - ageMs;
 
+/**
+ * Referencias que protegen un archivo de evidencia:
+ * - `attachment`: alguna oferta lo tiene como adjunto actual.
+ * - `historical`: alguna oferta a la que la evidencia fue asociada sigue
+ *   existiendo, aunque su adjunto ya se haya reemplazado. `quoteIds` es el
+ *   registro histórico del vínculo y no se borra al reemplazar el adjunto.
+ *
+ * Solo se consultan ObjectId válidos de `quoteIds`; una referencia vencida,
+ * eliminada o mal formada no protege. El estado `purged` nunca se reutiliza:
+ * esta función no cambia registros, solo informa si el archivo sigue vivo para
+ * una oferta existente.
+ */
+type QuoteReferenceKind = 'attachment' | 'historical';
+
+const findQuoteReference = async (evidence: EvidenceRecord): Promise<QuoteReferenceKind | null> => {
+  if (typeof evidence.fileName !== 'string' || !evidence.fileName) return null;
+  if (await Quote.exists({ attachment: evidence.fileName })) return 'attachment';
+  const quoteIds = [...new Set((evidence.quoteIds ?? [])
+    .map(id => String(id))
+    .filter(id => mongoose.isObjectIdOrHexString(id)))]
+    .map(id => new mongoose.Types.ObjectId(id));
+  if (quoteIds.length && await Quote.exists({ _id: { $in: quoteIds } })) return 'historical';
+  return null;
+};
+
+const referenceReason = (kind: QuoteReferenceKind) =>
+  kind === 'historical' ? 'referenciada-por-oferta-historica' : 'referenciada-por-oferta';
+
 type PurgeDecision = { purge: boolean; reason: string };
 
 const decidePurge = (
@@ -478,7 +506,8 @@ const decidePurge = (
  * Limpieza idempotente y reintentable:
  * 1. Decide con la política y el estado de la revisión.
  * 2. Reclama la evidencia con compare-and-set (`status` + `purgeClaimedAt`).
- * 3. Recién después verifica que ninguna oferta use el archivo.
+ * 3. Recién después verifica que ninguna oferta use el archivo, ya sea como
+ *    adjunto actual o por el historial `quoteIds` de la evidencia.
  * 4. Elimina el archivo y marca `purged`; si no puede, deja `purging` para reintento.
  *
  * Nunca elimina un archivo que no esté registrado como evidencia; el barrido de
@@ -530,11 +559,11 @@ export async function cleanupImportEvidence(options: EvidenceCleanupOptions = {}
     }
     if (dryRun) {
       // En simulación se informa con precisión: un archivo referenciado por una
-      // oferta no se contaría como purgable.
-      const referencedForDryRun = await Quote.exists({ attachment: evidence.fileName });
-      if (referencedForDryRun) {
+      // oferta actual o por el historial de una oferta no se cuenta como purgable.
+      const reference = await findQuoteReference(evidence);
+      if (reference) {
         summary.keptReferenced += 1;
-        reason('referenciada-por-oferta');
+        reason(referenceReason(reference));
       } else {
         summary.purged += 1;
         reason(`se-borraria:${decision.reason}`);
@@ -559,9 +588,15 @@ export async function cleanupImportEvidence(options: EvidenceCleanupOptions = {}
 
     // Reverificación posterior al reclamo: el reclamo de enlace exige `stored`,
     // así que ninguna confirmación nueva puede aparecer después de este punto.
-    let referenced = false;
+    // También se consulta el historial `quoteIds`: reemplazar el adjunto no borra
+    // la asociación histórica y el archivo sigue protegido mientras esa oferta
+    // exista. Este orden cubre ambas carreras del reemplazo:
+    // - si la limpieza llega antes del compare-and-set del adjunto, ve la
+    //   referencia actual y conserva;
+    // - si llega después, ve el adjunto nuevo pero el historial sigue existiendo.
+    let reference: QuoteReferenceKind | null = null;
     try {
-      referenced = Boolean(await Quote.exists({ attachment: evidence.fileName }));
+      reference = await findQuoteReference(evidence);
     } catch (error) {
       await ImportEvidence.updateOne(
         { _id: evidence._id, status: 'purging', purgeClaimedAt: now },
@@ -575,14 +610,19 @@ export async function cleanupImportEvidence(options: EvidenceCleanupOptions = {}
       });
       continue;
     }
-    if (referenced) {
+    if (reference) {
       await ImportEvidence.updateOne(
         { _id: evidence._id, status: 'purging', purgeClaimedAt: now },
         { $set: { status: 'linked' }, $unset: { purgeClaimedAt: 1 } },
       );
       summary.keptReferenced += 1;
-      reason('referenciada-por-oferta');
-      logger.warn('La evidencia está referenciada por una oferta; no se elimina.', { file: evidence.fileName });
+      reason(referenceReason(reference));
+      logger.warn(
+        reference === 'historical'
+          ? 'La evidencia está asociada al historial de una oferta; no se elimina.'
+          : 'La evidencia está referenciada por una oferta; no se elimina.',
+        { file: evidence.fileName },
+      );
       continue;
     }
 
@@ -672,15 +712,23 @@ export async function sweepOrphanEvidenceFiles(options: OrphanSweepOptions = {})
       summary.keptRecent += 1;
       continue;
     }
-    const evidence = await ImportEvidence.findOne({ fileName: name }, 'status').lean();
+    const evidence = await ImportEvidence.findOne({ fileName: name }, 'status quoteIds fileName').lean();
     // Un documento `purged` es solo auditoría: si su archivo sigue en disco, es
     // un residuo y puede barrerse. Cualquier otro estado lo protege.
     if (evidence && evidence.status !== 'purged') {
       summary.keptReferenced += 1;
       continue;
     }
-    const quote = await Quote.exists({ attachment: name });
-    if (quote) {
+    // Un archivo puede seguir siendo histórico aunque su registro esté `purged`
+    // o ya no figure como adjunto actual: se consulta tanto el adjunto como
+    // `quoteIds` de la evidencia. Los archivos del usuario sin registro se
+    // protegen únicamente si alguna oferta los referencia como adjunto.
+    if (evidence) {
+      if (await findQuoteReference(asRecord(evidence))) {
+        summary.keptReferenced += 1;
+        continue;
+      }
+    } else if (await Quote.exists({ attachment: name })) {
       summary.keptReferenced += 1;
       continue;
     }
