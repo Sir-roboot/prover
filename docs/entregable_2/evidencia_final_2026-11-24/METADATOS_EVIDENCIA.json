@@ -1,0 +1,125 @@
+{
+  "titulo": "Evidencia HTTP final E2 de integración (backend PROVEr)",
+  "descripcion": "Recaptura única de los intercambios HTTP reales del commit 9bd1045, con JSON completo y páginas legibles paginadas. Datos ficticios; sin credenciales, datos personales ni datos de producción.",
+  "commitCodigoCapturado": {
+    "hash": "9bd10456ecacc8737415bf51b1e56fe9a848e6d6",
+    "fechaCommit": "2026-11-24T13:13:27-06:00",
+    "resumen": "docs(evidencia): documentar retencion historica y 183 pruebas",
+    "arbolLimpioAntesDeCapturar": true,
+    "verificacionCompilacion": "dist/ se comparó contra una compilación limpia de HEAD en un directorio temporal: 41 de 41 archivos con SHA-256 idéntico. El directorio temporal de verificación se eliminó."
+  },
+  "captura": {
+    "fecha": "2026-11-24T19:20:13.379Z",
+    "finalizadaEn": "2026-11-24T19:20:25.237Z",
+    "script": "examples/capture-e2-integracion.cjs",
+    "scriptSha256": "ba28cfd2fcb1013526d64e9f3db3f0c48d01cc0b119a9c7d0f32c10b1e0a9243",
+    "servidorGestionadoPorScript": true,
+    "entrada": "dist/server.js",
+    "comando": "node dist/server.js",
+    "puerto": 57599,
+    "baseUrl": "http://127.0.0.1:57599",
+    "baseDatosTemporal": "prover_e2_evidencia_20261124_6c3b47",
+    "mongoBase": "mongodb://127.0.0.1:27018",
+    "replicaSet": "rsProverE2",
+    "directorioSubidas": "C:\\Users\\santi\\AppData\\Local\\Temp\\prover-e2-evidence-6c3b47",
+    "node": "v20.20.0",
+    "plataforma": "win32 x64"
+  },
+  "json": {
+    "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/capturas_e2_integracion_2026-11-24.json",
+    "bytes": 229631,
+    "sha256": "1b0108c62ae1d012bcd013f3bd1beb8cdc7f911ddefbfd4d1eb865dbbf178cb4",
+    "status": "passed",
+    "totalIntercambios": 35,
+    "porMetodo": {
+      "GET": 11,
+      "POST": 22,
+      "PUT": 2
+    },
+    "porEstadoHttp": {
+      "200": 16,
+      "201": 13,
+      "400": 1,
+      "404": 2,
+      "409": 3
+    },
+    "validacionesFallidas": 0,
+    "coberturaCompleta": {
+      "comparacionEmpatesOfertasParciales": true,
+      "compraDivididaParcialCierre": true,
+      "rechazoOfertaTrasCierre": true,
+      "historial": true,
+      "importacion": true,
+      "adjuntos": true,
+      "error400": true,
+      "error404": true,
+      "error409": true
+    }
+  },
+  "paginas": {
+    "directorio": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas",
+    "modo": "--render-only (sin nueva actividad HTTP y sin modificar el JSON fuente)",
+    "fechaPaginado": "2026-11-24T19:20:43.251Z",
+    "intercambiosPaginados": 17,
+    "paginasDeDetalle": 42,
+    "imagenesTotales": 43,
+    "imagenesTotalesNota": "43 = 1 índice + 42 páginas de detalle; cada una incluye las secciones «Petición HTTP» y «Respuesta HTTP» completas.",
+    "archivosEnDirectorio": 44,
+    "archivosEnDirectorioNota": "44 = 43 PNG + manifiesto_paginas.json",
+    "bytesTotales": 6407489,
+    "anchoPx": 1500,
+    "altoMaximoPx": 2650,
+    "limiteVisionPx": 8192,
+    "ningunaPaginaExcedeLimiteVision": true,
+    "contenidoCompleto": true,
+    "binariosCompletos": true,
+    "caracteresFuenteIgualesARenderizados": true,
+    "lineasVerificadas": 3999,
+    "manifiesto": {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/manifiesto_paginas.json",
+      "sha256": "0169c5af0f180d0f08afc1f50334356ed8602d202027b57eae2ce9bd1720da0c",
+      "sourceJsonSha256": "1b0108c62ae1d012bcd013f3bd1beb8cdc7f911ddefbfd4d1eb865dbbf178cb4",
+      "sourceJsonShaCoincide": true,
+      "renderScriptShaCoincide": true
+    }
+  },
+  "capturasRaiz": {
+    "directorio": "docs/entregable_2_integracion/evidencia_final_2026-11-24",
+    "archivosPng": 43,
+    "altoMaximoPx": 2650,
+    "identicasAPaginas": true,
+    "nota": "El script actual ya renderiza paginado en la raíz del directorio de evidencia; se conservan sin sobrescribir ninguna evidencia anterior y todas miden menos de 8192 px de alto."
+  },
+  "limpieza": {
+    "baseDatosEliminada": true,
+    "remainingMatches": [],
+    "directorioSubidasEliminado": true,
+    "archivosTemporalesAntesDeBorrar": [
+      "081a6b22-9354-4144-8e8b-840c602f8927.pdf",
+      "import-e10e5d34-c600-42c6-b2a1-d2fdb3c186d2.csv"
+    ],
+    "pidServidor": 22852,
+    "servidorVivo": false,
+    "metodoDetencion": "SIGTERM",
+    "puertoLiberado": true,
+    "verificadoEn": "2026-11-24T19:21Z"
+  },
+  "aislamiento": {
+    "soloSeDetuvoElServidorDeEstaEjecucion": true,
+    "procesosDeOtrasSesionesIntactos": [
+      {
+        "puerto": 3325,
+        "pid": 16596,
+        "descripcion": "servidor node dist/server.js de otra sesión; no se detuvo ni se reinició"
+      },
+      {
+        "puerto": 27018,
+        "pid": 24744,
+        "descripcion": "MongoDB réplica rsProverE2 compartida; solo se creó y eliminó la base prover_e2_evidencia_20261124_6c3b47"
+      }
+    ],
+    "sinResetCleanConfiguracionGlobalNiPublicacion": true,
+    "variablesDeEntorno": "Se pasaron solo al proceso hijo del servidor y al script; no se leyó ni escribió .env ni configuración global."
+  },
+  "htmlPdf": "No se modificaron. El borrador HTML/PDF se prepara por otra sesión fuera de esta copia."
+}

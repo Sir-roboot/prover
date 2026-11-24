@@ -1,0 +1,452 @@
+{
+  "titulo": "Inventario SHA-256 de la evidencia final E2",
+  "generadoPara": "commit local exclusivo de evidencia",
+  "totalArchivos": 89,
+  "archivos": [
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/00_indice_intercambios.png",
+      "bytes": 297115,
+      "sha256": "0469e3c4d3e6f3801211a54f9407b227df7df093ea555ef991311cae56526513"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/01_comparacion_parciales_empate_p01.png",
+      "bytes": 178968,
+      "sha256": "8d61eea30a1864117643f303303681caff942e9ba5de046e0476fa166275d5cf"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/01_comparacion_parciales_empate_p02.png",
+      "bytes": 177037,
+      "sha256": "34e20f3ecf5fff650fefdcb8b7200a28850b16447ce29c250e87c97f6eadf830"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/01_comparacion_parciales_empate_p03.png",
+      "bytes": 177572,
+      "sha256": "bf9601dd427ccdbee4aa8e4167fcca6424db04cb8c4c20703ffdf751b0712001"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/01_comparacion_parciales_empate_p04.png",
+      "bytes": 190423,
+      "sha256": "afee1293579063f5b30236b6d204fa54c2a0baa06fce216444e92a5b651ea77c"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/01_comparacion_parciales_empate_p05.png",
+      "bytes": 168435,
+      "sha256": "77f630d171074e76c475e2f7e7fccb8b637ccb6235233e46f5a752990bee28cd"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/02_borrador_compra_dividida_p01.png",
+      "bytes": 170043,
+      "sha256": "8051600159749911a52ff352d3aeb1fff3a2cad8b26a222ca5980aba795ae95e"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/02_borrador_compra_dividida_p02.png",
+      "bytes": 162662,
+      "sha256": "79f5c3d388a2087bd3bb25487f0b34da8f35edfa735de7e025f8dc56913e38ab"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/02_borrador_compra_dividida_p03.png",
+      "bytes": 178468,
+      "sha256": "77dd5034f30e0edfa964de6e471ad3dc03592325e33543f952e5494c9350155b"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/02_borrador_compra_dividida_p04.png",
+      "bytes": 187221,
+      "sha256": "a9e7f37d05f914cfde980b794d3170504c6338680d5ed34db21ca4e2c5ab9e10"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/02_borrador_compra_dividida_p05.png",
+      "bytes": 134898,
+      "sha256": "1b9237d8aeb6bf63ed1e6c42b9cff9d918ac71d09c4cf425d3ae772c557181ad"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/03_borrador_persistido_p01.png",
+      "bytes": 170955,
+      "sha256": "5c993bcdb932b7ac90b17a32f1432493602e28d67c06b457ebc65f3fe2c287ff"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/03_borrador_persistido_p02.png",
+      "bytes": 157673,
+      "sha256": "d091831e25a45123e7ae135cc1302c281e79dcaff3ac876e7403beb81b321721"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/03_borrador_persistido_p03.png",
+      "bytes": 183055,
+      "sha256": "5319a5c2a111508899cb6d9916b56a81c4d83ac2231b8ff845847b8461b72180"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/03_borrador_persistido_p04.png",
+      "bytes": 182389,
+      "sha256": "1bb67bc41b23ffa9ac46b66e957db105885dc5a35a378c251070271f4998ac77"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/03_borrador_persistido_p05.png",
+      "bytes": 115520,
+      "sha256": "aa0be71d177c8ac0c3e48927ea3e5a8ee4a055e9d75a456d0e8045c13cf71cf7"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/04_cierre_pedidos_p01.png",
+      "bytes": 169776,
+      "sha256": "f52ad3f2af53238f970161c7584867445855c5b10f5aadc2accc3cc7d96799db"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/04_cierre_pedidos_p02.png",
+      "bytes": 162453,
+      "sha256": "399112d81a4ef751a7beb2d23879cda12c0a50e66027fea03c5c50cc68eb4343"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/04_cierre_pedidos_p03.png",
+      "bytes": 179209,
+      "sha256": "9d3d57c2e1cbc02cc21b6b7728aaf3e1c7c2ec5b17daf97451aac7faa44a7ab4"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/04_cierre_pedidos_p04.png",
+      "bytes": 181851,
+      "sha256": "57624102e67ca74e2ca258b7e3ccd52e349455e1888b764b2120d1f2033e92b4"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/04_cierre_pedidos_p05.png",
+      "bytes": 172381,
+      "sha256": "21ca87624c44d606c5accda82df5e5236e7abdc6aeb8de5f4523cb64a9002964"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/04_cierre_pedidos_p06.png",
+      "bytes": 90204,
+      "sha256": "94e9d18da8f83ab871844d8f7ec5b3f80d3f494a7f83a24cb3ace68b0984ad14"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/05_pedidos_persistidos_p01.png",
+      "bytes": 159612,
+      "sha256": "81440326757fad46ea773cd25b13935abf0a201111c24679e7dadeca44825ad4"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/06_rechazo_oferta_tras_cierre_409_p01.png",
+      "bytes": 70962,
+      "sha256": "8d9640aa21ef40b6ca95509e82fa736ca961b03961c5703217db6262533be4d1"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/07_historial_precios_p01.png",
+      "bytes": 183377,
+      "sha256": "5bf0c6bcb8e3bd5e9aa0752a33e286b438f958abf0f7fb1c15f7a0d59a94c8e3"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/07_historial_precios_p02.png",
+      "bytes": 102229,
+      "sha256": "be2c4767f2227e0630d07bb1d3b91379682ebee58720bf27edb02e94dc79b246"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/08_importacion_inspeccion_p01.png",
+      "bytes": 168403,
+      "sha256": "7aed2bccc13dff8e759a43baeee3c5e66263f0b379e3c98cc04ed749789e75a1"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/08_importacion_inspeccion_p02.png",
+      "bytes": 122113,
+      "sha256": "0f757797e11ded336bd62fee85c8913fbc38f05698a9067e8230c0767af82501"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/09_importacion_confirmacion_p01.png",
+      "bytes": 177492,
+      "sha256": "c61215abdb5f8acf3da0cdce94c0dba021b9a408e5da61cf196ec867582c9aee"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/09_importacion_confirmacion_p02.png",
+      "bytes": 45017,
+      "sha256": "fdd75c93ddae421cab074211f76af6be51d0e8aa54aed3176bb400a043239d4c"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/10_adjunto_importacion_p01.png",
+      "bytes": 81513,
+      "sha256": "39ec98d13e43b1a5e85092d5ae8d5c6d57fce121f9f7db651a9322fdc7daf677"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/11_adjunto_pdf_subida_p01.png",
+      "bytes": 121516,
+      "sha256": "462bb4c4ce5382b2b4ac5126755308441b145b5e167cab54198af5b660f04ad6"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/12_adjunto_pdf_descarga_p01.png",
+      "bytes": 121262,
+      "sha256": "aa9a3c06550463849ccaa00be62d435118da1cba6435cd68dd4ff16cfc87d30e"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/13_error_400_p01.png",
+      "bytes": 71404,
+      "sha256": "0711ef966e4009658117fb01d7dd8e0074174595d8093d1081f4e6717edea379"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/14_error_404_p01.png",
+      "bytes": 56979,
+      "sha256": "d44464a322d9f6a03818ad73875e15d835c9a5849ef13c3e90b02c8f2e5cc3ef"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/15_error_409_cierre_vacio_p01.png",
+      "bytes": 61254,
+      "sha256": "287231df154d33b539f642f533ea390dc91bc348c3ee7ee33a295b5f027a89a3"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/16_reapertura_historial_p01.png",
+      "bytes": 172645,
+      "sha256": "fdb45e06b3a4a3c8e073254cf3fc5a596f8b3b20f1e001f9a63551892e56fc7b"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/16_reapertura_historial_p02.png",
+      "bytes": 163681,
+      "sha256": "ad1a663febb1615e9426f51bdbb3f5117a8df4f5b4d03699a539cb754b274667"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/16_reapertura_historial_p03.png",
+      "bytes": 180125,
+      "sha256": "85007e4dff039ced6027ea9c58c0f8072c9a0245700daf5d35b5c9ffb49c7f9c"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/16_reapertura_historial_p04.png",
+      "bytes": 186675,
+      "sha256": "15d933c9274ec0024262cd97dc9e8c4eda5e07d6addc640be9bc9f2f8fab9cca"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/16_reapertura_historial_p05.png",
+      "bytes": 176658,
+      "sha256": "c7add86c0ef671e97fb157fbfc4626e70bd6c9f2b7c9d16d24f669bc091c0be9"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/16_reapertura_historial_p06.png",
+      "bytes": 98271,
+      "sha256": "8ba4185159229f17e0db6846deea053b1b029ae99f5c498690617e6636ef2f21"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/17_error_404_adjunto_p01.png",
+      "bytes": 57447,
+      "sha256": "c8f215999b71da20cbee03cf2d122f6e4be55081b4507e80a440c2624ebf5114"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/METADATOS_EVIDENCIA.json",
+      "bytes": 5271,
+      "sha256": "2d5deaf90bc6a579725abb22180a02657262623aa53e2c4a02d9c123092375e9"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/capturas_e2_integracion_2026-11-24.json",
+      "bytes": 229631,
+      "sha256": "1b0108c62ae1d012bcd013f3bd1beb8cdc7f911ddefbfd4d1eb865dbbf178cb4"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/00_indice_intercambios.png",
+      "bytes": 297115,
+      "sha256": "0469e3c4d3e6f3801211a54f9407b227df7df093ea555ef991311cae56526513"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/01_comparacion_parciales_empate_p01.png",
+      "bytes": 178968,
+      "sha256": "8d61eea30a1864117643f303303681caff942e9ba5de046e0476fa166275d5cf"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/01_comparacion_parciales_empate_p02.png",
+      "bytes": 177037,
+      "sha256": "34e20f3ecf5fff650fefdcb8b7200a28850b16447ce29c250e87c97f6eadf830"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/01_comparacion_parciales_empate_p03.png",
+      "bytes": 177572,
+      "sha256": "bf9601dd427ccdbee4aa8e4167fcca6424db04cb8c4c20703ffdf751b0712001"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/01_comparacion_parciales_empate_p04.png",
+      "bytes": 190423,
+      "sha256": "afee1293579063f5b30236b6d204fa54c2a0baa06fce216444e92a5b651ea77c"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/01_comparacion_parciales_empate_p05.png",
+      "bytes": 168435,
+      "sha256": "77f630d171074e76c475e2f7e7fccb8b637ccb6235233e46f5a752990bee28cd"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/02_borrador_compra_dividida_p01.png",
+      "bytes": 170043,
+      "sha256": "8051600159749911a52ff352d3aeb1fff3a2cad8b26a222ca5980aba795ae95e"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/02_borrador_compra_dividida_p02.png",
+      "bytes": 162662,
+      "sha256": "79f5c3d388a2087bd3bb25487f0b34da8f35edfa735de7e025f8dc56913e38ab"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/02_borrador_compra_dividida_p03.png",
+      "bytes": 178468,
+      "sha256": "77dd5034f30e0edfa964de6e471ad3dc03592325e33543f952e5494c9350155b"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/02_borrador_compra_dividida_p04.png",
+      "bytes": 187221,
+      "sha256": "a9e7f37d05f914cfde980b794d3170504c6338680d5ed34db21ca4e2c5ab9e10"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/02_borrador_compra_dividida_p05.png",
+      "bytes": 134898,
+      "sha256": "1b9237d8aeb6bf63ed1e6c42b9cff9d918ac71d09c4cf425d3ae772c557181ad"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/03_borrador_persistido_p01.png",
+      "bytes": 170955,
+      "sha256": "5c993bcdb932b7ac90b17a32f1432493602e28d67c06b457ebc65f3fe2c287ff"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/03_borrador_persistido_p02.png",
+      "bytes": 157673,
+      "sha256": "d091831e25a45123e7ae135cc1302c281e79dcaff3ac876e7403beb81b321721"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/03_borrador_persistido_p03.png",
+      "bytes": 183055,
+      "sha256": "5319a5c2a111508899cb6d9916b56a81c4d83ac2231b8ff845847b8461b72180"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/03_borrador_persistido_p04.png",
+      "bytes": 182389,
+      "sha256": "1bb67bc41b23ffa9ac46b66e957db105885dc5a35a378c251070271f4998ac77"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/03_borrador_persistido_p05.png",
+      "bytes": 115520,
+      "sha256": "aa0be71d177c8ac0c3e48927ea3e5a8ee4a055e9d75a456d0e8045c13cf71cf7"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/04_cierre_pedidos_p01.png",
+      "bytes": 169776,
+      "sha256": "f52ad3f2af53238f970161c7584867445855c5b10f5aadc2accc3cc7d96799db"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/04_cierre_pedidos_p02.png",
+      "bytes": 162453,
+      "sha256": "399112d81a4ef751a7beb2d23879cda12c0a50e66027fea03c5c50cc68eb4343"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/04_cierre_pedidos_p03.png",
+      "bytes": 179209,
+      "sha256": "9d3d57c2e1cbc02cc21b6b7728aaf3e1c7c2ec5b17daf97451aac7faa44a7ab4"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/04_cierre_pedidos_p04.png",
+      "bytes": 181851,
+      "sha256": "57624102e67ca74e2ca258b7e3ccd52e349455e1888b764b2120d1f2033e92b4"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/04_cierre_pedidos_p05.png",
+      "bytes": 172381,
+      "sha256": "21ca87624c44d606c5accda82df5e5236e7abdc6aeb8de5f4523cb64a9002964"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/04_cierre_pedidos_p06.png",
+      "bytes": 90204,
+      "sha256": "94e9d18da8f83ab871844d8f7ec5b3f80d3f494a7f83a24cb3ace68b0984ad14"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/05_pedidos_persistidos_p01.png",
+      "bytes": 159612,
+      "sha256": "81440326757fad46ea773cd25b13935abf0a201111c24679e7dadeca44825ad4"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/06_rechazo_oferta_tras_cierre_409_p01.png",
+      "bytes": 70962,
+      "sha256": "8d9640aa21ef40b6ca95509e82fa736ca961b03961c5703217db6262533be4d1"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/07_historial_precios_p01.png",
+      "bytes": 183377,
+      "sha256": "5bf0c6bcb8e3bd5e9aa0752a33e286b438f958abf0f7fb1c15f7a0d59a94c8e3"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/07_historial_precios_p02.png",
+      "bytes": 102229,
+      "sha256": "be2c4767f2227e0630d07bb1d3b91379682ebee58720bf27edb02e94dc79b246"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/08_importacion_inspeccion_p01.png",
+      "bytes": 168403,
+      "sha256": "7aed2bccc13dff8e759a43baeee3c5e66263f0b379e3c98cc04ed749789e75a1"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/08_importacion_inspeccion_p02.png",
+      "bytes": 122113,
+      "sha256": "0f757797e11ded336bd62fee85c8913fbc38f05698a9067e8230c0767af82501"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/09_importacion_confirmacion_p01.png",
+      "bytes": 177492,
+      "sha256": "c61215abdb5f8acf3da0cdce94c0dba021b9a408e5da61cf196ec867582c9aee"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/09_importacion_confirmacion_p02.png",
+      "bytes": 45017,
+      "sha256": "fdd75c93ddae421cab074211f76af6be51d0e8aa54aed3176bb400a043239d4c"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/10_adjunto_importacion_p01.png",
+      "bytes": 81513,
+      "sha256": "39ec98d13e43b1a5e85092d5ae8d5c6d57fce121f9f7db651a9322fdc7daf677"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/11_adjunto_pdf_subida_p01.png",
+      "bytes": 121516,
+      "sha256": "462bb4c4ce5382b2b4ac5126755308441b145b5e167cab54198af5b660f04ad6"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/12_adjunto_pdf_descarga_p01.png",
+      "bytes": 121262,
+      "sha256": "aa9a3c06550463849ccaa00be62d435118da1cba6435cd68dd4ff16cfc87d30e"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/13_error_400_p01.png",
+      "bytes": 71404,
+      "sha256": "0711ef966e4009658117fb01d7dd8e0074174595d8093d1081f4e6717edea379"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/14_error_404_p01.png",
+      "bytes": 56979,
+      "sha256": "d44464a322d9f6a03818ad73875e15d835c9a5849ef13c3e90b02c8f2e5cc3ef"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/15_error_409_cierre_vacio_p01.png",
+      "bytes": 61254,
+      "sha256": "287231df154d33b539f642f533ea390dc91bc348c3ee7ee33a295b5f027a89a3"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/16_reapertura_historial_p01.png",
+      "bytes": 172645,
+      "sha256": "fdb45e06b3a4a3c8e073254cf3fc5a596f8b3b20f1e001f9a63551892e56fc7b"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/16_reapertura_historial_p02.png",
+      "bytes": 163681,
+      "sha256": "ad1a663febb1615e9426f51bdbb3f5117a8df4f5b4d03699a539cb754b274667"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/16_reapertura_historial_p03.png",
+      "bytes": 180125,
+      "sha256": "85007e4dff039ced6027ea9c58c0f8072c9a0245700daf5d35b5c9ffb49c7f9c"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/16_reapertura_historial_p04.png",
+      "bytes": 186675,
+      "sha256": "15d933c9274ec0024262cd97dc9e8c4eda5e07d6addc640be9bc9f2f8fab9cca"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/16_reapertura_historial_p05.png",
+      "bytes": 176658,
+      "sha256": "c7add86c0ef671e97fb157fbfc4626e70bd6c9f2b7c9d16d24f669bc091c0be9"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/16_reapertura_historial_p06.png",
+      "bytes": 98271,
+      "sha256": "8ba4185159229f17e0db6846deea053b1b029ae99f5c498690617e6636ef2f21"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/17_error_404_adjunto_p01.png",
+      "bytes": 57447,
+      "sha256": "c8f215999b71da20cbee03cf2d122f6e4be55081b4507e80a440c2624ebf5114"
+    },
+    {
+      "ruta": "docs/entregable_2_integracion/evidencia_final_2026-11-24/paginas/manifiesto_paginas.json",
+      "bytes": 40546,
+      "sha256": "0169c5af0f180d0f08afc1f50334356ed8602d202027b57eae2ce9bd1720da0c"
+    }
+  ]
+}

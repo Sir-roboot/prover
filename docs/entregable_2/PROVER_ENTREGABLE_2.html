@@ -1,10 +1,11 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <title>PROVEr · Entregable 2</title>
+  <title>PROVEr · Entregable 2 · Reporte de avance funcional</title>
   <style>
     @page { size: letter; margin: 17mm 16mm 17mm 16mm; }
+    @page evidencia { size: 297mm 525mm; margin: 10mm; }
     * { box-sizing: border-box; }
     body { margin: 0; color: #1b2930; font-family: Aptos, Calibri, Arial, sans-serif; font-size: 10pt; line-height: 1.42; }
     h1, h2, h3 { color: #123f44; line-height: 1.18; break-after: avoid; }
@@ -36,6 +37,25 @@
     figure.e2 { margin: 4mm 0 7mm; break-inside: avoid; }
     figure.e2 img { display: block; width: auto; max-width: 100%; max-height: 210mm; margin: 0 auto; }
     figure.e2 figcaption { margin-top: 2mm; color: #5b6b70; font-size: 8pt; }
+    .status-banner { border: 2px solid #167c75; background: #eff6f4; padding: 4mm 5mm; margin: 0 0 5mm; }
+    .status-banner strong { color: #123f44; }
+    .evidence-group { border-left: 3px solid #b6c9c8; padding-left: 4mm; margin: 4mm 0 6mm; }
+    div.evidencia-grupo { page: evidencia; break-before: page; border-left: 0; padding-left: 0; margin: 0; }
+    div.evidencia-grupo h4 { break-after: avoid; font-size: 11pt; }
+    div.evidencia-grupo > p { break-after: avoid; }
+    figure.evidencia-pagina { margin: 0; break-inside: avoid; }
+    figure.evidencia-pagina + figure.evidencia-pagina { break-before: page; }
+    /* En impresión, Chrome/Edge dibujan la imagen a ~0.735 de la medida declarada; se pide
+       340 mm para que cada página de evidencia se imprima a ~250 mm de ancho y el texto
+       de las peticiones y respuestas siga siendo legible. */
+    figure.evidencia-pagina img { display: block; width: 340mm; height: auto; max-width: none; max-height: none; margin: 0 auto; }
+    @media screen {
+      div.evidencia-grupo { width: auto; }
+      figure.evidencia-pagina img { width: auto; max-width: 100%; }
+    }
+    .evidence-group h4 { margin: 0 0 1.5mm; color: #123f44; font-size: 10pt; }
+    .evidence-group p { font-size: 8.8pt; margin-bottom: 2mm; }
+    .small-table { font-size: 8.2pt; }
   </style>
 </head>
 <body>
@@ -46,20 +66,28 @@
       <p class="subtitle">Sistema de apoyo a compras, proveedores y cotizaciones para PYMEs</p>
       <div class="cover-box">
         <p><strong>Proyecto integrador · Entregable 2 de 4</strong></p>
-        <p>Avance funcional del producto</p>
-        <p class="muted">Documento incremental · Versión intermedia del backend</p>
+        <p>Reporte incremental del avance funcional</p>
+        <p class="muted">Documento final del Entregable 2 · Código y evidencia locales, pendientes de aprobación y publicación</p>
+      </div>
+      <div class="status-banner">
+        <p><strong>Estado del documento:</strong> versión final del reporte del Entregable 2. Conserva el material del Entregable 1 y la estética del documento base; incorpora los flujos de backend, las correcciones de auditoría ya implementadas, las reglas de negocio y las limitaciones comprobadas en el código. El código, la evidencia y este documento están <strong>solo en el equipo local</strong>: no se publicaron y quedan pendientes de aprobación y de publicación en la rama <code>main</code> del repositorio.</p>
       </div>
     </div>
     <div>
       <p><strong>Integrante:</strong> Santiago Ortiz Soto</p>
       <p><strong>Grupo:</strong> O2026_ESI3944O</p>
       <p><strong>Periodo:</strong> Otoño 2026</p>
-      <p><strong>Fecha:</strong> 15 de noviembre de 2026</p>
-      <p><strong>Repositorio:</strong> <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a></p>
+      <p><strong>Fecha del documento:</strong> 24 de noviembre de 2026</p>
+      <p><strong>Versión del paquete:</strong> 0.1.0</p>
+      <p><strong>Repositorio:</strong> <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a> · rama prevista para la entrega: <code>main</code></p>
+      <p><strong>Commit evaluable:</strong> <code>9bd10456ecacc8737415bf51b1e56fe9a848e6d6</code> (rama local <code>integracion-e2-local</code>; commit local, no publicado)</p>
+      <p><strong>Commit de evidencia:</strong> <code>ebf10ba</code> · recaptura HTTP final ejecutada sobre <code>9bd1045</code></p>
+      <p><strong>Publicación remota:</strong> pendiente. La rama pública todavía contiene solo el Entregable 1; los commits del Entregable 2 no se han subido.</p>
     </div>
   </section>
 
-  <div class="notice"><strong>Actualización del Entregable 2:</strong> se conserva la información previa y se añaden selección manual de cotización, cierre de solicitud e historial de costos. El código del avance está disponible en el repositorio público del proyecto.</div>
+  <div class="notice"><strong>Actualización del Entregable 2:</strong> se conserva íntegro el material del Entregable 1 —incluidas las peticiones y respuestas HTTP completas de la sección 7.1— y se añaden el flujo de compra por producto, la importación asistida, los adjuntos validados y la evidencia del archivo original, las correcciones de auditoría ya implementadas, las reglas de negocio y las limitaciones reales. El avance es local: <strong>el código, la evidencia y este documento no se publicaron todavía</strong>; quedan pendientes de aprobación y de publicación en la rama <code>main</code>.</div>
+  <div class="notice"><strong>Trazabilidad de la evidencia:</strong> las capturas y el <code>requests.json</code> de la sección 7.1 son del 16 de noviembre de 2026 y se conservan como evidencia histórica del avance inicial. Las capturas paginadas del 24 de noviembre de 2026 de la sección 15 son la evidencia final, recapturada sobre el commit <code>9bd1045</code>. Ninguna captura histórica se presenta como prueba de una corrección posterior.</div>
   <h2>1. Descripción general</h2>
   <h3>1.1 Problema y usuarios</h3>
   <p>Pequeños negocios que revenden productos o dependen de insumos de terceros reciben precios y condiciones por medios dispersos: correo, archivos PDF, hojas de cálculo, fotografías de tickets, mensajes, llamadas o visitas del repartidor. Esto dificulta conservar un historial, comparar proveedores para un pedido y calcular un precio de venta consistente.</p>
@@ -68,43 +96,48 @@
   <p>El propósito es que una PYME pueda saber cuánto costaría abastecerse, cómo han cambiado los precios ofrecidos y qué precio de venta sugerir según reglas que ella misma configura. La decisión de compra permanece en manos del usuario: el sistema muestra datos comparables y una recomendación explicable.</p>
   <p>La primera versión implementada cubre un catálogo de proveedores, un catálogo de productos con reglas de precio y el registro y comparación de cotizaciones para un mismo pedido. Permite capturar manualmente la información recibida por cualquier canal y conservar un documento adjunto como evidencia. No incluye inventario ni pretende determinar automáticamente obligaciones fiscales. El usuario indica impuestos y porcentajes de ganancia aplicables por departamento o producto.</p>
   <p>La propuesta es útil incluso si un proveedor solo vende mediante su aplicación o si un repartidor levanta el pedido en persona: PROVEr funciona como registro y apoyo a la decisión del comprador. A futuro podría automatizar la importación de CSV/Excel y la lectura de mensajes, PDFs o fotografías cuando el canal y la calidad de los datos lo permitan.</p>
-  <div class="notice"><strong>Estado verificado:</strong> se compilaron las fuentes, pasaron dos pruebas de cálculo y se ejecutaron con MongoDB los flujos de proveedores, productos/precios y cotizaciones. El código de los Entregables 1 y 2 está publicado en el repositorio público indicado en la sección 8.</div>
+  <div class="notice"><strong>Estado de esta revisión:</strong> el documento base registró la compilación y las pruebas del avance del 16 de noviembre de 2026. Para esta versión se revisó el código integrado del commit <code>9bd1045</code> y se ejecutó la suite completa con MongoDB en réplica: <strong>183 pruebas aprobadas, 0 fallidas, 0 omitidas</strong> (Node.js 20.20, 24 de noviembre de 2026). La evidencia HTTP se recapturó sobre ese mismo commit. Los resultados históricos se conservan rotulados como tales.</div>
 
   <h2>2. Relación con los requisitos del curso</h2>
   <table>
     <thead><tr><th>Requisito</th><th>Cómo lo cubrirá PROVEr</th><th>Feature / momento</th></tr></thead>
     <tbody>
       <tr><td>Node.js, Express, TypeScript y API REST</td><td>Rutas HTTP para proveedores, productos, solicitudes y cotizaciones; JSON y códigos HTTP documentados.</td><td>Las tres features · primera entrega</td></tr>
-      <tr><td>MVC, persistencia y llaves</td><td>Express maneja HTTP; los modelos Mongoose persisten proveedores, departamentos, productos, solicitudes y cotizaciones; un servicio separado calcula precios. Los ObjectId relacionan las entidades. La separación de rutas y controladores se ampliará después.</td><td>Base funcional actual</td></tr>
+      <tr><td>MVC, persistencia y llaves</td><td>Express atiende HTTP; hay routers, controladores y servicios separados por recurso, además de módulos para adjuntos e importación. Los modelos Mongoose persisten proveedores, departamentos, productos, solicitudes, cotizaciones, borradores, pedidos y evidencia de importación; los ObjectId relacionan las entidades. Las transacciones exigen MongoDB en replica set o <code>mongos</code>.</td><td>Base funcional actual</td></tr>
       <tr><td>Dos CRUD completos por integrante, además de usuarios</td><td>Al trabajar una sola persona, se implementaron crear, leer, actualizar y eliminar proveedores y productos.</td><td>Proveedores y productos</td></tr>
       <tr><td>Tres entidades persistidas, además de usuarios</td><td>Como mínimo: proveedores, productos y cotizaciones; las solicitudes permiten agrupar ofertas comparables.</td><td>Modelo de datos</td></tr>
       <tr><td>Autenticación y autorización</td><td>Identidad de trabajador/administrador y separación de datos por empresa; Google Auth como requisito del proyecto completo.</td><td>Etapa posterior</td></tr>
       <tr><td>API REST externa</td><td>Integración futura con un servicio externo útil al flujo de compras, por definir y documentar antes de implementarlo.</td><td>Etapa posterior</td></tr>
       <tr><td>Sockets y archivos en la nube</td><td>Avisos en tiempo real sobre nuevas cotizaciones y resguardo de documentos de proveedores en almacenamiento externo.</td><td>Etapas posteriores</td></tr>
-      <tr><td>Pruebas y calidad</td><td>Pruebas automatizadas de cálculo, comparación, selección e historial, incluyendo integración con MongoDB; quedan pendientes más reglas y cobertura para el proyecto completo.</td><td>Unitarias e integración local</td></tr>
+      <tr><td>Pruebas y calidad</td><td>Pruebas unitarias e integración local con MongoDB para precios, ofertas, borradores, concurrencia, importación, adjuntos y evidencia. La suite completa se ejecutó sobre el commit integrado: 183 aprobadas, 0 fallidas y 0 omitidas, con MongoDB en réplica y OCR real.</td><td>Unitarias e integración local verificadas</td></tr>
       <tr><td>Configuración, CI/CD y despliegue</td><td>Existe <code>.env.example</code>, README y configuración Docker para MongoDB. El pipeline y hosting se incorporarán después.</td><td>Base inicial y etapas posteriores</td></tr>
     </tbody>
   </table>
   <p class="small">La guía del curso establece el alcance del proyecto completo. La consigna específica del Entregable 1 exige, además de esta documentación, tres features ya funcionales y demostrables.</p>
 
   <h2>3. Arquitectura general</h2>
-  <p>El backend usa Node.js, Express y TypeScript. El cliente de esta entrega es una herramienta HTTP; la interfaz web se desarrollará después. Mongoose almacena los datos en MongoDB. El cálculo de precios está separado de las rutas HTTP. La estructura actual es una base MVC simplificada: las rutas originales permanecen en <code>app.ts</code> y los flujos nuevos se agrupan en routers separados. Las integraciones externas se agregarán sin cambiar el modelo central de cotizaciones.</p>
-  <div class="diagram">Trabajador / administrador (cliente HTTP; interfaz web futura)
-                         │ request JSON / archivo
-                         ▼
-       Express: rutas → controladores → servicios/reglas
-                              │                │
-             ┌────────────────┼────────────────┼────────────────┐
-             ▼                ▼                ▼                ▼
-       Proveedores       Productos       Solicitudes       Cotizaciones
-                        + precios         de compra        + comparación
-             └────────────────┴────────────────┴────────────────┘
-                                      │ modelos Mongoose y ObjectId
-                                      ▼
-                                   MongoDB
+  <p>El backend usa Node.js, Express 5 y TypeScript. El cliente de esta entrega es una herramienta HTTP; la interfaz web se desarrollará después y no forma parte del alcance. Mongoose almacena los datos en MongoDB y el cálculo de precios está separado de las rutas HTTP. La estructura es una base MVC simplificada: <code>app.ts</code> solo monta routers; proveedores, departamentos y productos tienen <code>routes</code>, <code>controller</code> y <code>service</code> propios; solicitudes y ofertas se agrupan en <code>quoteRequest*</code>; el flujo de compra en <code>purchaseFlow*</code>; y los adjuntos e importaciones viven en módulos dedicados. Las reglas de lote están aisladas en <code>lotPricing.ts</code>, la vigencia en <code>offerFreshness.ts</code> y la política de solicitudes web en <code>requestGuard.ts</code>.</p>
+  <div class="diagram">Comprador / cliente HTTP (curl, script o Supertest)
+   │ JSON / multipart
+   ▼
+Express 5 · requestGuard (Host / Origin / Sec-Fetch-Site)
+   ├─ /api/suppliers · /api/departments · /api/products (+ price, quote-history)
+   ├─ /api/quote-requests/:id/quotes · /selection · /reopen   (compatibilidad)
+   ├─ /api/quote-requests/:id/offers · /draft · /draft/confirm
+   │    · /draft/close · /draft/reopen · /orders              (flujo nuevo)
+   ├─ /api/quotes/:id/attachment
+   └─ /api/imports/capabilities · /ocr-check · /inspect · /confirm
+   │ controladores → servicios y reglas (pricing, lotPricing, offerFreshness)
+   ▼
+Mongoose → MongoDB en replica set
+   QuoteRequest · Quote · PurchaseDraft · PurchaseOrder
+   ImportRevision · ImportEvidence · CatalogCreationLock
+   │
+   └─ disco local: uploads/ (adjuntos y evidencia con SHA-256)
 
-  Extensiones futuras: Google Auth · almacenamiento en nube · correo/
-  integración externa · notificaciones Socket.IO · pruebas y CI/CD</div>
+Extensiones futuras: Google Auth · permisos por empresa · almacenamiento en nube ·
+API externa · Socket.IO · CI/CD y despliegue. Nada de esto está implementado.</div>
+  <p>La API escucha en <code>127.0.0.1</code> por defecto y no implementa autenticación, autorización, TLS ni separación entre empresas. <code>requestGuard</code> reduce solicitudes de sitios web ajenos contra <code>localhost</code>, pero no identifica personas ni crea un perímetro de confianza. Las transacciones requieren MongoDB en replica set o <code>mongos</code>; un <code>mongod</code> standalone no permite completar el flujo.</p>
   <h3>3.1 Datos y relaciones principales</h3>
   <table>
     <thead><tr><th>Entidad</th><th>Datos esenciales</th><th>Relación</th></tr></thead>
@@ -114,25 +147,40 @@
       <tr><td>Departamento</td><td>Nombre, impuestos y método/porcentaje de ganancia por defecto.</td><td>Agrupa productos.</td></tr>
       <tr><td>Producto</td><td>Nombre, unidad, departamento obligatorio y reglas propias opcionales.</td><td>Refiere a un departamento.</td></tr>
       <tr><td>Solicitud de compra</td><td>Lista de productos, cantidades, fecha y estado.</td><td>Agrupa las ofertas que se compararán.</td></tr>
-      <tr><td>Cotización</td><td>Proveedor, solicitud, partidas, importes, condiciones, fecha y referencia al adjunto.</td><td>Refiere a una solicitud y a un proveedor.</td></tr>
+      <tr><td>Cotización</td><td>Proveedor, solicitud, partidas, importes, condiciones, fecha de carga, reglas, precio sugerido y referencia al adjunto.</td><td>Refiere a una solicitud y a un proveedor; puede ser manual o importada.</td></tr>
+      <tr><td>Borrador de compra</td><td>Selecciones manuales por producto y oferta, notificaciones de precio, historial y estado.</td><td>Pertenece a una solicitud; es la vía del cierre explícito con compra parcial.</td></tr>
+      <tr><td>Pedido de compra</td><td>Proveedor, partidas seleccionadas, subtotal, cargos y estado (<code>prepared</code> o <code>superseded</code>).</td><td>Se genera al cerrar; una reapertura conserva los pedidos y los marca como reemplazados.</td></tr>
+      <tr><td>Revisión de importación</td><td>Token de revisión, fecha del servidor, extracción, borrador editable y expiración.</td><td>Anticipa ofertas sin escribirlas; solo la confirmación humana las persiste.</td></tr>
+      <tr><td>Evidencia de importación</td><td>Archivo original, nombre saneado, MIME, tamaño, SHA-256, estado y ofertas asociadas.</td><td>Se asocia a las ofertas confirmadas; no se deduce ni se duplica.</td></tr>
+      <tr><td>Candado de catálogo</td><td>Clave SHA-256 de nombre, unidad y departamento.</td><td>Evita duplicar productos en confirmaciones concurrentes; no tiene TTL.</td></tr>
     </tbody>
   </table>
   <p>El impuesto y método de ganancia definidos directamente en un producto prevalecen sobre los de su departamento. El precio sugerido se calcula al consultar, con desglose. Al registrar una nueva cotización se guarda además el precio sugerido con las reglas de ese momento; las consultas independientes no se guardan. En la cotización se registra el costo unitario informado por el usuario y, por separado, los cargos adicionales. El usuario debe ingresar importes comparables, pues esta versión no interpreta impuestos incluidos en documentos del proveedor.</p>
   <p>Para un costo base <code>C</code> y porcentaje <code>p</code>: <strong>recargo sobre costo</strong> = <code>C × (1 + p)</code>; <strong>margen sobre venta</strong> = <code>C ÷ (1 − p)</code>, con <code>0 ≤ p &lt; 1</code>. Después se desglosan los impuestos de venta configurados por el usuario. Ejemplo ilustrativo con costo de $100 y 30 %: $130 con recargo o $142.86 con margen, ambos antes de impuestos.</p>
   <h3>3.2 Estructura actual del repositorio</h3>
-  <div class="diagram">proveedor_cotiza_s11/
+  <div class="diagram">prover/                        (raíz del repositorio)
   src/
-    app.ts          # Rutas, controladores HTTP y manejo de errores
-    models.ts       # Esquemas Mongoose y relaciones
-    pricing.ts      # Regla de negocio de precios
-    priceHistory.ts # Historial de costos cotizados
-    quoteLifecycle.ts # Selección de oferta y cierre
-    server.ts       # Conexión a MongoDB e inicio de Express
-  tests/            # Pruebas unitarias e integración
-  examples/         # CSV de ejemplo para adjuntar
-  README.md         # Instalación y flujo de demostración
-  .env.example      # Variables de entorno sin secretos
-  docker-compose.yml</div>
+    app.ts                 # Solo monta routers y el manejador de errores
+    supplier* · department* · product*   # routes / controller / service
+    quoteRequest*          # solicitudes, ofertas y comparación
+    purchaseFlow*          # ofertas parciales, borrador, cierre y pedidos
+    priceHistory.ts        # historial de costos y precios sugeridos
+    lotPricing.ts          # reglas de descuento por lote
+    offerFreshness.ts      # oferta vigente frente a histórica
+    requestGuard.ts        # política de Host / Origin
+    attachments/           # adjuntos: router, validación y almacenamiento
+    imports/               # detección, parsers, OCR, revisión, persistencia,
+                           # evidencia, limpieza y router
+    models.ts              # esquemas Mongoose y relaciones
+    pricing.ts             # regla de negocio de precios de venta
+    config.ts · http.ts · server.ts
+  tests/                   # unitarias e integración local (MongoDB / OCR)
+  examples/                # CSV, PDF y scripts de captura de evidencia
+  docs/
+    entregable_2/          # reporte E2 (HTML/PDF), evidencia histórica y final
+    entregable_2_integracion/  # evidencia final paginada del 24/11/2026
+    correcciones/          # informes internos de revisión
+  README.md · .env.example · docker-compose.yml · package.json</div>
 
   <h2>4. Features de la primera entrega</h2>
   <table>
@@ -143,7 +191,7 @@
       <tr><td><strong>3. Cotizaciones y comparación</strong></td><td>Comparar ofertas recibidas por distintos medios y conservar su historial.</td><td>Crear solicitud de compra; capturar ofertas y adjuntos; comparar totales y condiciones para esa solicitud.</td><td>Funcional: dos ofertas 201, comparación 200 y adjunto 200 verificados.</td></tr>
     </tbody>
   </table>
-  <p>La comparación muestra precio total, cargos adicionales, plazo de entrega y forma de pago. Señala todas las ofertas con el menor precio, sin decidir entre las que empatan; el usuario elige tras revisar las condiciones. En el Entregable 2 la API registra esa elección y cierra la solicitud. Los adjuntos se guardan localmente en <code>uploads/</code> con límite de 5 MB; el almacenamiento en la nube queda para entregas posteriores.</p>
+  <p>La comparación muestra precio total, cargos adicionales, plazo de entrega y forma de pago. Señala todas las ofertas con el menor precio, sin decidir entre las que empatan; el usuario elige tras revisar las condiciones. En el Entregable 2 la API permite guardar un borrador, repartir un producto entre proveedores y cerrar con compra parcial; el contrato anterior de selección única se conserva por compatibilidad. Los adjuntos se guardan localmente en <code>uploads/</code> con límite de 5 MB; el almacenamiento en la nube queda para entregas posteriores.</p>
 
   <h2>5. Recorridos de requests implementados</h2>
   <h3>5.1 Registrar un proveedor</h3>
@@ -194,9 +242,9 @@ Errores: 400 datos inválidos; 404 referencia inexistente;
       <tr><td>GET</td><td><code>/api/quote-requests</code></td><td>Listar solicitudes.</td><td>Sin cuerpo.</td><td>Lista; 200.</td></tr>
       <tr><td>GET</td><td><code>/api/quote-requests/:id</code></td><td>Consultar solicitud.</td><td>ID en ruta.</td><td>Solicitud; 200, 400, 404.</td></tr>
       <tr><td>POST</td><td><code>/api/quote-requests/:id/quotes</code></td><td>Registrar oferta.</td><td>Proveedor, partidas y condiciones.</td><td>Cotización; 201, 400, 404, 409.</td></tr>
-      <tr><td>GET</td><td><code>/api/quote-requests/:id/comparison</code></td><td>Comparar ofertas.</td><td>ID de solicitud.</td><td>Comparación; 200, 404.</td></tr>
-      <tr><td>POST</td><td><code>/api/quotes/:id/attachment</code></td><td>Adjuntar comprobante.</td><td>multipart/form-data: file.</td><td>Nombre de archivo; 200, 400, 404.</td></tr>
-      <tr><td>GET</td><td><code>/api/quotes/:id/attachment</code></td><td>Descargar comprobante.</td><td>ID de cotización.</td><td>Archivo; 200, 404.</td></tr>
+      <tr><td>GET</td><td><code>/api/quote-requests/:id/comparison</code></td><td>Comparar ofertas.</td><td>ID de solicitud.</td><td>Comparación; 200, 400, 404, 500.</td></tr>
+      <tr><td>POST</td><td><code>/api/quotes/:id/attachment</code></td><td>Adjuntar comprobante.</td><td>multipart/form-data: file.</td><td><code>{ quoteId, attachment, type, previousCleanup }</code>; 200, 400, 404, 409, 500.</td></tr>
+      <tr><td>GET</td><td><code>/api/quotes/:id/attachment</code></td><td>Descargar comprobante.</td><td>ID de cotización.</td><td>Archivo; 200, 400, 404, 500.</td></tr>
     </tbody>
   </table>
   <p><code>GET /api/health</code> devuelve <code>{"status":"ok"}</code> con 200. La identidad de empresa y los permisos se incorporarán con autenticación; esta versión es una demostración local de una sola empresa.</p>
@@ -214,8 +262,8 @@ Errores: 400 datos inválidos; 404 referencia inexistente;
   "finalPrice": 150.8
 }</div>
 
-  <h2>7. Evidencia de funcionamiento</h2>
-  <p>La siguiente tabla conserva extractos y resúmenes de una ejecución anterior del backend local conectado a MongoDB mediante Docker. No son transcripciones completas. Los intercambios completos de una ejecución posterior se presentan en la sección 7.1.</p>
+  <h2>7. Evidencia histórica del avance inicial</h2>
+  <p>Esta sección conserva la evidencia del 16 de noviembre de 2026 y se mantiene como registro histórico del Entregable 1 y del primer avance del Entregable 2. La tabla siguiente resume una ejecución anterior del backend local conectado a MongoDB mediante Docker; no son transcripciones completas. Los intercambios completos de la ejecución posterior se conservan íntegros en la sección 7.1, con sus encabezados y cuerpos tal como se capturaron. <strong>Ninguna de estas capturas prueba por sí sola las correcciones del 24 de noviembre de 2026</strong>; esa evidencia se presenta en la sección 15.</p>
   <table>
     <thead><tr><th>Feature</th><th>Request ejecutado</th><th>Response y estado observados</th></tr></thead>
     <tbody>
@@ -471,14 +519,28 @@ connection: close
   <!-- EVIDENCIA_HTTP_FIN -->
 
   <h2>8. Repositorio de GitHub</h2>
-  <p><strong>URL pública:</strong> <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a>. El repositorio contiene el código ejecutable, las pruebas y el README, junto con el avance y la documentación del Entregable 2.</p>
-  <h3>8.1 Contenido mínimo esperado</h3>
+  <p><strong>URL pública:</strong> <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a>. Es el único enlace público verificable del proyecto y la rama prevista para la entrega es <code>main</code>. La rama pública contiene el Entregable 1; las correcciones de auditoría y la integración del Entregable 2 <strong>están implementadas solo en el repositorio local</strong> (rama <code>integracion-e2-local</code>, commit <code>9bd1045</code>) y todavía no se han subido. En esta tarea no se hizo <code>fetch</code>, no se modificó la rama <code>main</code> y no se publicó nada.</p>
+  <h3>8.1 Contenido actual</h3>
   <ul>
-    <li>Backend ejecutable de las tres features, modelos Mongoose, reglas de precio y pruebas.</li>
-    <li><code>README.md</code> con instalación, configuración y flujo de demostración.</li>
+    <li>Backend ejecutable de proveedores, productos y precios, solicitudes, cotizaciones, flujo de borrador y pedidos, adjuntos e importación asistida.</li>
+    <li>Modelos Mongoose, reglas de precios y de lotes, vigencia de ofertas y pruebas unitarias e integración local (183 casos aprobados).</li>
+    <li><code>README.md</code> con requisitos, instalación, flujo de demostración y límites reales.</li>
     <li><code>.env.example</code> sin contraseñas, tokens ni otros secretos.</li>
-    <li>Commit inicial con mensaje descriptivo; el historial crecerá en las siguientes entregas.</li>
+    <li>Documentación interna en <code>docs/</code>, incluida la evidencia histórica del Entregable 1 y la evidencia final paginada de la integración.</li>
+    <li>Este reporte en <code>docs/entregable_2/PROVER_ENTREGABLE_2.html</code> y su PDF, con la evidencia final que los acompaña.</li>
   </ul>
+  <h3>8.2 Estado de publicación y trazabilidad</h3>
+  <table class="small-table">
+    <thead><tr><th>Dato</th><th>Estado real al cierre de este documento</th></tr></thead>
+    <tbody>
+      <tr><td>Commit de código evaluable</td><td><code>9bd10456ecacc8737415bf51b1e56fe9a848e6d6</code>, rama local <code>integracion-e2-local</code>. Incluye la integración de las correcciones de auditoría; no está publicado.</td></tr>
+      <tr><td>Resultado final de la suite</td><td>183 pruebas, 183 aprobadas, 0 fallidas, 0 omitidas, 0 canceladas. MongoDB en réplica aislada y OCR real.</td></tr>
+      <tr><td>Fecha y hora de la ejecución final</td><td>24 de noviembre de 2026, 13:15:11 a 13:16:26 (hora local). Registro completo en <code>%TEMP%\prover_e2_suite_20261124_131511.log</code>.</td></tr>
+      <tr><td>Commit de evidencia</td><td><code>ebf10ba</code>: recaptura HTTP final ejecutada sobre <code>9bd1045</code>, con JSON completo, páginas legibles, metadatos e inventario SHA-256.</td></tr>
+      <tr><td>Commit documental del HTML/PDF</td><td>Commit local exclusivo de documentación, posterior al commit de código y al de evidencia; no forma parte de la rama pública.</td></tr>
+      <tr><td>Publicación remota</td><td>Pendiente de aprobación y de envío. La rama pública <code>main</code> todavía no contiene estos cambios.</td></tr>
+    </tbody>
+  </table>
 
   <h2>9. Conclusión del Entregable 1</h2>
   <p>PROVEr ofrece una primera base funcional para PYMEs que compran a proveedores con canales de venta heterogéneos. Se demostraron creación de proveedores, cálculo de precio por departamento y registro/comparación de cotizaciones con MongoDB. El comprador puede usar estos resultados sin exigir que sus proveedores cambien de canal.</p>
@@ -486,69 +548,97 @@ connection: close
 
   
   <h2>10. Entregable 2: avance funcional del producto</h2>
-  <p>Se mantiene el enfoque <strong>100 % backend</strong> con Node.js, Express, TypeScript y MongoDB/Mongoose. El cliente que inicia las peticiones es el encargado de compras o un cliente HTTP que actúa en su nombre; esta versión aún no comprueba su identidad. Se conservan proveedores, productos, cálculo de precios y cotizaciones del primer entregable.</p>
-  <p>Desde el Entregable 1 se incorporaron: la comparación que informa todas las ofertas empatadas con el precio mínimo; la selección manual persistida, cierre y reapertura de la solicitud con historial de decisiones; y la consulta del historial de costos unitarios y precios de venta sugeridos al registrar cotizaciones. También se agregaron pruebas de integración con MongoDB para los flujos nuevos.</p>
+  <p>Se mantiene el enfoque <strong>100 % backend</strong> con Node.js, Express 5, TypeScript y MongoDB/Mongoose. El cliente que inicia las peticiones es el encargado de compras o un cliente HTTP que actúa en su nombre; esta versión aún no comprueba su identidad. Se conservan proveedores, productos, cálculo de precios y cotizaciones del primer entregable.</p>
+  <p>Desde el Entregable 1 se incorporaron: ofertas parciales con condiciones por lote; un flujo de borrador que permite repartir un producto entre proveedores y cerrar con compra parcial; pedidos por proveedor y reapertura con pedidos históricos; separación entre oferta vigente e histórica con confirmación explícita de cambios de precio; comparación de ofertas parciales sin comparar subtotales de cantidades distintas; adjuntos validados por contenido; importación local de CSV, XLSX, PDF e imágenes con OCR y revisión humana; conservación del archivo original como evidencia; y una mitigación de solicitudes web ajenas contra <code>localhost</code>. También se agregaron pruebas unitarias e integración local para estos flujos.</p>
 
   <h3>10.1 Estimación del avance</h3>
-  <p>Se estima un <strong>50 % aproximado</strong> como una referencia de alcance, no como una medición de esfuerzo ni una garantía de preparación para producción. Para hacer explícita la estimación se agruparon diez capacidades: cinco están cubiertas en el alcance local demostrado y cinco continúan pendientes o parciales. Los grupos tienen tamaños y esfuerzos distintos, por lo que el porcentaje debe revisarse conforme se definan las siguientes entregas.</p>
-  <table><thead><tr><th>Capacidad</th><th>Estado</th></tr></thead><tbody>
+  <p>La estimación es de <strong>aproximadamente 50 % del alcance total</strong>, como referencia general de alcance y no como una medida objetiva del esfuerzo ni garantía de preparación para producción. Para hacer explícita la estimación se agrupan doce capacidades con tamaños y esfuerzos distintos, por lo que el porcentaje no es una suma aritmética de filas ni se comprueba con una prueba automática.</p>
+  <table><thead><tr><th>Capacidad</th><th>Estado comprobado en el código actual</th></tr></thead><tbody>
     <tr><td>1. CRUD de proveedores</td><td>Implementado.</td></tr>
     <tr><td>2. Productos y reglas de precios</td><td>Implementado; el usuario configura impuestos y ganancias.</td></tr>
-    <tr><td>3. Solicitudes, cotizaciones y comparación</td><td>Implementado para captura manual y ofertas comparables.</td></tr>
-    <tr><td>4. Elección manual y cierre</td><td>Implementado en esta entrega.</td></tr>
-    <tr><td>5. Historial de costos y precios sugeridos al cotizar</td><td>Implementado en esta entrega.</td></tr>
-    <tr><td>6. Identidad, Google Auth y roles</td><td>Pendiente.</td></tr>
-    <tr><td>7. Separación de datos por empresa</td><td>Pendiente.</td></tr>
-    <tr><td>8. API externa e importación de datos</td><td>Pendiente; la integración concreta aún no está definida.</td></tr>
-    <tr><td>9. Notificaciones en tiempo real y archivos en la nube</td><td>Pendiente; actualmente los adjuntos son locales.</td></tr>
-    <tr><td>10. Calidad ampliada, CI/CD y despliegue</td><td>Parcial: hay pruebas unitarias e integración local; faltan cobertura ampliada, pipeline y despliegue.</td></tr>
+    <tr><td>3. Solicitudes, cotizaciones y comparación</td><td>Implementado para captura manual e importación revisada; incluye ofertas parciales y empates.</td></tr>
+    <tr><td>4. Borrador, compra parcial, cierre y pedidos</td><td>Implementado; el cierre genera un pedido por proveedor con lo seleccionado.</td></tr>
+    <tr><td>5. Historial de costos y precio sugerido</td><td>Implementado; conserva la sugerencia calculada al registrar cada oferta.</td></tr>
+    <tr><td>6. Promociones por lote</td><td>Implementado; límite finito o <code>null</code> explícito para ilimitado.</td></tr>
+    <tr><td>7. Adjuntos e importación con revisión humana</td><td>Implementado en local para PDF, CSV, XLSX, JPG y PNG; no es una integración con un servicio externo.</td></tr>
+    <tr><td>8. Evidencia del archivo original</td><td>Implementado en disco local con hash, asociación y limpieza; retención limitada.</td></tr>
+    <tr><td>9. Identidad, Google Auth y roles aplicados</td><td>Pendiente; no hay login, sesión ni permisos.</td></tr>
+    <tr><td>10. Separación de datos por empresa</td><td>Pendiente; una sola empresa lógica.</td></tr>
+    <tr><td>11. API externa, notificaciones en tiempo real y archivos en la nube</td><td>Pendiente; los avisos de precio son internos del borrador y los archivos son locales.</td></tr>
+    <tr><td>12. Calidad ampliada, CI/CD y despliegue</td><td>Parcial: hay pruebas unitarias e integración local; faltan cobertura ampliada, pipeline y despliegue.</td></tr>
   </tbody></table>
 
-  <h3>10.2 Feature nueva: elección de cotización y cierre</h3>
-  <p><strong>Problema y alcance.</strong> Después de comparar, el comprador necesita dejar constancia de su decisión. El usuario puede escoger cualquier oferta válida de la solicitud, incluso una empatada o una que no sea la más barata. El sistema guarda la referencia seleccionada y pasa la solicitud a <code>closed</code>; no decide por el usuario.</p>
-  <p><strong>Reglas.</strong> La solicitud y la cotización deben existir; la oferta debe pertenecer a esa solicitud y esta debe estar abierta. Dos elecciones simultáneas no pueden cerrar la misma solicitud: la actualización exige que todavía esté abierta. Una solicitud cerrada puede reabrirse y el usuario puede elegir otra cotización; <code>decisionHistory</code> conserva las selecciones y reaperturas con fecha. Al reabrir se elimina la selección activa, no el historial. Estos cambios son internos: no envían ni cancelan pedidos a proveedores. Todavía no se registra quién hizo cada cambio porque no hay autenticación.</p>
+  <h3>10.2 Feature nueva: borrador, compra parcial, cierre y reapertura</h3>
+  <p><strong>Problema y alcance.</strong> Después de comparar, el comprador necesita dejar constancia de su decisión y, muchas veces, repartir un producto entre proveedores o comprar solo una parte de lo solicitado. El flujo nuevo separa la <em>selección manual</em> del <em>cierre</em>: guardar un borrador no cierra la solicitud; el cierre explícito genera pedidos únicamente con lo seleccionado. El sistema no decide por el usuario ni cambia de proveedor automáticamente.</p>
+  <p><strong>Reglas principales.</strong></p>
+  <ul>
+    <li><code>PUT /api/quote-requests/:id/draft</code> reemplaza la selección manual con <code>{ selections: [{ productId, quoteId, quantity }] }</code>. Se puede repartir un producto entre proveedores; guardar no cierra ni selecciona automáticamente.</li>
+    <li><code>GET /api/quote-requests/:id/draft</code> devuelve la selección, los pedidos agrupados por proveedor, los precios vigentes e históricos, las notificaciones pendientes, las selecciones obsoletas y los motivos de bloqueo. Los pedidos aún no están persistidos.</li>
+    <li><code>POST /api/quote-requests/:id/draft/confirm</code> confirma todas las notificaciones o solo <code>{ notificationIds }</code>. Si la oferta nueva es del mismo proveedor y producto, actualiza la selección y recalcula precio, descuento y subtotal dentro de la transacción, dejando <code>selection-updated</code> en el historial. Si es de otro proveedor, solo informa.</li>
+    <li><code>POST /api/quote-requests/:id/draft/close</code> es el único cierre del flujo nuevo. Exige al menos una selección, que no haya precios recientes pendientes, que cada selección apunte a la última oferta cargada del mismo proveedor y producto y que ninguna cantidad exceda lo solicitado u ofrecido. <strong>No exige cubrir todas las partidas ni todas las cantidades</strong>: la compra parcial es válida.</li>
+    <li><code>POST /api/quote-requests/:id/draft/reopen</code> reabre solicitud y borrador, conserva el historial y marca los pedidos vigentes como <code>superseded</code>; no los borra.</li>
+    <li><code>GET /api/quote-requests/:id/orders</code> muestra los pedidos preparados y los reemplazados.</li>
+  </ul>
+  <p><strong>Compatibilidad.</strong> <code>POST /api/quote-requests/:id/selection</code> y <code>POST /api/quote-requests/:id/reopen</code> siguen disponibles, pero mientras exista un borrador responden 409 para no cerrar por una vía que ignore los pedidos. <code>/selection</code> además rechaza ofertas incompletas o que ya no sean la última cargada del mismo proveedor y producto. Frente a un <code>saveDraft</code> concurrente, ambas vías compiten con condiciones sobre <code>purchaseMode</code> y <code>offersRevision</code> del mismo documento <code>QuoteRequest</code>: exactamente una gana y no queda una solicitud cerrada con un borrador abierto imposible de reabrir.</p>
   <div class="diagram">Comprador / cliente HTTP
-→ POST /api/quote-requests/:id/selection { quoteId }
-→ Express / router quoteLifecycle: valida IDs y cuerpo
-→ QuoteRequest + Quote / MongoDB: comprueba existencia y pertenencia
-→ findOneAndUpdate({ _id, status: open })
-→ guarda selectedQuoteId y status: closed
-→ 200 solicitud actualizada | 400 IDs inválidos | 404 recurso inexistente
-  | 409 oferta ajena, solicitud cerrada o selección simultánea perdida
-→ POST /api/quote-requests/:id/reopen: abre y registra el cambio
-→ otra selección guarda la nueva oferta sin borrar el historial
-→ GET /api/quote-requests/:id permite verificar la persistencia</div>
+  → PUT /api/quote-requests/:id/draft          (selección manual; no cierra)
+  → GET /api/quote-requests/:id/draft          (precios, bloqueos, pedidos agrupados)
+  → POST /api/quote-requests/:id/draft/confirm (si hay cambio de precio del mismo proveedor)
+  → POST /api/quote-requests/:id/draft/close
+       → validar selección, cantidades, vigencia y ausencia de avisos pendientes
+       → transacción: QuoteRequest closed + PurchaseDraft closed + PurchaseOrder[]
+       → 200 pedidos preparados | 400 | 404 | 409
+  → POST /api/quote-requests/:id/draft/reopen → pedidos vigentes a superseded
+  → GET /api/quote-requests/:id/orders        → histórico completo</div>
+  <p><strong>Regla de compra parcial:</strong> si se pidieron 10 unidades y se seleccionan 7, el pedido contiene 7; las 3 restantes no generan pedido y permanecen en la solicitud, las cotizaciones y el historial. No se permite una selección vacía ni exceder lo solicitado u ofrecido. El evento <code>closed</code> deja un resumen <code>seleccionado/solicitado</code> por producto. El cierre crea un <code>PurchaseOrder</code> por proveedor, con <code>charges</code> separados del subtotal; no agrega envío ni impuestos de compra.</p>
+  <p><strong>Códigos:</strong> 400 por IDs, formato, cantidades o descuento inválido; 404 por solicitud, borrador, cotización o producto inexistente; 409 por solicitud o borrador cerrado, selección vacía, producto ajeno a la solicitud, exceso de cantidad, precio pendiente, oferta histórica o conflicto de concurrencia.</p>
 
   <h3>10.3 Feature nueva: historial de costos y precios sugeridos</h3>
-  <p><strong>Problema y alcance.</strong> El comprador necesita conocer tanto el costo cotizado como el precio de venta sugerido en ese momento. Al registrar una cotización, el backend calcula y guarda por partida el precio sugerido, la fecha de cálculo y las reglas vigentes, además del costo unitario.</p>
-  <p><strong>Reglas.</strong> El historial devuelve el costo, precio sugerido, cantidad, fecha, cotización, proveedor y solicitud, ordenados por fecha descendente. Si cambian las reglas después, la sugerencia anterior permanece intacta. La fecha corresponde al registro en PROVEr; no necesariamente a la fecha en que el proveedor emitió su oferta. Las cotizaciones anteriores a esta función muestran <code>suggestedPrice: null</code> porque no se puede reconstruir con certeza el precio sugerido original. Las consultas independientes del cálculo actual no crean un registro histórico.</p>
+  <p><strong>Problema y alcance.</strong> El comprador necesita conocer tanto el costo cotizado como el precio de venta sugerido en ese momento. Al registrar una cotización, el backend calcula y guarda por partida el precio sugerido, la fecha de cálculo y las reglas vigentes, además del costo unitario. La importación confirmada conserva además la fecha real de carga del archivo (<code>priceUploadedAt</code>) y su fuente.</p>
+  <p><strong>Reglas.</strong> El historial devuelve el costo, precio sugerido, cantidad, fecha, cotización, proveedor, solicitud, cargos y nota, ordenados por fecha de carga descendente. Si cambian las reglas después, la sugerencia anterior permanece intacta. La fecha corresponde al registro en PROVEr; no necesariamente a la fecha en que el proveedor emitió su oferta. Las cotizaciones anteriores a esta función muestran <code>suggestedPrice: null</code> porque no se puede reconstruir con certeza el precio sugerido original. Las consultas independientes del cálculo actual no crean un registro histórico.</p>
   <p>Los impuestos guardados son los de venta configurados para el cálculo sugerido; no se infieren impuestos de compra. Los cargos adicionales y el total corresponden a toda la cotización y no se suman al costo unitario. Los nombres de proveedor y solicitud reflejan sus datos actuales, mientras que el costo y la sugerencia son históricos. Si no hay cotizaciones, el historial es una lista vacía.</p>
   <div class="diagram">Comprador / cliente HTTP → POST /api/quote-requests/:id/quotes
-→ valida proveedor, partidas y costos → lee Product y Department
-→ pricing.calculatePrice(cost, reglas vigentes) por partida
-→ guarda Quote con costo, suggestedPrice, reglas, impuestos y fecha
-→ 201 cotización completa | 400 datos inválidos | 404 referencia inexistente
-  | 409 solicitud cerrada o producto sin regla válida</div>
+  → valida proveedor, partidas y costos → lee Product y Department
+  → pricing.calculatePrice(cost, reglas vigentes) por partida
+  → guarda Quote con costo, suggestedPrice, reglas, impuestos y fecha
+  → 201 cotización completa | 400 datos inválidos | 404 referencia inexistente
+    | 409 solicitud cerrada o producto sin regla válida</div>
   <div class="diagram">Comprador / cliente HTTP
-→ GET /api/products/:id/quote-history
-→ Express / router priceHistory: valida ID
-→ Product / MongoDB: comprueba que el producto exista
-→ Quote / MongoDB: busca partidas y consulta proveedor y solicitud
-→ lógica: conserva partidas, costos y sugerencias guardadas; ordena por fecha
-→ 200 { product, history, note } | 400 ID inválido | 404 producto inexistente
-  | 500 error interno</div>
+  → GET /api/products/:id/quote-history
+  → router priceHistory: valida ID
+  → Product / MongoDB: comprueba que el producto exista
+  → Quote / MongoDB: busca partidas y consulta proveedor y solicitud
+  → conserva partidas, costos y sugerencias guardadas; ordena por fecha de carga
+  → 200 { product, history, note } | 400 ID inválido | 404 producto inexistente
+    | 500 error interno</div>
 
   <h3>10.4 Endpoints nuevos y comportamiento modificado</h3>
-  <table><thead><tr><th>Método y ruta</th><th>Entrada y resultado</th><th>HTTP relevante</th></tr></thead><tbody>
-    <tr><td><code>POST /api/quote-requests/:id/selection</code></td><td><code>{ quoteId }</code>; devuelve la solicitud cerrada y la oferta elegida.</td><td>200, 400, 404, 409, 500.</td></tr>
-    <tr><td><code>POST /api/quote-requests/:id/reopen</code></td><td>Sin cuerpo; reabre y registra la acción en el historial.</td><td>200, 400, 404, 409, 500.</td></tr>
-    <tr><td><code>POST /api/quote-requests/:id/quotes</code></td><td>Registra la oferta y guarda el precio sugerido y reglas vigentes por partida.</td><td>201, 400, 404, 409, 500.</td></tr>
-    <tr><td><code>GET /api/products/:id/quote-history</code></td><td>Sin cuerpo; devuelve producto, costos y sugerencias históricas.</td><td>200, 400, 404, 500.</td></tr>
-    <tr><td><code>GET /api/quote-requests/:id/comparison</code></td><td><code>lowestPriceQuoteIds</code> incluye todos los mínimos, sin seleccionar un ganador.</td><td>200, 400, 404, 500.</td></tr>
-    <tr><td><code>GET /api/quote-requests/:id</code></td><td>Consulta el estado y <code>selectedQuoteId</code> guardados.</td><td>200, 400, 404, 500.</td></tr>
-  </tbody></table>
+  <table>
+    <thead><tr><th>Método y ruta</th><th>Entrada y resultado</th><th>HTTP relevante</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /api/quote-requests/:id/offers</code></td><td>Oferta parcial con lote, condiciones y nota; valida pertenencia y cantidades.</td><td>201, 400, 404, 409, 500.</td></tr>
+      <tr><td><code>GET /api/quote-requests/:id/offers?productId=&amp;quantity=</code></td><td>Ofertas vigentes e históricas por producto, con costo anunciado, cantidad ofrecida y fecha de carga.</td><td>200, 400, 404, 500.</td></tr>
+      <tr><td><code>PUT /api/quote-requests/:id/draft</code></td><td><code>{ selections }</code>; guarda la selección manual sin cerrar.</td><td>200, 400, 404, 409, 500.</td></tr>
+      <tr><td><code>GET /api/quote-requests/:id/draft</code></td><td>Vista del borrador: precios, bloqueos, notificaciones y pedidos agrupados.</td><td>200, 400, 404, 409, 500.</td></tr>
+      <tr><td><code>POST /api/quote-requests/:id/draft/confirm</code></td><td>Confirma avisos; actualiza precio solo para el mismo proveedor y producto.</td><td>200, 400, 404, 409, 500.</td></tr>
+      <tr><td><code>POST /api/quote-requests/:id/draft/close</code></td><td>Cierre explícito con compra parcial; genera pedidos por proveedor.</td><td>200, 400, 404, 409, 500.</td></tr>
+      <tr><td><code>POST /api/quote-requests/:id/draft/reopen</code></td><td>Reabre con historial y marca los pedidos vigentes como <code>superseded</code>.</td><td>200, 400, 404, 409, 500.</td></tr>
+      <tr><td><code>GET /api/quote-requests/:id/orders</code></td><td>Pedidos preparados y reemplazados.</td><td>200, 400, 404, 500.</td></tr>
+      <tr><td><code>GET /api/products/:id/quote-history</code></td><td>Historial de costos, precios sugeridos, fuente y fecha de carga.</td><td>200, 400, 404, 500.</td></tr>
+      <tr><td><code>POST /api/quotes/:id/attachment</code></td><td>Adjunto con validación por contenido y reemplazo compare-and-set.</td><td>200, 400, 404, 409, 500.</td></tr>
+      <tr><td><code>GET /api/quotes/:id/attachment</code></td><td>Descarga del adjunto o de la evidencia de importación asociada.</td><td>200, 400, 404, 500.</td></tr>
+      <tr><td><code>GET /api/imports/capabilities</code></td><td>Formatos, límites, retención de evidencia y disponibilidad de OCR.</td><td>200.</td></tr>
+      <tr><td><code>POST /api/imports/ocr-check</code></td><td>Autoprueba real del OCR local.</td><td>200, 500; 503 si el OCR no está disponible.</td></tr>
+      <tr><td><code>POST /api/imports/inspect</code></td><td>Inspecciona el archivo, conserva el original y devuelve un <code>draft</code> editable; no escribe ofertas.</td><td>200, 400, 500.</td></tr>
+      <tr><td><code>POST /api/imports/confirm</code></td><td>Confirma filas y persiste ofertas y evidencia en una transacción.</td><td>200, 400, 404, 409, 500.</td></tr>
+      <tr><td><code>POST /api/quote-requests/:id/selection</code></td><td>Contrato anterior de selección única; rechaza el cierre si existe un borrador.</td><td>200, 400, 404, 409, 500.</td></tr>
+      <tr><td><code>POST /api/quote-requests/:id/reopen</code></td><td>Contrato anterior de reapertura; rechaza si existe un borrador.</td><td>200, 400, 404, 409, 500.</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Precedencia de errores:</strong> 400 para IDs, formato, cuerpo, cantidades o descuentos inválidos; 404 para una referencia con formato válido que no existe; 409 para conflictos de estado, pertenencia, cantidades, precios pendientes, revisión usada o concurrencia; 500 para fallos internos con el mensaje sanitizado. <code>requestGuard</code> puede responder 403 por <code>Host</code> u <code>Origin</code> no permitidos antes de llegar al router. <strong>No existe</strong> una página HTML de revisión en la API actual: <code>GET /api/imports/review</code> no está montada y el alcance es backend JSON.</p>
 
-  <h3>10.5 Evidencia funcional nueva</h3>
+  <h3>10.5 Evidencia histórica del avance inicial (16/11/2026)</h3>
+  <div class="notice"><strong>Rótulo histórico:</strong> las capturas, los extractos y el <code>requests.json</code> de esta sección se generaron el 16 de noviembre de 2026 con el contrato anterior de selección y cierre. Se conservan completos para trazabilidad, pero <strong>no demuestran</strong> la compra parcial, las promociones por lote, la vigencia de ofertas, la importación con evidencia ni <code>requestGuard</code>. Esa evidencia nueva está en la sección 15.</div>
   <p>Se ejecutó el backend mediante Supertest, un cliente HTTP automatizado, conectado a MongoDB local en Docker, con datos ficticios y una base independiente. Se registraron 19 intercambios HTTP; el JSON completo acompaña este documento en <code>evidencia/requests.json</code>. Las capturas muestran un visor local generado a partir de ese registro real; no son capturas de Postman. El flujo puede reproducirse con <code>node examples/capture-e2.cjs docs/entregable_2/evidencia/requests.json</code>, después de compilar. Las fechas del JSON están en UTC.</p>
   <p>El escenario creó dos proveedores y una solicitud con dos ofertas de $1,000. La primera guardó $130 de precio sugerido para un costo unitario de $100; tras cambiar la regla, la segunda guardó $150, sin alterar la primera. La comparación devolvió ambos IDs; se eligió la oferta B, se reabrió la solicitud y después se eligió la oferta A. El historial conservó los tres eventos. Una selección con una cotización de otra solicitud produjo HTTP 409.</p>
   <h3>Consultar historial de costos</h3>
@@ -876,13 +966,357 @@ HTTP 200
   <figure class="e2"><img src="evidencia/04_persistencia.png" alt="Consulta posterior de la solicitud y de la selección guardada."><figcaption>Consulta posterior de la solicitud y de la selección guardada.</figcaption></figure>
 
   <h3>10.6 Pruebas, problemas y decisiones</h3>
-  <p>La compilación TypeScript pasó y se ejecutaron 28 pruebas automatizadas sin fallos ni omisiones, con MongoDB disponible. Cubren precios, redondeo, empate, cuerpos y partidas inválidas, validación de IDs, solicitudes inexistentes, historial vacío, conservación de sugerencias después de cambiar reglas, selección, pertenencia, cierre, dos selecciones simultáneas y reapertura. El flujo registrado también comprobó una oferta rechazada después del cierre y verificó el documento persistido en MongoDB.</p>
-  <p>En Windows el comando anterior de pruebas dependía de que el shell expandiera <code>tests/*.test.ts</code>; se sustituyó por un lanzador Node que enumera los archivos, sin añadir dependencias. Durante la revisión se identificó un límite de concurrencia: la selección es atómica frente a otra selección, pero el alta de una oferta y el cierre de la solicitud son operaciones separadas. Si ocurren simultáneamente podría registrarse una oferta durante el cierre. Se requiere resolver y probar ese caso antes de un uso concurrente real.</p>
-  <p>Las dudas y decisiones se registran en <code>docs/DECISIONES_ENTREGABLE_2.md</code>: el estudiante eligió permitir reaperturas y guardar la sugerencia al cotizar; quedan para revisión la estimación y los filtros de productos. Estos últimos permanecen pendientes hasta definir el frontend, por decisión del estudiante.</p>
+  <p>El documento base registró la compilación TypeScript y <strong>28 pruebas automatizadas sin fallos ni omisiones</strong> para la versión del 16 de noviembre de 2026. Esa cifra es histórica: no se reutiliza como resultado final y no cubre las correcciones posteriores. La verificación final de esta entrega corresponde a la suite de <strong>183 pruebas aprobadas sin fallos ni omisiones</strong> ejecutada sobre el commit integrado, descrita en la sección 16.</p>
+  <p>La carrera entre el alta de una oferta y el cierre se atiende con una transacción de MongoDB y una escritura condicional sobre <code>QuoteRequest</code> (<code>status: open</code> e incremento de <code>offersRevision</code>). El alta y el cierre escriben el mismo documento: si el cierre gana, el alta no encuentra la solicitud abierta, aborta con 409 y no inserta la cotización; si el alta gana, la oferta queda confirmada antes de que el cierre continúe. La ruta anterior <code>/selection</code> compite con <code>saveDraft</code> mediante <code>purchaseMode</code> y <code>offersRevision</code>. Estas garantías requieren replica set o <code>mongos</code>.</p>
+  <p>Se corrigieron además: la separación entre oferta vigente e histórica con confirmación efectiva del mismo proveedor; la comparación de ofertas parciales sin comparar subtotales de cantidades distintas; el límite de promociones con <code>maxRepetitions</code> finito o <code>null</code> ilimitado; la validación de adjuntos por bytes reales; y la importación con revisión humana y evidencia del original. Los límites que permanecen se detallan en las secciones 14 y 15.</p>
+  <p>Las dudas y decisiones se registran en <code>docs/DECISIONES_ENTREGABLE_2.md</code>: el estudiante eligió permitir reaperturas y guardar la sugerencia al cotizar; quedan para revisión la estimación y los filtros de productos. Estos últimos permanecen pendientes hasta definir la interfaz, por decisión del estudiante. La evidencia nueva y sus rutas portables se preparan en la sección 15.</p>
 
-  <h2>11. Conclusión parcial y trabajo pendiente</h2>
-  <p>El backend demuestra un avance funcional desde la base del Entregable 1: el comprador consulta el historial, compara ofertas y registra su elección manual para cerrar la solicitud. Las funcionalidades nuevas persisten información y cuentan con evidencia de éxito y de error.</p>
-  <p>Faltan autenticación y permisos, separación entre empresas, integración externa, archivos en la nube, notificaciones, ampliación de pruebas, resolución de la carrera entre captura y cierre, CI/CD y despliegue. La versión actual es solo una demostración local.</p>
+  <h2>11. Correcciones atendidas y trazabilidad</h2>
+  <p><strong>Advertencia de trazabilidad.</strong> En las copias revisadas no se localizó un documento firmado o exportado del docente con la retroalimentación textual. Las observaciones se reconstruyen a partir de las notas de revisión conservadas en <code>.prover_correcciones_instrucciones</code> y de los hallazgos documentados en <code>docs/CORRECCIONES_BACKEND_OFERTAS.md</code>. Antes de publicar, el estudiante debe confirmar la redacción exacta y no atribuir citas literales que no existan. La tabla registra el estado real: las correcciones de auditoría <strong>ya están implementadas</strong> en el código integrado del commit <code>9bd1045</code> y la suite final de 183 pruebas las ejercita sin fallos ni omisiones.</p>
+  <table class="small-table">
+    <thead><tr><th>#</th><th>Punto registrado</th><th>Respuesta técnica comprobada en el código actual</th><th>Estado</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Coordinar de forma consistente el alta de una oferta con el cierre; una comprobación doble no basta.</td><td>El alta corre en una transacción que primero actualiza condicionalmente <code>QuoteRequest</code> (<code>status: open</code>, incremento de <code>offersRevision</code>) y luego inserta la <code>Quote</code>. El cierre y la reapertura escriben el mismo documento con actualización condicional. Gana quien escribe primero; el perdedor recibe 409 y no deja escrituras.</td><td>Implementado y verificado en la suite final.</td></tr>
+      <tr><td>2</td><td>Mantener la reapertura y el historial de decisiones.</td><td><code>decisionHistory</code> conserva selecciones y reaperturas del contrato anterior; el flujo de borrador conserva <code>draft-created</code>, <code>selection-updated</code>, <code>price-confirmed</code>, <code>orders-prepared</code>, <code>closed</code> y <code>reopened</code>. Reabrir no borra pedidos: los marca <code>superseded</code>.</td><td>Atendido en el código.</td></tr>
+      <tr><td>3</td><td>Separar proveedores, productos, solicitudes, cotizaciones y adjuntos en módulos routes/controllers/services, sin capas innecesarias.</td><td><code>app.ts</code> solo monta routers. Existen <code>supplier*</code>, <code>department*</code>, <code>product*</code>, <code>quoteRequest*</code>, <code>purchaseFlow*</code>, <code>attachments/</code> e <code>imports/</code>.</td><td>Atendido en el código.</td></tr>
+      <tr><td>4</td><td>Validar entradas con precedencia 400/404/409 y no permitir regresiones.</td><td>400 para IDs, formato, cuerpo, cantidades o descuento inválidos; 404 para referencias válidas inexistentes; 409 para conflictos de estado, pertenencia, excesos, precios pendientes o concurrencia. Los mensajes de error 500 se sanitizan.</td><td>Implementado y verificado en la suite final.</td></tr>
+      <tr><td>5</td><td>No implementar autenticación real ni exponer el servicio abierto; documentar el límite.</td><td>La API escucha en <code>127.0.0.1</code> por defecto; <code>HOST</code> puede sobrescribirse con advertencia. <code>requestGuard</code> valida <code>Host</code>, <code>Origin</code> y <code>Sec-Fetch-Site</code>, pero <strong>no es autenticación</strong>. Docker publica MongoDB solo en loopback.</td><td>Atendido como mitigación, no como identidad.</td></tr>
+      <tr><td>6</td><td>Permitir cerrar con compra parcial, sin exigir cubrir todas las partidas ni cantidades, e impedir excesos.</td><td><code>POST /draft/close</code> exige al menos una selección, que ninguna cantidad exceda lo solicitado u ofrecido y que no haya precios pendientes; genera pedidos solo con lo seleccionado y conserva lo cotizado.</td><td>Atendido en el código.</td></tr>
+      <tr><td>7</td><td>El límite de repeticiones de una promoción depende del proveedor y puede no existir; no inventar un máximo.</td><td><code>maxRepetitions</code> es entero ≥ 1 o <code>null</code> explícito para ilimitado. Se rechazan campo ausente, <code>"null"</code>, <code>"Infinity"</code>, decimales, valores ≤ 0 y números no finitos. Los snapshots conservan el valor aplicado.</td><td>Atendido en el código.</td></tr>
+      <tr><td>8</td><td>No decidir con precios históricos; separar la última oferta vigente por proveedor/producto y confirmar de forma efectiva el cambio.</td><td>La vigencia usa <code>priceUploadedAt</code> de importación o <code>createdAt</code> de captura manual. <code>GET /offers</code>, <code>GET /draft</code> y <code>/comparison</code> separan vigentes e históricas. <code>POST /draft/confirm</code> actualiza solo si la oferta nueva es del mismo proveedor y producto; nunca cambia de proveedor automáticamente.</td><td>Atendido en el código.</td></tr>
+      <tr><td>9</td><td>Evitar que la ruta antigua <code>/selection</code> cierre en paralelo con el borrador y deje estados imposibles.</td><td>Mientras exista un borrador, <code>/selection</code> y <code>/reopen</code> responden 409. La selección anterior compite con <code>saveDraft</code> mediante condiciones sobre <code>purchaseMode</code> y <code>offersRevision</code>. <code>/selection</code> rechaza ofertas incompletas u obsoletas.</td><td>Atendido en el código.</td></tr>
+      <tr><td>10</td><td>Comparar ofertas parciales sin comparar subtotales de cantidades distintas ni ocultar empates.</td><td><code>lowestPriceByProduct</code> solo compite entre ofertas vigentes que cubren la cantidad solicitada e incluye todos los empates. <code>currentOffersByUnitCost</code> ordena todas las vigentes, incluidas parciales, por costo unitario anunciado, con proveedor, cantidad, lotes y empates; no elige proveedor. <code>lowestPriceQuoteIds</code> solo declara un total menor si todas las ofertas vigentes cubren el mismo conjunto y cantidades; con parciales, <code>comparable</code> es <code>false</code>.</td><td>Atendido en el código.</td></tr>
+      <tr><td>11</td><td>Validar el contenido real de los adjuntos, no solo el MIME; limpiar sin perder el archivo ganador.</td><td>Validación por bytes reales para PDF, CSV, XLSX, JPG y PNG; límite de 5 MB y un archivo; ID validado antes de escribir; reemplazo compare-and-set; el perdedor borra su archivo y responde 409. La respuesta incluye <code>previousCleanup</code>: <code>none</code>, <code>removed</code>, <code>kept-shared</code>, <code>kept-evidence</code> o <code>cleanup-failed</code>.</td><td>Atendido en el código.</td></tr>
+      <tr><td>12</td><td>Importar CSV/XLSX/PDF de texto, PDF escaneado e imágenes con OCR real, revisión editable y confirmación humana; no modificar el catálogo automáticamente.</td><td><code>POST /api/imports/inspect</code> extrae localmente y devuelve un <code>draft</code> JSON; <code>POST /api/imports/confirm</code> valida y persiste ofertas reales en una transacción. Productos nuevos solo con <code>create: true</code>; producto existente fuera de la solicitud solo con <code>associateToRequest: true</code>; <code>requestedQuantity</code> es obligatoria y única.</td><td>Implementado y verificado con OCR real; la calidad del archivo sigue condicionando la extracción.</td></tr>
+      <tr><td>13</td><td>Conservar el archivo original importado como evidencia, con reemplazo y limpieza seguros.</td><td><code>inspect</code> escribe el archivo con nombre aleatorio, modo <code>0600</code>, SHA-256 y registro <code>ImportEvidence</code>; la confirmación lo asocia según <code>auto</code>, <code>single-supplier</code>, <code>shared</code> o <code>none</code>; la limpieza usa compare-and-set, conserva la evidencia mientras exista una oferta en <code>quoteIds</code> y barre huérfanos.</td><td>Atendido en el código.</td></tr>
+      <tr><td>14</td><td>Revisar la evidencia y el reporte contra las pruebas reales y dejar referencia exacta al commit evaluable.</td><td>La evidencia HTTP se recapturó sobre <code>9bd1045</code> en un directorio nuevo: 35 intercambios completos (petición, encabezados, respuesta y cuerpos) y 43 páginas legibles. La suite completa se ejecutó sobre el mismo commit. El reporte separa la evidencia histórica del 16 de noviembre de la evidencia final y cita el hash completo del commit evaluable.</td><td>Implementado y verificado; publicación pendiente.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>12. Flujos de backend</h2>
+  <p>Los flujos siguientes describen el código actual y el cliente HTTP/JSON; no suponen una interfaz web ni identidad de usuario. Los diagramas resumen el camino de la petición, las escrituras y los códigos de error. La sección 10.2 detalla el borrador y la compra parcial; aquí se amplían la coordinación con el cierre, la vigencia, los adjuntos, la importación, la evidencia y la política de solicitudes web.</p>
+
+  <h3>12.1 Alta de oferta y coordinación con el cierre</h3>
+  <p><strong>Petición:</strong> <code>POST /api/quote-requests/:id/offers</code> (flujo nuevo) o <code>POST /api/quote-requests/:id/quotes</code> (contrato anterior). Cuerpo típico: <code>supplierId</code>, <code>items[]</code> con <code>productId</code>, <code>quantity</code>, <code>unitCost</code> o <code>discount</code>, <code>extraCharges</code>, <code>deliveryDays</code>, <code>paymentTerms</code>, <code>sourceChannel</code>.</p>
+  <p><strong>Validaciones:</strong> IDs y cuerpo con formato válido → 400; solicitud existente y abierta → 404/409; proveedor existente → 404; partidas pertenecientes a la solicitud, cantidades positivas y sin exceder lo solicitado → 400/409; descuento por lote válido, <code>unitCost</code> coherente con <code>normalPrice</code> y nota de máximo 500 caracteres → 400; producto con regla de precios resoluble → 409. La captura manual no acepta una fecha de carga enviada por el cliente; la importación usa la fecha registrada por el servidor.</p>
+  <div class="diagram">Comprador / cliente HTTP
+  → POST /api/quote-requests/:id/offers
+  → router purchaseFlow → controller → service
+  → validar cuerpo, IDs, proveedor, partidas, cantidades y descuento
+  → abrir transacción (readConcern snapshot / writeConcern majority)
+  → UPDATE QuoteRequest { _id, status: "open" } + $inc offersRevision
+       ├─ no coincide y existe    → 409 solicitud cerrada
+       ├─ no coincide y no existe → 404 solicitud no encontrada
+       └─ coincide → calcular precio → INSERT Quote
+  → commit
+  → 201 cotización | 400 | 404 | 409 | 500</div>
+  <p><strong>Por qué resuelve la carrera:</strong> el alta y el cierre no se coordinan con una comprobación previa fuera de la transacción; ambos escriben el mismo documento <code>QuoteRequest</code>. Si el cierre gana, el alta no encuentra <code>status: "open"</code>, aborta y no inserta nada. Si el alta gana, la cotización queda confirmada antes de que el cierre continúe y el cierre la conserva. <code>offersRevision</code> es interno (<code>select: false</code>) y no se expone en la API; los conflictos transitorios se reintentan dentro de <code>withTransaction</code>.</p>
+
+  <h3>12.2 Vigencia, precios históricos y confirmación efectiva</h3>
+  <p><strong>Regla de vigencia:</strong> la fecha de carga es <code>priceUploadedAt</code> para ofertas importadas y <code>createdAt</code> para captura manual. La oferta vigente de cada proveedor/producto es la de fecha de carga más reciente, no la de confirmación más reciente. Una carga anterior confirmada después queda en <code>historicalOffers</code> con <code>supersededByQuoteId</code>; no se borra.</p>
+  <p><strong>Comparación:</strong> <code>lowestPriceByProduct</code> solo compite entre ofertas vigentes que cubren la cantidad solicitada e incluye todos los empates. <code>currentOffersByUnitCost</code> lista todas las ofertas vigentes, incluidas las parciales, ordenadas por costo unitario anunciado, con proveedor, cantidad ofrecida, condiciones por lote, <code>rank</code>, <code>tied</code>, <code>lowestAnnouncedUnitCost</code> y empates. No compara subtotales de cantidades distintas, no aplica promociones sin una cantidad elegida y no elige proveedor. <code>lowestPriceQuoteIds</code> solo declara un total menor cuando todas las ofertas vigentes cubren el mismo conjunto y cantidades; si hay parciales, <code>lowestPriceComparison.comparable</code> es <code>false</code> y la lista queda vacía.</p>
+  <p><strong>Confirmación:</strong> si una oferta nueva del mismo proveedor/producto reemplaza la seleccionada o cambia el precio efectivo, el borrador recibe una notificación. Confirmar actualiza la selección a la oferta vigente y recalcula; una oferta de otro proveedor solo se informa. Una notificación reemplazada o que ya no cubre la cantidad responde 409 si se confirma de forma dirigida; al confirmar todas, se marca <code>stale</code>, se informa en <code>conflicts</code> y se conserva la selección, pero el cierre queda bloqueado hasta ajustar cantidad o elegir la oferta vigente.</p>
+  <div class="diagram">GET /api/quote-requests/:id/offers?productId=&amp;quantity=
+  → cotizaciones de la solicitud → índice de vigencia por proveedor/producto
+  → { currentOffers, historicalOffers, supersededByQuoteId }
+
+POST /api/quote-requests/:id/draft/confirm
+  → leer borrador y notificaciones pendientes
+  → misma oferta vigente del mismo proveedor/producto
+       → recalcular precio, descuento y subtotal dentro de la transacción
+       → registrar selection-updated
+  → otro proveedor → solo informar; nunca cambiar de proveedor
+  → 200 | 400 | 404 | 409 | 500</div>
+  <p><strong>Códigos:</strong> 200 con la vista o la confirmación; 400 por IDs o formato; 404 por solicitud, producto o notificación inexistente; 409 por estado, oferta histórica, cantidad no disponible, notificación obsoleta o concurrencia.</p>
+
+  <h3>12.3 Adjuntos de cotización</h3>
+  <p><strong>Peticiones:</strong> <code>POST /api/quotes/:id/attachment</code> con <code>multipart/form-data</code> (campo <code>file</code>) y <code>GET /api/quotes/:id/attachment</code>. Formatos admitidos: PDF, CSV, XLSX, JPG y PNG; límite de 5 MB y un archivo por petición.</p>
+  <p><strong>Flujo de alta:</strong></p>
+  <ol>
+    <li>Se valida el <code>id</code> de la cotización <strong>antes</strong> de escribir el archivo.</li>
+    <li>Se validan MIME, extensión y contenido real: PDF con pdf.js; CSV con el parser local; XLSX con ExcelJS; JPG/PNG con inspección estructural.</li>
+    <li>Se escribe con nombre aleatorio; no se usa el nombre del usuario para construir la ruta.</li>
+    <li>Se actualiza <code>Quote.attachment</code> con compare-and-set sobre el valor leído. Si otro reemplazo ganó, el perdedor borra compensatoriamente su archivo nuevo y responde 409 sin tocar al ganador.</li>
+    <li>El archivo anterior solo se borra después de un reemplazo persistido y si ninguna otra cotización lo referencia. Si es evidencia de importación, se conserva mientras exista una oferta en su historial <code>quoteIds</code> y la respuesta informa <code>kept-evidence</code>. La respuesta incluye <code>previousCleanup</code>: <code>none</code>, <code>removed</code>, <code>kept-shared</code>, <code>kept-evidence</code> o <code>cleanup-failed</code>.</li>
+  </ol>
+  <div class="diagram">Comprador / cliente HTTP
+  → POST /api/quotes/:id/attachment (multipart, 5 MB)
+  → validar ID de cotización antes de escribir
+  → validar MIME + extensión + bytes reales
+  → escribir archivo temporal con nombre aleatorio
+  → compare-and-set en Quote.attachment
+       ├─ pierde → borrar archivo nuevo → 409
+       └─ gana  → borrar anterior si ya no está referenciado
+  → 200 { attachment, type, previousCleanup } | 400 | 404 | 409 | 500</div>
+  <p><strong>Códigos:</strong> 200 con <code>{ quoteId, attachment, type, previousCleanup }</code>; 400 por archivo ausente, tipo no permitido, contenido inválido o límite excedido; 404 por cotización inexistente o adjunto ausente; 409 por conflicto de reemplazo; 500 por fallo de escritura.</p>
+  <p><strong>Límite real:</strong> el sistema de archivos y MongoDB no comparten transacción. La ventana se cubre con limpieza compensatoria y un barrido de huérfanos; no es una garantía distribuida.</p>
+
+  <h3>12.4 Importación asistida y confirmación humana</h3>
+  <p><strong>Inspección:</strong> <code>POST /api/imports/inspect</code> recibe <code>multipart/form-data</code> con <code>file</code> (CSV, XLSX, PDF, JPG o PNG; 5 MB). Antes de procesar, el servidor captura <code>uploadedAt</code> con su propio reloj, genera un token aleatorio de 32 bytes y guarda solo <code>sha256(token)</code> en <code>ImportRevision</code>. Extrae localmente, guarda <code>extraction</code> y <code>draft</code> en la revisión y responde con <code>revisionId</code>, <code>uploadedAt</code>, <code>extraction</code>, <code>draft</code>, <code>persisted: false</code> y <code>offersPersisted: false</code>. <strong>Inspeccionar no crea ofertas, productos ni modifica la solicitud.</strong></p>
+  <p><strong>Confirmación:</strong> <code>POST /api/imports/confirm</code> recibe <code>revisionId</code>, <code>requestId</code>, <code>confirmedByHuman: true</code>, <code>rows[]</code> y, opcionalmente, <code>evidence</code>. Cada producto incluido requiere <code>requestedQuantity</code> explícita, positiva y única; las cantidades ofrecidas por distintos proveedores no se suman. Un producto nuevo solo se crea con <code>create: true</code>; un producto existente fuera de la solicitud solo se asocia con <code>associateToRequest: true</code>. La confirmación recupera la fecha almacenada, valida todo y guarda ofertas reales en una transacción. No cierra la solicitud ni modifica un borrador.</p>
+  <p><strong>Formatos y límites:</strong> CSV con delimitadores coma, punto y coma o tabulador; XLSX primera hoja; PDF con capa de texto; PDF escaneado e imágenes JPG/PNG con OCR local (español/inglés). PDF de texto hasta 50 páginas; OCR de PDF hasta 3 páginas; hasta 2,000 filas de texto. La revisión humana es obligatoria; no se inventan precios, proveedores ni departamentos.</p>
+  <div class="diagram">Comprador / cliente HTTP
+  → POST /api/imports/inspect (archivo)
+       → capturar fecha del servidor antes de procesar
+       → token aleatorio; guardar solo sha256(token)
+       → extraer CSV/XLSX/PDF/OCR localmente
+       → guardar extraction + draft en ImportRevision
+       → conservar el archivo original como evidencia
+       → 200 { revisionId, uploadedAt, draft } (sin ofertas ni catálogo)
+  → revisión humana del JSON (fuera del backend)
+  → POST /api/imports/confirm
+       → validar token, solicitud abierta, filas, cantidades y decisiones explícitas
+       → transacción: productos explícitos + partidas + Quote[] + vínculo de evidencia
+       → 200 ofertas | 400 | 404 | 409 | 500 con rollback</div>
+  <p><strong>Códigos:</strong> 200 con ofertas creadas y resumen; 400 por cuerpo, token, fecha del navegador, IDs, filas, <code>requestedQuantity</code>, producto nuevo incompleto, asociación faltante, nota inválida, condiciones inconsistentes o duplicados; 404 por revisión, solicitud, proveedor, producto o departamento inexistente; 409 por revisión usada, en proceso o expirada, solicitud cerrada, cantidad que no coincide, exceso, producto sin regla, duplicado de catálogo, oferta duplicada o conflicto transaccional.</p>
+  <p><strong>Concurrencia de catálogo:</strong> un candado <code>CatalogCreationLock</code> con <code>_id</code> SHA-256 de nombre, unidad y departamento evita duplicar productos en confirmaciones simultáneas. Un competidor recibe 409 y debe reintentar seleccionando el producto existente. Los candados no tienen TTL y se acumulan; es un límite operativo conocido.</p>
+
+  <h3>12.5 Evidencia del archivo original</h3>
+  <ol>
+    <li><code>POST /api/imports/inspect</code> escribe el archivo recibido en el directorio de adjuntos (<code>PROVER_UPLOAD_DIR</code> o <code>&lt;cwd&gt;/uploads</code>) con nombre <code>import-&lt;uuid&gt;.&lt;ext&gt;</code> y modo <code>0600</code>.</li>
+    <li>Calcula SHA-256 sobre los bytes reales y crea <code>ImportEvidence</code> con <code>fileName</code>, <code>originalName</code> (solo <code>basename</code>), MIME, tipo, tamaño, hash, <code>revisionId</code>, estado y, cuando se asocie, <code>scope</code>, <code>supplierIds</code> y <code>quoteIds</code>.</li>
+    <li>La confirmación asocia la evidencia a las ofertas confirmadas. Modos: <code>auto</code> (solo si todas las ofertas incluidas son de un proveedor; con varios no asocia y advierte), <code>single-supplier</code> (exige <code>supplierId</code> incluido), <code>shared</code> (exige <code>confirmSharedDocument: true</code>) y <code>none</code> (no asocia).</li>
+    <li>La limpieza usa compare-and-set: una confirmación en curso impide borrar; si la limpieza gana, la confirmación aborta con 409. Los archivos huérfanos <code>import-*</code> se barren tras una gracia.</li>
+    <li><code>POST /api/quotes/:id/attachment</code> conserva el contrato anterior; si el adjunto anterior es una evidencia retenida, responde <code>previousCleanup: "kept-evidence"</code> y no la elimina.</li>
+  </ol>
+  <p><strong>Retención real:</strong> la evidencia asociada se conserva mientras exista alguna oferta en su historial <code>quoteIds</code>, aunque el adjunto actual se haya reemplazado; las revisiones pendientes expiran en 24 h; la evidencia no asociada se conserva 30 días desde su registro y los archivos huérfanos se eliminan tras 24 h. El TTL de MongoDB no es exacto, no hay deduplicación por hash y <code>Quote.attachment</code> admite una sola asociación por oferta. La limpieza es un comando local (<code>npm run evidence:cleanup -- --dry-run</code>) y no hay programador incluido.</p>
+  <p><strong>Códigos:</strong> 200 con resumen de evidencia; 400 por política de evidencia inválida o claves desconocidas; 404 por revisión u oferta inexistente; 409 por confirmación o limpieza concurrente, o revisión ya usada; 500 con rollback de ofertas y vínculo.</p>
+
+  <h3>12.6 Mitigación de solicitudes web ajenas contra localhost</h3>
+  <p><code>src/requestGuard.ts</code> se ejecuta antes de <code>express.json()</code> y aplica esta política:</p>
+  <ul>
+    <li><code>Host</code> debe ser <code>localhost</code>, <code>127.0.0.1</code>, <code>[::1]</code> o un host de <code>HOST</code>/<code>PROVER_ALLOWED_HOSTS</code> (lista separada por comas, sin comodines). Si no, 403.</li>
+    <li>Si llega <code>Origin</code>, su host debe estar permitido; se rechaza <code>Origin: null</code> y esquemas que no sean HTTP/HTTPS.</li>
+    <li>Si no hay <code>Origin</code> y <code>Sec-Fetch-Site: cross-site</code>, se rechaza con 403.</li>
+    <li>No se agregan cabeceras CORS.</li>
+  </ul>
+  <p><strong>Límite real:</strong> no es autenticación ni autorización. Un proceso local o una página servida desde un host permitido puede llamar a la API; fuera del navegador las cabeceras se pueden omitir o falsificar. Solo reduce ataques de sitios externos contra <code>localhost</code>.</p>
+
+  <h2>13. Reglas de negocio</h2>
+  <p>Las reglas siguientes se desprenden del código actual y de las pruebas existentes; no son una política fiscal ni una recomendación de compra. El usuario decide con la información que PROVEr organiza.</p>
+  <table class="small-table">
+    <thead><tr><th>Ámbito</th><th>Regla implementada</th></tr></thead>
+    <tbody>
+      <tr><td>Precio de venta</td><td>Recargo sobre costo <code>C × (1 + p)</code> o margen sobre venta <code>C ÷ (1 − p)</code>, con <code>0 ≤ p &lt; 1</code>. La regla del producto prevalece sobre la del departamento. Los impuestos son los de venta configurados por el usuario; no se infieren impuestos de compra ni obligaciones fiscales.</td></tr>
+      <tr><td>Descuento por lote</td><td>Cada <code>lotQuantity</code> unidades se cobran a <code>promotionalPrice</code> y el resto a <code>normalPrice</code>; ambos precios son unitarios. <code>maxRepetitions</code> entero ≥ 1 limita los lotes promocionales; <code>null</code> explícito significa ilimitado. Un campo ausente no significa ilimitado y no se define un máximo artificial.</td></tr>
+      <tr><td>Vigencia de oferta</td><td>La oferta vigente por proveedor y producto es la de fecha de carga más reciente (<code>priceUploadedAt</code> importado o <code>createdAt</code> manual), no la confirmada más recientemente. Las anteriores se conservan como históricas con <code>supersededByQuoteId</code>.</td></tr>
+      <tr><td>Comparación</td><td>El menor precio por producto solo considera ofertas vigentes que cubren la cantidad solicitada e incluye todos los empates. El ranking por costo unitario anunciado incluye parciales y no elige proveedor. No se comparan subtotales de cantidades distintas; si hay parciales, el total no se declara comparable.</td></tr>
+      <tr><td>Selección manual</td><td>El usuario puede elegir cualquier oferta válida, incluso una empatada o que no sea la más barata. Guardar el borrador no cierra ni selecciona automáticamente. No hay autoselección.</td></tr>
+      <tr><td>Compra parcial</td><td>Se puede cerrar con una parte de las partidas o cantidades; no se exige cubrir todo. No se permite una selección vacía ni exceder lo solicitado u ofrecido. Lo no seleccionado permanece en la solicitud y el historial.</td></tr>
+      <tr><td>Cierre</td><td>Exige al menos una selección, ausencia de precios recientes pendientes y que cada selección apunte a la última oferta cargada del mismo proveedor/producto. Genera un pedido por proveedor con <code>charges</code> separados; no agrega envío ni impuestos de compra.</td></tr>
+      <tr><td>Reapertura</td><td>Reabre solicitud y borrador, conserva el historial y marca los pedidos vigentes como <code>superseded</code>. No borra pedidos ni cotizaciones y no envía ni cancela pedidos a proveedores.</td></tr>
+      <tr><td>Cambio de precio</td><td>Una oferta nueva del mismo proveedor/producto genera una notificación. Confirmar actualiza la selección solo si sigue siendo la vigente; una oferta de otro proveedor solo se informa. Nunca se cambia de proveedor automáticamente.</td></tr>
+      <tr><td>Importación</td><td>Inspeccionar solo devuelve un borrador y conserva el original; no escribe ofertas ni catálogo. La confirmación humana exige <code>confirmedByHuman: true</code>, cantidades solicitadas explícitas y decisiones <code>create</code> o <code>associateToRequest</code>; se ejecuta en una transacción.</td></tr>
+      <tr><td>Evidencia</td><td>El archivo original se guarda con nombre aleatorio, modo <code>0600</code> y SHA-256. La asociación es <code>auto</code>, <code>single-supplier</code>, <code>shared</code> o <code>none</code>; con varios proveedores el modo automático no asocia. La limpieza es compensatoria, no una transacción distribuida.</td></tr>
+      <tr><td>Adjuntos</td><td>Se valida el contenido real, no solo el MIME o la extensión. Límite de 5 MB y un archivo. El reemplazo es compare-and-set; el perdedor limpia su archivo y responde 409.</td></tr>
+      <tr><td>Historial</td><td>El costo y el precio sugerido quedan congelados al registrar la oferta. Cambiar reglas después no altera el pasado. Las ofertas anteriores a la función muestran <code>suggestedPrice: null</code>.</td></tr>
+      <tr><td>Concurrencia y datos</td><td>Las transacciones requieren replica set o <code>mongos</code>. Los IDs son ObjectId. Una sola empresa lógica, sin separación por inquilino ni auditoría por persona.</td></tr>
+      <tr><td>Errores</td><td>400 para entradas inválidas; 404 para referencias válidas inexistentes; 409 para conflictos de estado, pertenencia, cantidades, precios pendientes, revisión o concurrencia; 403 para <code>Host</code>/<code>Origin</code> no permitidos; 500 con mensaje sanitizado.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>14. Roles, permisos y límites reales</h2>
+  <p>Los roles siguientes son una <strong>propuesta de negocio</strong>, no una implementación de seguridad. El backend no tiene login, sesión, tokens de usuario, permisos por rol ni aislamiento entre empresas. Cualquier cliente que alcance la API puede ejecutar todas las operaciones permitidas por la política de <code>Host</code>/<code>Origin</code>.</p>
+  <table class="small-table">
+    <thead><tr><th>Actor</th><th>Uso previsto</th><th>Qué permite hoy la API</th><th>Límite comprobable</th></tr></thead>
+    <tbody>
+      <tr><td>Dueño o encargado de compras</td><td>Configurar proveedores, productos y reglas; crear solicitudes; comparar, seleccionar, confirmar precios y cerrar o reabrir.</td><td>Todas las operaciones del backend.</td><td>No hay login ni identidad; la API no distingue a esta persona de cualquier otro cliente.</td></tr>
+      <tr><td>Trabajador autorizado</td><td>Registrar cotizaciones y adjuntos, importar archivos y preparar el borrador.</td><td>El mismo conjunto completo de operaciones que el dueño.</td><td>No existe forma de limitarlo a un subconjunto de acciones.</td></tr>
+      <tr><td>Proveedor externo</td><td>Emitir cotizaciones por su canal habitual.</td><td>No tiene cuenta ni acceso a la API.</td><td>Sus datos se capturan manualmente o se importan; no se autentica.</td></tr>
+      <tr><td>Operador de mantenimiento</td><td>Ejecutar la limpieza de evidencia y revisar archivos huérfanos.</td><td>Comando local <code>npm run evidence:cleanup</code>; no es un rol de la API.</td><td>Requiere acceso al sistema de archivos y a MongoDB; no hay auditoría por usuario.</td></tr>
+      <tr><td>Cliente HTTP anónimo</td><td>Cliente de demostración, <code>curl</code>, script o Supertest.</td><td>Todas las rutas, salvo el rechazo 403 de <code>requestGuard</code> por <code>Host</code>/<code>Origin</code>.</td><td><code>requestGuard</code> reduce solicitudes de sitios externos contra <code>localhost</code>, pero no identifica personas ni crea un perímetro de confianza.</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Conclusión para el reporte:</strong> no debe escribirse que existen “permisos por rol”, “usuarios autenticados”, “sesiones”, “tokens de usuario” o “aislamiento por empresa”. Tampoco hay Google Auth ni una API externa implementada. Cualquier afirmación en contrario sería incorrecta.</p>
+
+  <h3>14.1 Límites del backend</h3>
+  <table class="small-table">
+    <thead><tr><th>Categoría</th><th>Límite comprobable</th></tr></thead>
+    <tbody>
+      <tr><td>Identidad y autorización</td><td>Sin autenticación, roles aplicados, sesiones, tokens de usuario, permisos por empresa ni auditoría por persona.</td></tr>
+      <tr><td>Exposición de red</td><td>La API escucha en <code>127.0.0.1</code> por defecto. <code>HOST</code> puede cambiarse, pero un valor no loopback solo genera advertencia; no agrega TLS ni autenticación.</td></tr>
+      <tr><td>Solicitudes web locales</td><td><code>requestGuard</code> valida <code>Host</code>, <code>Origin</code> y <code>Sec-Fetch-Site</code>, y responde 403 a hosts u orígenes no permitidos. No es CSRF completo ni autenticación; no se agregaron cabeceras CORS.</td></tr>
+      <tr><td>MongoDB</td><td>Se requiere replica set o <code>mongos</code> para las transacciones. Un <code>mongod</code> standalone no permite el flujo. <code>docker-compose.yml</code> publica MongoDB en loopback.</td></tr>
+      <tr><td>Datos</td><td>Una sola empresa lógica; no hay separación entre inquilinos. Los IDs son <code>ObjectId</code>. No hay migraciones ni índices nuevos sobre datos existentes.</td></tr>
+      <tr><td>Archivos</td><td>Adjuntos e importaciones limitados a 5 MB y un archivo por petición. Formatos: PDF, CSV, XLSX, JPG y PNG. Se guardan en disco local (<code>uploads/</code> o <code>PROVER_UPLOAD_DIR</code>).</td></tr>
+      <tr><td>Extracción</td><td>CSV con delimitadores coma, punto y coma o tabulador; XLSX solo primera hoja; PDF de texto hasta 50 páginas; OCR de PDF escaneado hasta 3 páginas; imágenes JPG/PNG. El OCR es local, español/inglés, y puede fallar en manuscritos, sellos, tablas complejas o escaneos de baja calidad.</td></tr>
+      <tr><td>Filas de importación</td><td>Hasta 2,000 filas de texto. La revisión humana es obligatoria; el backend no adivina precios, proveedores ni departamentos.</td></tr>
+      <tr><td>Evidencia del original</td><td>Retención de 24 h para revisiones pendientes y 30 días para evidencia no asociada; el historial <code>quoteIds</code> protege la evidencia mientras exista una oferta asociada, aunque el adjunto se reemplace; TTL no exacto; sin deduplicación por hash; una sola asociación por oferta; no hay segundo endpoint de descarga si el adjunto se reemplaza manualmente.</td></tr>
+      <tr><td>Limpieza</td><td>La purga de evidencia y el barrido de huérfanos son comandos manuales o programables; no hay un programador incluido. <code>catalog_creation_locks</code> no tiene TTL y se acumula.</td></tr>
+      <tr><td>Precios</td><td>Los precios de lote se interpretan como unitarios. No se agregan impuestos de compra ni envío. <code>extraCharges</code> se conserva separado. No hay asesoría fiscal.</td></tr>
+      <tr><td>Interfaz y notificaciones</td><td>El alcance es backend JSON; no hay frontend. Las notificaciones de cambio de precio son avisos internos del borrador: no hay correo, sockets ni tiempo real.</td></tr>
+      <tr><td>Calidad y operación</td><td>Sin CI/CD, despliegue, monitoreo, cuotas, límite de tasa, respaldos ni datos de producción. Es una demostración local.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>15. Evidencia HTTP final de la integración (24/11/2026)</h2>
+  <p>La evidencia se capturó con el servidor compilado de <code>dist/</code> del commit <code>9bd1045</code>, una base temporal aislada y datos ficticios. El JSON conserva cada intercambio HTTP completo —petición, encabezados, respuesta y cuerpos— y la lectura directa de la base antes de eliminarla. Las capturas paginadas reproducen ese contenido sin recortar líneas y se presentan en páginas de evidencia de formato alto, de modo que la petición y la respuesta se lean completas; el JSON sigue siendo la fuente verificable.</p>
+  <table class="small-table">
+    <thead><tr><th>Dato</th><th>Valor registrado</th></tr></thead>
+    <tbody>
+      <tr><td>Commit capturado</td><td><code>9bd10456ecacc8737415bf51b1e56fe9a848e6d6</code> (24/11/2026 13:13 local); árbol limpio antes de capturar y <code>dist/</code> verificado contra una compilación limpia de <code>HEAD</code> (41 de 41 archivos con el mismo SHA-256).</td></tr>
+      <tr><td>Fecha de captura HTTP</td><td><code>2026-11-24T19:20:13.379Z</code> a <code>2026-11-24T19:20:25.237Z</code> (24/11/2026, 13:20 local).</td></tr>
+      <tr><td>Paginado</td><td><code>2026-11-24T19:20:43.251Z</code>; modo de solo lectura sobre el JSON, sin nueva actividad HTTP ni MongoDB.</td></tr>
+      <tr><td>Servidor y URL</td><td><code>dist/server.js</code>, <code>HOST=127.0.0.1</code>, puerto efímero <code>57599</code>; <code>http://127.0.0.1:57599</code>.</td></tr>
+      <tr><td>Base y MongoDB</td><td><code>prover_e2_evidencia_20261124_6c3b47</code>; <code>mongodb://127.0.0.1:27018/?directConnection=true</code> (réplica aislada <code>rsProverE2</code>).</td></tr>
+      <tr><td>Entorno</td><td>Node.js <code>v20.20.0</code> (<code>win32 x64</code>); Microsoft Edge + Playwright Core ya instalados. Datos ficticios, sin credenciales ni producción.</td></tr>
+      <tr><td>Intercambios registrados</td><td>35 intercambios con <code>status: "passed"</code> y 0 validaciones fallidas: 200 ×16, 201 ×13, 400 ×1, 404 ×2, 409 ×3; GET 11, POST 22, PUT 2.</td></tr>
+      <tr><td>Imágenes</td><td>43 PNG (1 índice + 42 páginas de detalle), ancho 1500 px y alto máximo 2650 px, 6,407,489 bytes. Ninguna supera el límite de 8192 px y el manifiesto declara <code>contenidoCompleto: true</code> y <code>binariosCompletos: true</code>.</td></tr>
+      <tr><td>Integridad</td><td>JSON de <code>229,631</code> bytes con SHA-256 <code>1b0108c62ae1d012bcd013f3bd1beb8cdc7f911ddefbfd4d1eb865dbbf178cb4</code>; manifiesto de páginas con SHA-256 <code>0169c5af0f180d0f08afc1f50334356ed8602d202027b57eae2ce9bd1720da0c</code>; inventario SHA-256 de los 89 archivos de evidencia.</td></tr>
+      <tr><td>Limpieza</td><td>Base eliminada (<code>dropped: true</code>, <code>remainingMatches: []</code>), directorio de adjuntos temporal eliminado y puerto liberado; no se detuvo ningún proceso de otra sesión.</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Fuente completa:</strong> <code>docs/entregable_2_integracion/evidencia_final_2026-11-24/capturas_e2_integracion_2026-11-24.json</code>; metadatos en <code>.../METADATOS_EVIDENCIA.json</code>; inventario en <code>.../INVENTARIO_SHA256.json</code>; manifiesto de páginas en <code>.../paginas/manifiesto_paginas.json</code>; script de captura en <code>examples/capture-e2-integracion.cjs</code>. Las imágenes que acompañan a este documento están en <code>evidencia_final_2026-11-24/paginas/</code>, junto al HTML y al PDF, para que el reporte se abra de forma independiente.</p>
+  <div class="evidencia-grupo">
+    <h4>Índice de intercambios</h4>
+    <p>Lista numerada de los 35 intercambios ejecutados, con método, ruta y estado HTTP. Cada intercambio se reproduce después en sus propias páginas.</p>
+    <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/00_indice_intercambios.png" alt="Índice de los 35 intercambios de la captura final."><figcaption>Índice de intercambios de la captura final del 24/11/2026 sobre el commit <code>9bd1045</code>.</figcaption></figure>
+  </div>
+  <!-- EVIDENCIA_PAGINADA_INICIO -->
+<div class="evidence-group evidencia-grupo">
+  <h4>1. Comparaci&#243;n con ofertas parciales y empate</h4>
+  <p>Ninguna oferta cubre sola las 10 unidades; se muestran todas las ofertas vigentes por costo anunciado y el empate real 30 entre Alfa y Beta. No se elige proveedor.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/01_comparacion_parciales_empate_p01.png" alt="Comparaci&#243;n con ofertas parciales y empate, p&#225;gina 1 de 5."><figcaption>Comparaci&#243;n con ofertas parciales y empate · página 1 de 5.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/01_comparacion_parciales_empate_p02.png" alt="Comparaci&#243;n con ofertas parciales y empate, p&#225;gina 2 de 5."><figcaption>Comparaci&#243;n con ofertas parciales y empate · página 2 de 5.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/01_comparacion_parciales_empate_p03.png" alt="Comparaci&#243;n con ofertas parciales y empate, p&#225;gina 3 de 5."><figcaption>Comparaci&#243;n con ofertas parciales y empate · página 3 de 5.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/01_comparacion_parciales_empate_p04.png" alt="Comparaci&#243;n con ofertas parciales y empate, p&#225;gina 4 de 5."><figcaption>Comparaci&#243;n con ofertas parciales y empate · página 4 de 5.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/01_comparacion_parciales_empate_p05.png" alt="Comparaci&#243;n con ofertas parciales y empate, p&#225;gina 5 de 5."><figcaption>Comparaci&#243;n con ofertas parciales y empate · página 5 de 5.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>2. Guardar borrador con compra dividida y parcial</h4>
+  <p>Selecci&#243;n manual: 4 unidades del producto A con Alfa, 4 con Beta (8 de 10) y 2 de 4 del producto B con Alfa. No cierra la solicitud.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/02_borrador_compra_dividida_p01.png" alt="Guardar borrador con compra dividida y parcial, p&#225;gina 1 de 5."><figcaption>Guardar borrador con compra dividida y parcial · página 1 de 5.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/02_borrador_compra_dividida_p02.png" alt="Guardar borrador con compra dividida y parcial, p&#225;gina 2 de 5."><figcaption>Guardar borrador con compra dividida y parcial · página 2 de 5.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/02_borrador_compra_dividida_p03.png" alt="Guardar borrador con compra dividida y parcial, p&#225;gina 3 de 5."><figcaption>Guardar borrador con compra dividida y parcial · página 3 de 5.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/02_borrador_compra_dividida_p04.png" alt="Guardar borrador con compra dividida y parcial, p&#225;gina 4 de 5."><figcaption>Guardar borrador con compra dividida y parcial · página 4 de 5.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/02_borrador_compra_dividida_p05.png" alt="Guardar borrador con compra dividida y parcial, p&#225;gina 5 de 5."><figcaption>Guardar borrador con compra dividida y parcial · página 5 de 5.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>3. Consultar borrador persistido antes del cierre</h4>
+  <p>Lectura del borrador real guardado: selecciones, reparto por proveedor, historial y motivos de bloqueo (ninguno).</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/03_borrador_persistido_p01.png" alt="Consultar borrador persistido antes del cierre, p&#225;gina 1 de 5."><figcaption>Consultar borrador persistido antes del cierre · página 1 de 5.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/03_borrador_persistido_p02.png" alt="Consultar borrador persistido antes del cierre, p&#225;gina 2 de 5."><figcaption>Consultar borrador persistido antes del cierre · página 2 de 5.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/03_borrador_persistido_p03.png" alt="Consultar borrador persistido antes del cierre, p&#225;gina 3 de 5."><figcaption>Consultar borrador persistido antes del cierre · página 3 de 5.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/03_borrador_persistido_p04.png" alt="Consultar borrador persistido antes del cierre, p&#225;gina 4 de 5."><figcaption>Consultar borrador persistido antes del cierre · página 4 de 5.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/03_borrador_persistido_p05.png" alt="Consultar borrador persistido antes del cierre, p&#225;gina 5 de 5."><figcaption>Consultar borrador persistido antes del cierre · página 5 de 5.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>4. Cerrar compra dividida y parcial</h4>
+  <p>Cierre expl&#237;cito: genera dos pedidos, uno por proveedor, con lo seleccionado; no exige cubrir todas las cantidades.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/04_cierre_pedidos_p01.png" alt="Cerrar compra dividida y parcial, p&#225;gina 1 de 6."><figcaption>Cerrar compra dividida y parcial · página 1 de 6.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/04_cierre_pedidos_p02.png" alt="Cerrar compra dividida y parcial, p&#225;gina 2 de 6."><figcaption>Cerrar compra dividida y parcial · página 2 de 6.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/04_cierre_pedidos_p03.png" alt="Cerrar compra dividida y parcial, p&#225;gina 3 de 6."><figcaption>Cerrar compra dividida y parcial · página 3 de 6.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/04_cierre_pedidos_p04.png" alt="Cerrar compra dividida y parcial, p&#225;gina 4 de 6."><figcaption>Cerrar compra dividida y parcial · página 4 de 6.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/04_cierre_pedidos_p05.png" alt="Cerrar compra dividida y parcial, p&#225;gina 5 de 6."><figcaption>Cerrar compra dividida y parcial · página 5 de 6.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/04_cierre_pedidos_p06.png" alt="Cerrar compra dividida y parcial, p&#225;gina 6 de 6."><figcaption>Cerrar compra dividida y parcial · página 6 de 6.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>5. Consultar pedidos persistidos</h4>
+  <p>Pedidos reales guardados por proveedor, con sus l&#237;neas, subtotal, cargos adicionales y total.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/05_pedidos_persistidos_p01.png" alt="Consultar pedidos persistidos, p&#225;gina 1 de 1."><figcaption>Consultar pedidos persistidos · página 1 de 1.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>6. Rechazo de oferta tras cierre</h4>
+  <p>Correcci&#243;n principal: con la solicitud ya cerrada, el alta de una nueva oferta responde 409 y no inserta la cotizaci&#243;n.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/06_rechazo_oferta_tras_cierre_409_p01.png" alt="Rechazo de oferta tras cierre, p&#225;gina 1 de 1."><figcaption>Rechazo de oferta tras cierre · página 1 de 1.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>7. Historial de precios con ofertas manuales e importadas</h4>
+  <p>Historial real del producto A: ofertas manuales y la oferta importada, con fuente, fecha de carga, lote, nota y precio sugerido.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/07_historial_precios_p01.png" alt="Historial de precios con ofertas manuales e importadas, p&#225;gina 1 de 2."><figcaption>Historial de precios con ofertas manuales e importadas · página 1 de 2.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/07_historial_precios_p02.png" alt="Historial de precios con ofertas manuales e importadas, p&#225;gina 2 de 2."><figcaption>Historial de precios con ofertas manuales e importadas · página 2 de 2.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>8. Inspeccionar importaci&#243;n CSV ficticia</h4>
+  <p>El servidor valida el contenido, conserva el archivo original con hash y devuelve un borrador editable; no modifica cat&#225;logo ni ofertas.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/08_importacion_inspeccion_p01.png" alt="Inspeccionar importaci&#243;n CSV ficticia, p&#225;gina 1 de 2."><figcaption>Inspeccionar importaci&#243;n CSV ficticia · página 1 de 2.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/08_importacion_inspeccion_p02.png" alt="Inspeccionar importaci&#243;n CSV ficticia, p&#225;gina 2 de 2."><figcaption>Inspeccionar importaci&#243;n CSV ficticia · página 2 de 2.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>9. Confirmar importaci&#243;n con revisi&#243;n humana</h4>
+  <p>Confirmaci&#243;n expl&#237;cita de una fila revisada: se guarda una oferta con fecha real de carga del servidor y se asocia la evidencia en la misma transacci&#243;n.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/09_importacion_confirmacion_p01.png" alt="Confirmar importaci&#243;n con revisi&#243;n humana, p&#225;gina 1 de 2."><figcaption>Confirmar importaci&#243;n con revisi&#243;n humana · página 1 de 2.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/09_importacion_confirmacion_p02.png" alt="Confirmar importaci&#243;n con revisi&#243;n humana, p&#225;gina 2 de 2."><figcaption>Confirmar importaci&#243;n con revisi&#243;n humana · página 2 de 2.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>10. Descargar adjunto de importaci&#243;n</h4>
+  <p>El archivo original conservado se descarga desde la oferta; su tama&#241;o y sha256 coinciden con la evidencia registrada.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/10_adjunto_importacion_p01.png" alt="Descargar adjunto de importaci&#243;n, p&#225;gina 1 de 1."><figcaption>Descargar adjunto de importaci&#243;n · página 1 de 1.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>11. Subir adjunto PDF real a una oferta</h4>
+  <p>Adjunto PDF generado localmente y validado por contenido; se guarda con nombre aleatorio y queda descargable.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/11_adjunto_pdf_subida_p01.png" alt="Subir adjunto PDF real a una oferta, p&#225;gina 1 de 1."><figcaption>Subir adjunto PDF real a una oferta · página 1 de 1.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>12. Descargar adjunto PDF subido</h4>
+  <p>La descarga devuelve los mismos bytes del PDF subido; se verifica su sha256.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/12_adjunto_pdf_descarga_p01.png" alt="Descargar adjunto PDF subido, p&#225;gina 1 de 1."><figcaption>Descargar adjunto PDF subido · página 1 de 1.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>13. Error 400 &#183; cantidad ofrecida inv&#225;lida</h4>
+  <p>El contrato rechaza una oferta con cantidad cero antes de escribir en MongoDB.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/13_error_400_p01.png" alt="Error 400 &#183; cantidad ofrecida inv&#225;lida, p&#225;gina 1 de 1."><figcaption>Error 400 &#183; cantidad ofrecida inv&#225;lida · página 1 de 1.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>14. Error 404 &#183; solicitud inexistente</h4>
+  <p>Un ObjectId v&#225;lido que no existe responde 404 sin crear datos.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/14_error_404_p01.png" alt="Error 404 &#183; solicitud inexistente, p&#225;gina 1 de 1."><figcaption>Error 404 &#183; solicitud inexistente · página 1 de 1.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>15. Error 409 &#183; cierre sin partidas seleccionadas</h4>
+  <p>El cierre rechaza un borrador vac&#237;o con 409 y no genera pedidos.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/15_error_409_cierre_vacio_p01.png" alt="Error 409 &#183; cierre sin partidas seleccionadas, p&#225;gina 1 de 1."><figcaption>Error 409 &#183; cierre sin partidas seleccionadas · página 1 de 1.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>16. Reabrir solicitud y conservar pedidos hist&#243;ricos</h4>
+  <p>La reapertura devuelve la solicitud a abierto y marca los pedidos preparados como superseded; no los borra.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/16_reapertura_historial_p01.png" alt="Reabrir solicitud y conservar pedidos hist&#243;ricos, p&#225;gina 1 de 6."><figcaption>Reabrir solicitud y conservar pedidos hist&#243;ricos · página 1 de 6.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/16_reapertura_historial_p02.png" alt="Reabrir solicitud y conservar pedidos hist&#243;ricos, p&#225;gina 2 de 6."><figcaption>Reabrir solicitud y conservar pedidos hist&#243;ricos · página 2 de 6.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/16_reapertura_historial_p03.png" alt="Reabrir solicitud y conservar pedidos hist&#243;ricos, p&#225;gina 3 de 6."><figcaption>Reabrir solicitud y conservar pedidos hist&#243;ricos · página 3 de 6.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/16_reapertura_historial_p04.png" alt="Reabrir solicitud y conservar pedidos hist&#243;ricos, p&#225;gina 4 de 6."><figcaption>Reabrir solicitud y conservar pedidos hist&#243;ricos · página 4 de 6.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/16_reapertura_historial_p05.png" alt="Reabrir solicitud y conservar pedidos hist&#243;ricos, p&#225;gina 5 de 6."><figcaption>Reabrir solicitud y conservar pedidos hist&#243;ricos · página 5 de 6.</figcaption></figure>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/16_reapertura_historial_p06.png" alt="Reabrir solicitud y conservar pedidos hist&#243;ricos, p&#225;gina 6 de 6."><figcaption>Reabrir solicitud y conservar pedidos hist&#243;ricos · página 6 de 6.</figcaption></figure>
+</div>
+<div class="evidence-group evidencia-grupo">
+  <h4>17. Error 404 &#183; oferta sin adjunto</h4>
+  <p>Una oferta existente sin archivo responde 404 al intentar descargar su adjunto.</p>
+  <figure class="e2 evidencia-pagina"><img src="evidencia_final_2026-11-24/paginas/17_error_404_adjunto_p01.png" alt="Error 404 &#183; oferta sin adjunto, p&#225;gina 1 de 1."><figcaption>Error 404 &#183; oferta sin adjunto · página 1 de 1.</figcaption></figure>
+</div>
+<!-- EVIDENCIA_PAGINADA_FIN -->
+
+  <h2>16. Pruebas ejecutadas y verificación del cierre</h2>
+  <p>La suite completa se ejecutó sobre el commit integrado, con compilación previa sin errores, MongoDB en réplica aislada y OCR real. Las 183 pruebas se ejecutaron y aprobaron: no hubo omisiones ni cancelaciones.</p>
+  <table class="small-table">
+    <thead><tr><th>Dato</th><th>Resultado real</th></tr></thead>
+    <tbody>
+      <tr><td>Commit evaluado</td><td><code>9bd10456ecacc8737415bf51b1e56fe9a848e6d6</code>, rama local <code>integracion-e2-local</code>; commits integrados <code>41be88e</code>, <code>8551a34</code>, <code>54b206d</code>, <code>bf3ff46</code> y <code>9bd1045</code>.</td></tr>
+      <tr><td>Fecha y hora</td><td>24 de noviembre de 2026, de 13:15:11 a 13:16:26 (hora local); duración 58.8 s.</td></tr>
+      <tr><td>Resultado</td><td><strong>183 pruebas, 183 aprobadas, 0 fallidas, 0 omitidas, 0 canceladas</strong> (<code>1..183</code>).</td></tr>
+      <tr><td>Entorno</td><td>Node.js <code>v20.20.0</code> en <code>win32 x64</code>; MongoDB 7 en réplica aislada <code>mongodb://127.0.0.1:27018/?directConnection=true</code> (contenedor <code>prover-e2-replica-pruebas</code>); OCR real con tesseract.js.</td></tr>
+      <tr><td>Registro</td><td><code>%TEMP%\prover_e2_suite_20261124_131511.log</code> (salida TAP completa, 39,444 bytes).</td></tr>
+      <tr><td>Compilación</td><td><code>node node_modules/typescript/bin/tsc --noEmit</code> y <code>node node_modules/typescript/bin/tsc</code> sin errores antes de la suite.</td></tr>
+      <tr><td>Commit documental</td><td>El HTML y el PDF se registran en un commit local exclusivo de documentación, posterior al commit de código y al de evidencia; no se publica.</td></tr>
+      <tr><td>Publicación</td><td>Pendiente de aprobación del estudiante. Nada de esto está en la rama pública <code>main</code>.</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Comando ejecutado</strong> (MongoDB en replica set o <code>mongos</code>; no se usó un standalone):</p>
+  <div class="e2-code">$env:PROVER_TEST_MONGODB_URI='mongodb://127.0.0.1:27018/?directConnection=true'
+node node_modules/typescript/bin/tsc --noEmit
+node node_modules/typescript/bin/tsc
+node tests/run-tests.cjs</div>
+  <p><strong>Lectura honesta del resultado:</strong> las 183 pruebas se ejecutaron completas, sin omisiones por falta de replica set ni por OCR. Cada caso corresponde a un archivo de <code>tests/</code> enumerado por <code>tests/run-tests.cjs</code>. Los antecedentes históricos —las 28 pruebas del documento base y los resultados documentados de etapas anteriores— se conservan rotulados como tales y no se presentan como resultado final.</p>
+  <p><strong>Evidencia asociada:</strong> la captura HTTP final del 24/11/2026 se ejecutó sobre el mismo commit <code>9bd1045</code>, registra 35 intercambios con <code>status: "passed"</code> y confirma la base temporal eliminada. Las 8 capturas y el <code>requests.json</code> del 16/11/2026 siguen rotulados como históricos y no se usan para probar las correcciones.</p>
+  <p><strong>Pruebas por área:</strong> precios y redondeo; comparación y empates; ciclo de cotización y concurrencia; borrador, compra parcial, cierre y reapertura; vigencia y confirmación de precios; lotes finitos e ilimitados; validación de API; adjuntos y concurrencia de reemplazo; importación CSV/XLSX/PDF/OCR; evidencia del original y limpieza; <code>requestGuard</code>; configuración; flujo E2E. La lista exacta de archivos está en <code>tests/</code> y el lanzador es <code>tests/run-tests.cjs</code>.</p>
+
+  <h2>17. Conclusión y estado de publicación</h2>
+  <p>El backend demuestra un avance funcional real desde la base del Entregable 1: permite registrar ofertas parciales con promociones por lote, separar la oferta vigente de la histórica, repartir un producto entre proveedores, cerrar con compra parcial, generar pedidos por proveedor, reabrir conservando el historial, consultar costos y precios sugeridos, adjuntar evidencia validada e importar archivos locales con revisión humana. Estas capacidades persisten información, están cubiertas por 183 pruebas y cuentan con evidencia HTTP completa, pero siguen siendo una <strong>demostración local de una sola empresa</strong>.</p>
+  <p>No están implementados: autenticación, identidad, sesiones, permisos por rol, Google Auth, separación de datos por empresa, TLS, API externa, notificaciones en tiempo real, almacenamiento de archivos en la nube, frontend, CI/CD, monitoreo y despliegue. Tampoco existen cuotas, límite de tasa ni respaldos. El OCR puede fallar en documentos de baja calidad y la retención de evidencia tiene límites operativos. La estimación de aproximadamente 50 % es solo una referencia general de alcance y no una medida objetiva.</p>
+  <p><strong>Publicación:</strong> el repositorio público es <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a> y la rama prevista para la entrega es <code>main</code>. Las correcciones de auditoría y la integración del Entregable 2 <strong>están implementadas, pero solo en el repositorio local</strong> (rama <code>integracion-e2-local</code>, commit <code>9bd1045</code>, evidencia <code>ebf10ba</code>): la rama pública todavía no contiene esos cambios. El código, la evidencia y este documento quedan pendientes de aprobación y publicación; no se hizo <code>push</code> ni se modificó la rama <code>main</code> ni la configuración global de Git.</p>
+  <p class="footer-note">Fin del reporte del Entregable 2. Documento local, pendiente de aprobación y publicación.</p>
 
 </body>
 </html>
+
+
+
