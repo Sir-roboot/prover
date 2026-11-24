@@ -1,11 +1,12 @@
 import test, { afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import request from 'supertest';
-import { Quote } from '../src/models';
+import { ImportEvidence, Quote } from '../src/models';
 import { createAttachmentsRouter, type AttachmentsRouterOptions } from '../src/attachments';
 import { buildCsv, buildJpeg, buildPng, buildTextPdf, buildXlsx, corruptedPdf, fakeJpeg, fakePng, fakeXlsx, listFiles, makeTempDir, oversizePdf } from './helpers/files';
 
@@ -155,6 +156,24 @@ test('reemplaza el adjunto y elimina el anterior solo después de persistir', as
   assert.notEqual(response.body.attachment, previous);
   assert.ok(!fs.existsSync(path.join(uploadDir, previous)), 'el anterior debe eliminarse');
   assert.ok(fs.existsSync(path.join(uploadDir, response.body.attachment)), 'el nuevo debe permanecer');
+});
+
+test('un nombre import-* sin registro de evidencia se limpia como adjunto manual', async () => {
+  const uploadDir = makeTempDir();
+  const previous = `import-${crypto.randomUUID()}.pdf`;
+  fs.writeFileSync(path.join(uploadDir, previous), await buildTextPdf(['Adjunto manual con prefijo']));
+  mockQuote(previous);
+  mock.method(Quote, 'exists', (() => Promise.resolve(false)) as never);
+  // El nombre parece evidencia, pero no existe un registro vigente: no debe
+  // confundirse con un documento retenido.
+  mock.method(ImportEvidence, 'exists', (() => Promise.resolve(null)) as never);
+  const app = buildApp(uploadDir, { logger: silentLogger });
+
+  const response = await upload(app, await buildTextPdf(['Adjunto nuevo']), 'nuevo.pdf', 'application/pdf');
+  assert.equal(response.status, 200);
+  assert.equal(response.body.previousCleanup, 'removed');
+  assert.ok(!fs.existsSync(path.join(uploadDir, previous)), 'un nombre import-* sin ImportEvidence no se protege');
+  assert.ok(fs.existsSync(path.join(uploadDir, response.body.attachment)));
 });
 
 test('dos reemplazos simultáneos: solo uno persiste y el perdedor elimina su archivo', async () => {
@@ -331,6 +350,7 @@ test('descarga el adjunto existente sin exponer rutas fuera del directorio', asy
     const traversal = await request(app).get(`/api/quotes/${quoteId}/attachment`);
     assert.equal(traversal.status, 404);
     assert.deepEqual(traversal.body, { error: 'Adjunto no encontrado' });
+    assert.deepEqual(fs.readFileSync(secretPath), bytes, 'el archivo hermano no se modifica');
   } finally {
     // Solo se elimina la carpeta creada por esta prueba, tras verificar su ruta.
     const ownRoot = path.resolve(base);
@@ -355,7 +375,6 @@ test('descarga desde un directorio con punto en la ruta', async () => {
   assert.deepEqual(response.body, bytes);
 });
 
-    assert.deepEqual(fs.readFileSync(secretPath), bytes, 'el archivo hermano no se modifica');
 test('responde 404 para adjunto ausente, archivo inexistente o cotización inexistente', async () => {
   const uploadDir = makeTempDir();
   const app = buildApp(uploadDir, { logger: silentLogger });
