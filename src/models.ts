@@ -45,6 +45,11 @@ export const QuoteRequest = mongoose.model('QuoteRequest', new Schema({
   // cierre y el registro compiten por el mismo documento y quedan serializados.
   // No se expone en las respuestas (select: false) y no altera updatedAt.
   offersRevision: { type: Number, default: 0, select: false },
+  // Interno: marca la vía de cierre. `draft` la establece el borrador de
+  // pedidos y `legacy` la selección anterior. Ambas escrituras son
+  // condicionales sobre este campo para que no puedan ganar a la vez y dejar
+  // una solicitud cerrada con un borrador abierto (o al revés).
+  purchaseMode: { type: String, enum: ['draft', 'legacy'], select: false },
 }, { timestamps: true }));
 
 const lotDiscount = new Schema({

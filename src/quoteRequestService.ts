@@ -75,6 +75,12 @@ type OfferQuoteLike = TimedQuote & {
   items: QuoteItemLike[];
 };
 
+type SelectedQuoteLike = {
+  _id: unknown;
+  requestId?: unknown;
+  items?: unknown;
+};
+
 /**
  * Cuando se registra una oferta nueva, el borrador de compra se entera de los
  * precios recientes. Solo notifica si la oferta es la vigente para su proveedor
@@ -118,12 +124,15 @@ const notifyDraftOfOffer = async (
     } catch {
       return [];
     }
-    if (Math.abs(priced.effectiveUnitPrice - selection.unitPrice) < 0.0001) return [];
+    const sameSupplier = referenceId(quote.supplierId) === referenceId(selection.supplierId);
+    // Una oferta del mismo proveedor reemplaza la seleccionada aunque el precio
+    // sea igual: el usuario debe confirmar la vigencia para cerrar. Las ofertas
+    // de otro proveedor con el mismo precio siguen siendo solo informativas y no
+    // se notifican.
+    if (!sameSupplier && Math.abs(priced.effectiveUnitPrice - selection.unitPrice) < 0.0001) return [];
     return [{
       id: new mongoose.Types.ObjectId(),
-      kind: referenceId(quote.supplierId) === referenceId(selection.supplierId)
-        ? 'same-supplier' as const
-        : 'other-supplier' as const,
+      kind: sameSupplier ? 'same-supplier' as const : 'other-supplier' as const,
       productId: selection.productId,
       selectedQuoteId: selection.quoteId,
       newQuoteId: quote._id ?? quote.id,
@@ -339,29 +348,94 @@ const findDraftState = async (requestId: unknown) => {
 
 // El usuario elige manualmente entre las ofertas (incluidas las empatadas). No hay elección automática.
 export const selectQuote = async (requestId: string, quoteId: string) => {
-  const request = await QuoteRequest.findById(requestId);
-  if (!request) throw httpError(404, 'Solicitud no encontrada');
-  const quote = await Quote.findById(quoteId);
-  if (!quote) throw httpError(404, 'Cotización no encontrada');
-  if (String(quote.requestId) !== String(request._id)) throw httpError(409, 'La cotización pertenece a otra solicitud');
-  if (request.status !== 'open') throw httpError(409, 'La solicitud está cerrada');
-  const draft = await findDraftState(request._id);
-  if (draft?.status === 'draft') {
-    throw httpError(409, 'La solicitud tiene un borrador de pedidos; usa POST /api/quote-requests/:id/draft/close');
-  }
+  let quote: SelectedQuoteLike | null = null;
 
-  // Actualización condicional atómica: solo una selección puede cerrar la solicitud.
-  // Esta escritura es el mismo punto de serialización que usa el alta de ofertas.
-  const updated = await QuoteRequest.findOneAndUpdate(
-    { _id: request._id, status: 'open' },
-    {
-      $set: { status: 'closed', selectedQuoteId: quote._id },
-      $push: { decisionHistory: { action: 'selected', quoteId: quote._id, at: new Date() } },
-    },
-    { new: true, runValidators: true },
-  );
-  if (!updated) throw httpError(409, 'La solicitud ya fue cerrada por otra selección');
-  return updated;
+  // Se reintenta solo si la revisión de ofertas cambió entre la lectura y la
+  // escritura. Un cierre o un borrador que ganen se informan de inmediato y
+  // nunca se reintentan contra una solicitud ya decidida.
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    // `offersRevision` es interno (`select: false`): se incluye para que el
+    // cierre anterior detecte si una oferta nueva se confirmó entre la lectura
+    // y la escritura. `purchaseMode` también es interno.
+    const request = await QuoteRequest.findById(requestId, '+offersRevision +purchaseMode');
+    if (!request) throw httpError(404, 'Solicitud no encontrada');
+    if (!quote) {
+      const found = await Quote.findById(quoteId);
+      if (!found) throw httpError(404, 'Cotización no encontrada');
+      quote = found as unknown as SelectedQuoteLike;
+    }
+    if (String(quote.requestId) !== String(request._id)) throw httpError(409, 'La cotización pertenece a otra solicitud');
+    if (request.status !== 'open') throw httpError(409, 'La solicitud está cerrada');
+    const draft = await findDraftState(request._id);
+    if (draft) {
+      // Cualquier borrador (abierto o cerrado) manda sobre la vía anterior. Si
+      // se ignorara uno cerrado, la solicitud quedaría cerrada por una vía
+      // distinta a la que contiene los pedidos y sería imposible reabrirla.
+      throw httpError(
+        409,
+        draft.status === 'draft'
+          ? 'La solicitud tiene un borrador de pedidos; usa POST /api/quote-requests/:id/draft/close'
+          : 'El borrador de pedidos está cerrado; usa POST /api/quote-requests/:id/draft/reopen',
+      );
+    }
+
+    // La vía anterior cierra con una sola oferta. No debe aceptar una oferta
+    // que no cubra todas las partidas solicitadas ni una que ya haya sido
+    // reemplazada por una carga posterior del mismo proveedor y producto.
+    const quoteItems = quote.items as unknown as QuoteItemLike[];
+    const incomplete = request.items.some(item => {
+      const offered = quoteItems.find(candidate => String(candidate.productId) === String(item.productId));
+      return !offered || offered.quantity + 1e-9 < item.quantity;
+    });
+    if (incomplete) {
+      throw httpError(409, 'La cotización está incompleta para la solicitud; usa el borrador de pedidos para comprar cantidades o productos parciales');
+    }
+    const relatedQuotes = await Quote.find({ requestId: request._id }).lean() as unknown as TimedQuote[];
+    const currentIndex = buildCurrentOfferIndex(relatedQuotes);
+    const obsolete = request.items.some(item => !currentIndex.isCurrentItem(quote as unknown as TimedQuote, item.productId));
+    if (obsolete) {
+      throw httpError(409, 'La cotización ya no es la vigente para el mismo proveedor y producto; actualiza y confirma el precio actual en el borrador antes de cerrar');
+    }
+
+    // Regla equivalente a una transacción: la escritura compara la revisión de
+    // ofertas y el modo de compra del mismo documento que escribe `saveDraft`.
+    // Si un borrador o una oferta ganan entre la lectura y esta escritura, la
+    // condición falla y la selección no cierra nada. Si esta selección gana,
+    // `saveDraft` no puede crear el borrador porque verá `purchaseMode: legacy`.
+    const revision = (request as unknown as { offersRevision?: number }).offersRevision ?? 0;
+    const revisionCondition = revision === 0
+      ? { $or: [{ offersRevision: 0 }, { offersRevision: { $exists: false } }] }
+      : { offersRevision: revision };
+    const updated = await QuoteRequest.findOneAndUpdate(
+      {
+        _id: request._id,
+        status: 'open',
+        purchaseMode: { $ne: 'draft' },
+        ...revisionCondition,
+      },
+      {
+        $set: { status: 'closed', selectedQuoteId: quote._id, purchaseMode: 'legacy' },
+        $push: { decisionHistory: { action: 'selected', quoteId: quote._id, at: new Date() } },
+      },
+      { new: true, runValidators: true },
+    );
+    if (updated) return updated;
+
+    // La escritura perdió: se consulta el estado actual antes de reintentar para
+    // no insistir contra un cierre o un borrador ya confirmados.
+    const latest = await QuoteRequest.findById(request._id, '+offersRevision +purchaseMode');
+    if (!latest) throw httpError(404, 'Solicitud no encontrada');
+    if (latest.status !== 'open') throw httpError(409, 'La solicitud está cerrada');
+    const latestDraft = await findDraftState(request._id);
+    if (latestDraft) {
+      throw httpError(409, latestDraft.status === 'draft'
+        ? 'La solicitud tiene un borrador de pedidos; usa POST /api/quote-requests/:id/draft/close'
+        : 'El borrador de pedidos está cerrado; usa POST /api/quote-requests/:id/draft/reopen');
+    }
+    // Breve espera para no competir en bucle cerrado con una ráfaga de altas.
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  throw httpError(409, 'La solicitud ya fue cerrada por otra selección');
 };
 
 // Reabrir no envía ni cancela pedidos: solo permite corregir la decisión interna.
@@ -379,12 +453,29 @@ export const reopenQuoteRequest = async (requestId: string) => {
     at: new Date(),
   };
   const updated = await QuoteRequest.findOneAndUpdate(
-    { _id: request._id, status: 'closed', selectedQuoteId: previousQuote ?? null },
-    { $set: { status: 'open' }, $unset: { selectedQuoteId: 1 }, $push: { decisionHistory: event } },
+    {
+      _id: request._id,
+      status: 'closed',
+      selectedQuoteId: previousQuote ?? null,
+      // Una solicitud cerrada por el borrador solo se reabre por su endpoint.
+      purchaseMode: { $ne: 'draft' },
+    },
+    {
+      $set: { status: 'open' },
+      $unset: { selectedQuoteId: 1, purchaseMode: 1 },
+      $push: { decisionHistory: event },
+    },
     { new: true, runValidators: true },
   );
   if (!updated) throw httpError(409, 'La solicitud cambió; vuelve a consultarla');
   return updated;
+};
+
+type ComparableItem = {
+  productId?: unknown;
+  quantity?: number;
+  unitCost?: number;
+  discount?: LotDiscount | null;
 };
 
 type ComparableQuote = {
@@ -395,7 +486,7 @@ type ComparableQuote = {
   priceUploadedAt?: Date | string;
   priceSource?: string;
   total?: number;
-  items?: { productId?: unknown }[];
+  items?: ComparableItem[];
   toObject?: (options?: Record<string, unknown>) => Record<string, unknown>;
 };
 
@@ -406,6 +497,57 @@ type ComparableQuoteView = ComparableQuote & {
   currentProducts: string[];
   supersededProducts: string[];
   supersededBy: Record<string, string>;
+};
+
+type OfferPriceView = {
+  quoteId: string;
+  supplierId: string | null;
+  offeredQuantity: number;
+  coversRequestedQuantity: boolean;
+  /** Cantidad usada para calcular el precio: la solicitada si la oferta la cubre. */
+  quantityPriced: number;
+  unitCost: number | null;
+  discount: LotDiscount | null;
+  unitPrice: number | null;
+  subtotal: number | null;
+  priceLoadDate: string | null;
+  priceSource: string;
+};
+
+const comparableQuoteId = (quote: ComparableQuote) => quote.id ?? (quote._id ? String(quote._id) : '');
+
+const offerPriceView = (quote: ComparableQuoteView, item: ComparableItem, requestedQuantity: number): OfferPriceView => {
+  const offeredQuantity = Number(item.quantity ?? 0);
+  const coversRequestedQuantity = offeredQuantity + 1e-9 >= requestedQuantity;
+  const quantityPriced = coversRequestedQuantity ? requestedQuantity : offeredQuantity;
+  let unitPrice: number | null = null;
+  let subtotal: number | null = null;
+  if (Number.isFinite(item.unitCost) && quantityPriced > 0) {
+    try {
+      const priced = priceQuoteItem(
+        { unitCost: Number(item.unitCost), discount: item.discount ?? undefined },
+        quantityPriced,
+      );
+      unitPrice = priced.effectiveUnitPrice;
+      subtotal = priced.subtotal;
+    } catch {
+      unitPrice = null;
+      subtotal = null;
+    }
+  }
+  return {
+    quoteId: comparableQuoteId(quote),
+    supplierId: quote.supplierId === undefined || quote.supplierId === null ? null : referenceId(quote.supplierId),
+    offeredQuantity,
+    coversRequestedQuantity,
+    quantityPriced,
+    unitCost: Number.isFinite(item.unitCost) ? Number(item.unitCost) : null,
+    discount: item.discount ?? null,
+    unitPrice,
+    subtotal,
+    priceLoadDate: quote.priceLoadDate,
+    priceSource: quote.priceSource,
+  };
 };
 
 /**
@@ -449,11 +591,109 @@ export const compareQuotes = async (requestId: string) => {
     } as ComparableQuoteView;
   });
 
+  const currentQuotes = annotated.filter(quote => quote.isCurrent);
+  const historicalQuotes = annotated.filter(quote => !quote.isCurrent);
+  const requestItems = (request.items ?? []) as unknown as { productId: unknown; quantity: number }[];
+
+  // El menor precio se informa por producto y cantidad solicitada. Solo pueden
+  // competir ofertas vigentes que cubran esa cantidad; se conservan TODOS los
+  // empates y las históricas quedan en una lista aparte sin participar.
+  const productComparisons = requestItems.map(item => {
+    const productId = referenceId(item.productId);
+    const requestedQuantity = Number(item.quantity);
+    // La vigencia se decide por partida, no por la cotización completa: una
+    // oferta puede seguir vigente para A aunque otra carga posterior la haya
+    // reemplazado solo para B.
+    const currentOffers = annotated.flatMap(quote => {
+      if (!index.isCurrentItem(quote as unknown as TimedQuote, item.productId)) return [];
+      const offerItem = (quote.items ?? []).find(candidate => referenceId(candidate.productId) === productId);
+      return offerItem ? [offerPriceView(quote, offerItem, requestedQuantity)] : [];
+    });
+    const historicalOffers = annotated.flatMap(quote => {
+      if (index.isCurrentItem(quote as unknown as TimedQuote, item.productId)) return [];
+      const offerItem = (quote.items ?? []).find(candidate => referenceId(candidate.productId) === productId);
+      return offerItem ? [offerPriceView(quote, offerItem, requestedQuantity)] : [];
+    });
+    const eligible = currentOffers.filter(offer =>
+      offer.coversRequestedQuantity && offer.subtotal !== null && offer.unitPrice !== null);
+    let lowestSubtotal: number | null = null;
+    let lowestUnitPrice: number | null = null;
+    let quoteIds: string[] = [];
+    if (eligible.length) {
+      lowestSubtotal = Math.min(...eligible.map(offer => offer.subtotal!));
+      const tied = eligible.filter(offer => Math.abs(offer.subtotal! - lowestSubtotal!) < 0.005);
+      quoteIds = tied.map(offer => offer.quoteId).sort();
+      lowestUnitPrice = Math.min(...tied.map(offer => offer.unitPrice!));
+    }
+    return {
+      productId,
+      requestedQuantity,
+      lowestSubtotal,
+      lowestUnitPrice,
+      quoteIds,
+      currentOffers,
+      historicalOffers,
+      note: eligible.length
+        ? 'Solo participan ofertas vigentes del mismo producto que cubren la cantidad solicitada; se incluyen todos los empates.'
+        : 'Ninguna oferta vigente cubre la cantidad solicitada; no se declara un precio menor.',
+    };
+  });
+
+  // Un total solo es comparable si TODAS las ofertas vigentes cubren el mismo
+  // conjunto de productos con exactamente las mismas cantidades. Si alguna es
+  // parcial, comparar totales favorecería artificialmente a la oferta pequeña.
+  const exactSameScope = (quote: ComparableQuoteView) => {
+    const items = quote.items ?? [];
+    if (items.length !== requestItems.length) return false;
+    return requestItems.every(item => {
+      const matches = items.filter(candidate => referenceId(candidate.productId) === referenceId(item.productId));
+      return matches.length === 1
+        && Number.isFinite(matches[0].quantity)
+        && Math.abs(Number(matches[0].quantity) - Number(item.quantity)) <= 1e-9;
+    });
+  };
+  const comparableCurrent = currentQuotes.filter(exactSameScope);
+  let totalComparison: { comparable: boolean; reason: string; quoteIds: string[] } = {
+    comparable: false,
+    reason: 'No hay ofertas vigentes para comparar totales.',
+    quoteIds: [],
+  };
+  if (currentQuotes.length) {
+    if (comparableCurrent.length !== currentQuotes.length) {
+      totalComparison = {
+        comparable: false,
+        reason: 'No todas las ofertas vigentes cubren el mismo conjunto de productos y cantidades; compara por producto.',
+        quoteIds: [],
+      };
+    } else if (comparableCurrent.some(quote => typeof quote.total !== 'number' || !Number.isFinite(quote.total))) {
+      // Sin un total persistido no se puede afirmar que una oferta sea menor.
+      totalComparison = {
+        comparable: false,
+        reason: 'Hay ofertas vigentes sin un total válido; compara por producto.',
+        quoteIds: [],
+      };
+    } else {
+      const totals = comparableCurrent.map(quote => Number(quote.total));
+      const minimum = Math.min(...totals);
+      totalComparison = {
+        comparable: true,
+        reason: 'Todas las ofertas vigentes cubren el mismo conjunto y cantidades solicitadas.',
+        quoteIds: comparableCurrent
+          .filter(quote => Math.abs(Number(quote.total) - minimum) < 0.005)
+          .map(quote => comparableQuoteId(quote))
+          .sort(),
+      };
+    }
+  }
+
   return {
     request,
     quotes: annotated,
-    currentQuotes: annotated.filter(quote => quote.isCurrent),
-    historicalQuotes: annotated.filter(quote => !quote.isCurrent),
+    currentQuotes,
+    historicalQuotes,
+    lowestPriceByProduct: productComparisons,
+    lowestPriceComparison: totalComparison,
+    lowestPriceQuoteIds: totalComparison.quoteIds,
   };
 };
 

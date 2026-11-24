@@ -25,13 +25,38 @@ const quoteId = '507f1f77bcf86cd799439021';
 const otherQuoteId = '507f1f77bcf86cd799439022';
 const selectQuote = (id: string, body: unknown = { quoteId }) => request(lifecycleApp).post(`/api/quote-requests/${id}/selection`).send(body as object);
 
+const productId = '507f1f77bcf86cd799439031';
+const supplierId = '507f1f77bcf86cd799439041';
+const requestDoc = (overrides: Record<string, unknown> = {}) => ({
+  _id: requestId,
+  id: requestId,
+  title: 'Compra',
+  status: 'open',
+  offersRevision: 0,
+  items: [{ productId, quantity: 1 }],
+  ...overrides,
+});
+const quoteDoc = (overrides: Record<string, unknown> = {}) => ({
+  _id: quoteId,
+  id: quoteId,
+  requestId,
+  supplierId,
+  total: 100,
+  items: [{ productId, quantity: 1, unitCost: 10 }],
+  ...overrides,
+});
+const mockQuoteFind = (quotes: unknown[]) => {
+  mock.method(Quote, 'find', (() => ({ lean: () => Promise.resolve(quotes) })) as never);
+};
+
 // --- Pruebas con mocks: contrato HTTP y forma de la actualización condicional ---
 
 test('selecciona manualmente una cotización y responde la solicitud actualizada', async () => {
   let filter: Record<string, unknown> | undefined;
   let update: Record<string, unknown> | undefined;
-  mock.method(QuoteRequest, 'findById', (() => Promise.resolve({ _id: requestId, id: requestId, title: 'Compra', status: 'open' })) as never);
-  mock.method(Quote, 'findById', (() => Promise.resolve({ _id: quoteId, id: quoteId, requestId, total: 100 })) as never);
+  mock.method(QuoteRequest, 'findById', (() => Promise.resolve(requestDoc())) as never);
+  mock.method(Quote, 'findById', (() => Promise.resolve(quoteDoc())) as never);
+  mockQuoteFind([quoteDoc()]);
   mock.method(QuoteRequest, 'findOneAndUpdate', ((conditions: Record<string, unknown>, changes: Record<string, unknown>) => {
     filter = conditions;
     update = changes;
@@ -44,8 +69,11 @@ test('selecciona manualmente una cotización y responde la solicitud actualizada
   assert.equal(response.body.status, 'closed');
   assert.equal(response.body.selectedQuoteId, quoteId);
   assert.equal(response.body.title, 'Compra');
-  assert.deepEqual(filter, { _id: requestId, status: 'open' });
-  assert.deepEqual(update?.$set, { status: 'closed', selectedQuoteId: quoteId });
+  assert.equal(filter?._id, requestId);
+  assert.equal(filter?.status, 'open');
+  assert.deepEqual(filter?.purchaseMode, { $ne: 'draft' });
+  assert.ok(Array.isArray(filter?.$or));
+  assert.deepEqual(update?.$set, { status: 'closed', selectedQuoteId: quoteId, purchaseMode: 'legacy' });
   const entry = (update?.$push as { decisionHistory: { action: string; quoteId: string; at: Date } }).decisionHistory;
   assert.equal(entry.action, 'selected');
   assert.equal(entry.quoteId, quoteId);
@@ -113,8 +141,9 @@ test('rechaza con 409 una solicitud ya cerrada sin volver a actualizarla', async
 });
 
 test('informa 409 cuando la actualización condicional pierde una selección simultánea', async () => {
-  mock.method(QuoteRequest, 'findById', (() => Promise.resolve({ _id: requestId, status: 'open' })) as never);
-  mock.method(Quote, 'findById', (() => Promise.resolve({ _id: quoteId, requestId })) as never);
+  mock.method(QuoteRequest, 'findById', (() => Promise.resolve(requestDoc())) as never);
+  mock.method(Quote, 'findById', (() => Promise.resolve(quoteDoc())) as never);
+  mockQuoteFind([quoteDoc()]);
   mock.method(QuoteRequest, 'findOneAndUpdate', (() => Promise.resolve(null)) as never);
 
   const response = await selectQuote(requestId, { quoteId });
