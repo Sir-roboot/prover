@@ -51,6 +51,7 @@ Cuerpo:
 - `note` es opcional (máximo 500 caracteres). Se guarda con la partida de la oferta y se expone en el historial de precios. Una nota con tipo inválido o demasiado larga se rechaza con 400 en lugar de descartarse.
 - `confirmedUploadedAt` y `uploadedAt` se **rechazan con 400**. La fecha sale de la revisión almacenada.
 - `revisionId` se busca por hash. Token inválido: 400; inexistente: 404; confirmado, en proceso, fallido o expirado: 409.
+- Un `supplierId` hexadecimal de 24 caracteres se normaliza a minúsculas antes de agrupar y de validar existencia. Dos filas del mismo proveedor con productos distintos se consolidan en una sola oferta aunque el ID llegue con distinta capitalización; un ID con formato inválido sigue respondiendo 400 y uno válido inexistente, 404.
 - La confirmación ocurre una sola vez por revisión mediante compare-and-set (`pending → confirming → confirmed`).
 - La evidencia del archivo original se asocia en la misma transacción. Su contrato (`evidence.mode`: `auto | single-supplier | shared | none`) y la política de retención están en `docs/EVIDENCIA_IMPORTACION.md`.
 

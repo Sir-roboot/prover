@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import mongoose, { ClientSession } from 'mongoose';
 import { CatalogCreationLock, Department, ImportRevision, Product, Quote, QuoteRequest, Supplier } from '../models';
 import { httpError } from '../http';
-import { ImportReviewError, ReviewRow, confirmHumanReview, type ConfirmedReviewResult } from './review';
+import { ImportReviewError, ReviewRow, confirmHumanReview, normalizeObjectIdHex, type ConfirmedReviewResult } from './review';
 import { createOfferInTransaction, lockRequestForOfferWrite, runOfferTransaction } from '../quoteRequestService';
 import {
   claimEvidenceForLink,
@@ -325,7 +325,11 @@ const assertOfferReferences = async (
   session: ClientSession,
   offers: ConfirmedReviewResult['offers'],
 ) => {
-  const supplierIds = [...new Set(offers.map(offer => offer.supplierId))];
+  // Los ObjectId hex se comparan en su forma canónica: dos filas que solo
+  // difieren en mayúsculas representan el mismo proveedor/producto y no deben
+  // contarse dos veces ni producir un 404 falso. Los IDs inválidos conservan su
+  // rechazo 400 porque la normalización no los convierte en ObjectId.
+  const supplierIds = [...new Set(offers.map(offer => normalizeObjectIdHex(offer.supplierId)))];
   if (supplierIds.some(id => !mongoose.isObjectIdOrHexString(id))) {
     throw httpError(400, 'El ID de proveedor no es válido');
   }
@@ -334,7 +338,7 @@ const assertOfferReferences = async (
 
   const productIds = [...new Set(offers.flatMap(offer => offer.items
     .filter(item => item.product.kind === 'existing')
-    .map(item => item.product.kind === 'existing' ? item.product.productId : '')))];
+    .map(item => normalizeObjectIdHex(item.product.kind === 'existing' ? item.product.productId : ''))))];
   if (productIds.some(id => !mongoose.isObjectIdOrHexString(id))) {
     throw httpError(400, 'El ID de producto no es válido');
   }

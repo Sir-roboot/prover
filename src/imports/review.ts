@@ -198,6 +198,15 @@ function numberAtLeast(value: unknown, minimum: number): number | null {
 
 const normalized = (value: string) => value.trim().toLowerCase();
 
+const HEX_OBJECT_ID = /^[0-9a-f]{24}$/i;
+
+/**
+ * Normaliza únicamente ObjectId hexadecimales (24 caracteres). Un texto que no
+ * sea un ObjectId se deja intacto para que la validación de persistencia lo
+ * rechace con 400 en lugar de agruparlo silenciosamente con otro distinto.
+ */
+export const normalizeObjectIdHex = (value: string) => HEX_OBJECT_ID.test(value) ? value.toLowerCase() : value;
+
 type OfferGroup = {
   items: ConfirmedOfferItem[];
   extraCharges: number;
@@ -374,15 +383,20 @@ export function confirmHumanReview(review: ConfirmedReview, uploadedAt: Date): C
       requiresProductCreation = true;
     }
 
+    // El mismo proveedor puede llegar con distinta capitalización hexadecimal.
+    // Se agrupa por su forma normalizada para no crear dos ofertas del mismo
+    // proveedor ni provocar un 404 falso al validar existencia.
+    const supplierKey = normalizeObjectIdHex(supplierId);
+
     // Evita dos partidas del mismo proveedor para el mismo producto (existente
     // o nuevo equivalente) dentro de una misma revisión.
-    const duplicateKey = `${supplierId.toLowerCase()}|${productKey}`;
+    const duplicateKey = `${supplierKey}|${productKey}`;
     if (seen.has(duplicateKey)) {
       throw new ImportReviewError(`Fila ${row.rowNumber}: el proveedor y producto están repetidos en esta revisión`);
     }
     seen.add(duplicateKey);
 
-    const group = groups.get(supplierId) ?? {
+    const group = groups.get(supplierKey) ?? {
       items: [],
       extraCharges: 0,
       deliveryDays,
@@ -394,7 +408,7 @@ export function confirmHumanReview(review: ConfirmedReview, uploadedAt: Date): C
     group.items.push(item);
     group.extraCharges += extraCharges;
     group.requiresProductCreation ||= requiresProductCreation;
-    groups.set(supplierId, group);
+    groups.set(supplierKey, group);
   }
 
   const offers: ConfirmedOffer[] = [...groups.entries()].map(([supplierId, group]) => ({

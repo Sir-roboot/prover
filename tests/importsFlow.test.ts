@@ -215,6 +215,54 @@ test('CSV: inspección registra la fecha del servidor y la confirmación guarda 
   assert.equal((await QuoteRequest.findById(quoteRequest.id).lean())?.status, 'open');
 });
 
+test('el mismo proveedor con distinta capitalización se agrupa y no produce 404 falso', async t => {
+  if (skip(t)) return;
+  const { requestId, products, supplier } = await seed({ quantity: 10, productCount: 2 });
+  const inspected = await inspect(
+    buildCsv([['producto', 'cantidad', 'costo'], ['Insumo A', '2', '10'], ['Insumo B', '3', '11']]),
+    `csv-${oid()}.csv`,
+    'text/csv',
+  );
+  assert.equal(inspected.status, 200, inspected.text);
+  const mixedCase = supplier.id.toUpperCase();
+
+  const confirmed = await confirm({
+    revisionId: inspected.body.revisionId,
+    confirmedByHuman: true,
+    requestId,
+    rows: [
+      row({ rowNumber: 1, supplierId: supplier.id, productId: products[0].id, quantity: 2, unitCost: 10 }),
+      row({ rowNumber: 2, supplierId: mixedCase, productId: products[1].id, quantity: 3, unitCost: 11 }),
+    ],
+  });
+  assert.equal(confirmed.status, 200, confirmed.text);
+  assert.equal(confirmed.body.offers.length, 1, 'una sola oferta por proveedor aunque cambie la capitalización');
+  assert.equal(confirmed.body.offers[0].supplierId, supplier.id.toLowerCase());
+  assert.equal(confirmed.body.offers[0].items.length, 2, 'los productos distintos se conservan en la misma oferta');
+  assert.equal(confirmed.body.offers[0].total, 53);
+  assert.equal(await Quote.countDocuments({ requestId }), 1);
+  const stored = await Quote.findById(confirmed.body.offers[0].id).lean();
+  assert.equal(String(stored?.supplierId), supplier.id);
+  assert.deepEqual((stored?.items ?? []).map(item => String(item.productId)).sort(), [products[0].id, products[1].id].sort());
+
+  // Un ID con formato inválido sigue rechazándose con 400 y no se normaliza
+  // como si fuera un ObjectId.
+  const invalidInspection = await inspect(
+    buildCsv([['producto'], ['Insumo A']]),
+    `csv-${oid()}.csv`,
+    'text/csv',
+  );
+  const invalid = await confirm({
+    revisionId: invalidInspection.body.revisionId,
+    confirmedByHuman: true,
+    requestId,
+    rows: [row({ supplierId: 'NO-ES-OBJECT-ID', productId: products[0].id, quantity: 1, unitCost: 10 })],
+  });
+  assert.equal(invalid.status, 400, invalid.text);
+  assert.match(invalid.body.error, /ID de proveedor no es válido/);
+  assert.equal(await Quote.countDocuments({ requestId }), 1, 'el rechazo no escribe ofertas');
+});
+
 test('XLSX: el borrador editable se confirma con los valores corregidos por la persona', async t => {
   if (skip(t)) return;
   const { requestId, product, supplier } = await seed({ quantity: 5 });
