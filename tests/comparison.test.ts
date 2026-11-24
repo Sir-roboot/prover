@@ -302,3 +302,166 @@ test('una oferta parcial más barata por unidad no altera el menor subtotal que 
   assert.equal('subtotal' in entry.currentOffersByUnitCost[0], false);
   assert.equal(response.body.selectedQuoteId, undefined);
 });
+test('no redondea el costo anunciado: 10.00001 y 10.00002 no empatan ni se reordenan', async t => {
+  const onlyProductA = [{ productId: productA, quantity: 10 }];
+  // IDs y costos deliberadamente en orden inverso: con un redondeo a 4
+  // decimales ambos costos serían 10 y el desempate estable pondría primero a
+  // supplierOne, declarando un empate falso. El contrato acepta los valores
+  // completos, así que supplierTwo debe ganar por 0.00001.
+  const dearerForFirstSupplier = quote('507f1f77bcf86cd7994390a1', supplierOne, '2026-06-01T00:00:00.000Z', [
+    { productId: productA, quantity: 6, unitCost: 10.00002 },
+  ], 60.00012);
+  const cheaperForSecondSupplier = quote('507f1f77bcf86cd7994390a2', supplierTwo, '2026-06-02T00:00:00.000Z', [
+    { productId: productA, quantity: 4, unitCost: 10.00001 },
+  ], 40.00004);
+  mockComparison(t, [dearerForFirstSupplier, cheaperForSecondSupplier], onlyProductA);
+
+  const response = await request(app).get(`/api/quote-requests/${requestId}/comparison`);
+  assert.equal(response.status, 200, response.text);
+  const entry = response.body.lowestPriceByProduct[0];
+
+  // Ambas son parciales: el contrato anterior no declara subtotal comparable.
+  assert.equal(entry.lowestSubtotal, null);
+  assert.equal(entry.lowestUnitPrice, null);
+  assert.deepEqual(entry.quoteIds, []);
+
+  assert.deepEqual(
+    entry.currentOffersByUnitCost.map((offer: {
+      quoteId: string;
+      announcedUnitCost: number;
+      displayUnitCost: number | null;
+      rank: number | null;
+      tied: boolean;
+    }) => [offer.quoteId, offer.announcedUnitCost, offer.displayUnitCost, offer.rank, offer.tied]),
+    [
+      [cheaperForSecondSupplier._id, 10.00001, 10, 1, false],
+      [dearerForFirstSupplier._id, 10.00002, 10, 2, false],
+    ],
+  );
+  assert.equal(entry.lowestAnnouncedUnitCost, 10.00001);
+  assert.deepEqual(entry.lowestAnnouncedUnitCostQuoteIds, [cheaperForSecondSupplier._id]);
+  assert.deepEqual(entry.announcedUnitCostTies, []);
+});
+
+test('conserva empates reales de costo anunciado con precisión de cinco decimales', async t => {
+  const onlyProductA = [{ productId: productA, quantity: 10 }];
+  const first = quote('507f1f77bcf86cd7994390b1', supplierOne, '2026-06-03T00:00:00.000Z', [
+    { productId: productA, quantity: 4, unitCost: 10.00001 },
+  ], 40.00004);
+  const second = quote('507f1f77bcf86cd7994390b2', supplierTwo, '2026-06-04T00:00:00.000Z', [
+    { productId: productA, quantity: 6, unitCost: 10.00001 },
+  ], 60.00006);
+  const distinct = quote('507f1f77bcf86cd7994390b3', supplierThree, '2026-06-05T00:00:00.000Z', [
+    { productId: productA, quantity: 5, unitCost: 10.00002 },
+  ], 50.0001);
+  mockComparison(t, [first, second, distinct], onlyProductA);
+
+  const response = await request(app).get(`/api/quote-requests/${requestId}/comparison`);
+  assert.equal(response.status, 200, response.text);
+  const entry = response.body.lowestPriceByProduct[0];
+
+  assert.deepEqual(
+    entry.currentOffersByUnitCost.map((offer: {
+      quoteId: string;
+      announcedUnitCost: number;
+      rank: number | null;
+      tied: boolean;
+      offeredQuantity: number;
+    }) => [offer.quoteId, offer.announcedUnitCost, offer.rank, offer.tied, offer.offeredQuantity]),
+    [
+      [first._id, 10.00001, 1, true, 4],
+      [second._id, 10.00001, 1, true, 6],
+      [distinct._id, 10.00002, 2, false, 5],
+    ],
+  );
+  assert.equal(entry.lowestAnnouncedUnitCost, 10.00001);
+  assert.deepEqual(entry.lowestAnnouncedUnitCostQuoteIds, [first._id, second._id].sort());
+  assert.deepEqual(entry.announcedUnitCostTies, [{
+    rank: 1,
+    announcedUnitCost: 10.00001,
+    quoteIds: [first._id, second._id].sort(),
+  }]);
+  // La representación de 4 decimales no decide: los tres muestran 10, pero
+  // solo los dos valores exactamente iguales comparten el rango 1.
+  assert.deepEqual(entry.currentOffersByUnitCost.map((offer: { displayUnitCost: number | null }) => offer.displayUnitCost), [10, 10, 10]);
+  for (const offer of entry.currentOffersByUnitCost) {
+    assert.equal('unitPrice' in offer, false);
+    assert.equal('subtotal' in offer, false);
+  }
+});
+
+test('las condiciones por lote no alteran el orden ni crean empates por costo anunciado', async t => {
+  const onlyProductA = [{ productId: productA, quantity: 10 }];
+  // El costo anunciado más bajo no tiene promoción; las dos ofertas con lote
+  // anuncian exactamente el mismo costo aunque sus reglas y cantidades difieren.
+  // Se ordena solo por el costo almacenado, sin aplicar el precio promocional.
+  const plainCheapest = quote('507f1f77bcf86cd7994390c1', supplierTwo, '2026-06-06T00:00:00.000Z', [
+    { productId: productA, quantity: 3, unitCost: 10.00001 },
+  ], 30.00003);
+  const aggressiveLot = quote('507f1f77bcf86cd7994390c2', supplierThree, '2026-06-07T00:00:00.000Z', [
+    {
+      productId: productA,
+      quantity: 4,
+      unitCost: 10.00002,
+      discount: { lotQuantity: 2, normalPrice: 10.00002, promotionalPrice: 1, maxRepetitions: null },
+    },
+  ], 40.00008);
+  const limitedLot = quote('507f1f77bcf86cd7994390c3', supplierOne, '2026-06-08T00:00:00.000Z', [
+    {
+      productId: productA,
+      quantity: 6,
+      unitCost: 10.00002,
+      discount: { lotQuantity: 5, normalPrice: 10.00002, promotionalPrice: 9.5, maxRepetitions: 1 },
+    },
+  ], 60.00012);
+  mockComparison(t, [aggressiveLot, plainCheapest, limitedLot], onlyProductA);
+
+  const response = await request(app).get(`/api/quote-requests/${requestId}/comparison`);
+  assert.equal(response.status, 200, response.text);
+  const entry = response.body.lowestPriceByProduct[0];
+
+  assert.deepEqual(
+    entry.currentOffersByUnitCost.map((offer: {
+      quoteId: string;
+      announcedUnitCost: number;
+      offeredQuantity: number;
+      coversRequestedQuantity: boolean;
+      rank: number | null;
+      tied: boolean;
+    }) => [offer.quoteId, offer.announcedUnitCost, offer.offeredQuantity, offer.coversRequestedQuantity, offer.rank, offer.tied]),
+    [
+      [plainCheapest._id, 10.00001, 3, false, 1, false],
+      // Dentro del empate el orden es estable por proveedor (supplierOne antes
+      // que supplierThree); no expresa preferencia ni usa el lote.
+      [limitedLot._id, 10.00002, 6, false, 2, true],
+      [aggressiveLot._id, 10.00002, 4, false, 2, true],
+    ],
+  );
+  assert.deepEqual(entry.currentOffersByUnitCost[0].lotConditions, null);
+  assert.deepEqual(entry.currentOffersByUnitCost[1].lotConditions, {
+    lotQuantity: 5,
+    normalPrice: 10.00002,
+    promotionalPrice: 9.5,
+    maxRepetitions: 1,
+  });
+  assert.deepEqual(entry.currentOffersByUnitCost[2].lotConditions, {
+    lotQuantity: 2,
+    normalPrice: 10.00002,
+    promotionalPrice: 1,
+    maxRepetitions: null,
+  });
+  // El precio promocional de 1 no se aplica sin cantidad elegida: el orden usa
+  // el costo anunciado 10.00002 y el empate se declara con ese valor exacto.
+  assert.deepEqual(entry.announcedUnitCostTies, [{
+    rank: 2,
+    announcedUnitCost: 10.00002,
+    quoteIds: [aggressiveLot._id, limitedLot._id].sort(),
+  }]);
+  assert.equal(entry.lowestAnnouncedUnitCost, 10.00001);
+  assert.deepEqual(entry.lowestAnnouncedUnitCostQuoteIds, [plainCheapest._id]);
+  for (const offer of entry.currentOffersByUnitCost) {
+    assert.equal(offer.coversRequestedQuantity, false);
+    assert.equal('unitPrice' in offer, false);
+    assert.equal('subtotal' in offer, false);
+  }
+});

@@ -96,7 +96,8 @@ Cada entrada de `currentOffersByUnitCost` incluye:
 | Campo | Significado |
 | --- | --- |
 | `quoteId`, `supplierId`, `supplierName` | Oferta y proveedor. El nombre puede ser `null` si la referencia no vino popularizada. |
-| `announcedUnitCost` | Costo unitario anunciado por el proveedor (el mismo `unitCost` capturado). No es un precio promocional aplicado. |
+| `announcedUnitCost` | Costo unitario anunciado por el proveedor (el mismo `unitCost` capturado, con todos sus decimales). No es un precio promocional aplicado y es el valor usado para ordenar y empatar. |
+| `displayUnitCost` | Representación del costo anunciado con 4 decimales, **solo para mostrar**. No se usa para ordenar, agrupar ni declarar empates. |
 | `offeredQuantity` | Cantidad disponible en esa oferta; no se suma con otras ofertas. |
 | `coversRequestedQuantity` | Si esa oferta, por sí sola, cubre la cantidad solicitada. |
 | `lotConditions` | Reglas por lote tal como se anunciaron (`lotQuantity`, `normalPrice`, `promotionalPrice`, `maxRepetitions`), o `null`. No incluyen repeticiones aplicadas ni unidades promocionales. |
@@ -109,7 +110,7 @@ Cada entrada de `currentOffersByUnitCost` incluye:
 1. **Solo ofertas vigentes por proveedor y producto.** Se reutiliza `buildCurrentOfferIndex` sobre la fecha real de carga (`priceUploadedAt` o, para ofertas manuales, `createdAt`). Si una oferta parcial más reciente reemplazó a otra del mismo proveedor y producto, solo la nueva aparece en la vista y compite. La anterior queda en `historicalOffers`/`historicalQuotes` con `supersededByQuoteId`.
 2. **Unidad de comparación: costo unitario anunciado.** No se ordena por subtotal. Dos ofertas con cantidades disponibles distintas no son equivalentes aunque un subtotal sea menor.
 3. **Sin cantidad elegida no se aplica promoción.** No se calcula `effectiveUnitPrice` ni `subtotal` en la vista nueva: el número de lotes completos depende de la cantidad que el usuario elija. `lotConditions` conserva la regla para que el usuario o el flujo de borrador la aplique cuando exista una cantidad.
-4. **Empates completos.** Se considera empate el mismo costo anunciado redondeado a 4 decimales (la precisión usada para mostrar precios unitarios). Todos los empatados comparten `rank`, se listan en `announcedUnitCostTies` y se devuelven juntos en `lowestAnnouncedUnitCostQuoteIds` cuando corresponde al menor costo. El orden dentro del empate es solo estable (proveedor y oferta) y no implica preferencia.
+4. **Empates con el valor completo.** Se considera empate únicamente el mismo valor numérico de `unitCost` tal como se guardó. No se redondea para ordenar ni para agrupar: el contrato acepta más de cuatro decimales y `10.00001` vs `10.00002` son importes distintos, aunque `displayUnitCost` muestre `10` para ambos. Todos los empatados reales comparten `rank`, se listan en `announcedUnitCostTies` y se devuelven juntos en `lowestAnnouncedUnitCostQuoteIds` cuando corresponde al menor costo. El orden dentro del empate es solo estable (proveedor y oferta) y no implica preferencia. Las condiciones por lote no crean ni rompen empates: el rango se decide solo por el costo anunciado.
 5. **Cantidades no agregadas.** `offeredQuantity` es la cantidad de cada oferta. El endpoint no suma cantidades de proveedores distintos ni afirma que la suma cubra la solicitud; esa decisión de reparto es del usuario.
 6. **Sin autoselección.** No se agrega `selectedQuoteId`, no se crea ni modifica un borrador y no se elige proveedor. Los campos existentes `lowestSubtotal`, `lowestUnitPrice`, `quoteIds`, `lowestPriceComparison` y `lowestPriceQuoteIds` conservan su comportamiento anterior.
 7. **Ofertas sin costo válido.** Se conservan al final de `currentOffersByUnitCost` con `announcedUnitCost: null`, `rank: null` y `tied: false`; no participan del menor costo.
@@ -130,14 +131,14 @@ Para un producto solicitado en 10 unidades, tres proveedores con ofertas parcial
     { "rank": 1, "announcedUnitCost": 30, "quoteIds": ["<oferta-30-a>", "<oferta-30-b>"] }
   ],
   "currentOffersByUnitCost": [
-    { "quoteId": "<oferta-30-a>", "announcedUnitCost": 30, "offeredQuantity": 6, "lotConditions": { "lotQuantity": 2, "normalPrice": 30, "promotionalPrice": 24, "maxRepetitions": null }, "rank": 1, "tied": true },
-    { "quoteId": "<oferta-30-b>", "announcedUnitCost": 30, "offeredQuantity": 5, "lotConditions": { "lotQuantity": 5, "normalPrice": 30, "promotionalPrice": 27, "maxRepetitions": 1 }, "rank": 1, "tied": true },
-    { "quoteId": "<oferta-35>", "announcedUnitCost": 35, "offeredQuantity": 3, "lotConditions": null, "rank": 2, "tied": false }
+    { "quoteId": "<oferta-30-a>", "announcedUnitCost": 30, "displayUnitCost": 30, "offeredQuantity": 6, "lotConditions": { "lotQuantity": 2, "normalPrice": 30, "promotionalPrice": 24, "maxRepetitions": null }, "rank": 1, "tied": true },
+    { "quoteId": "<oferta-30-b>", "announcedUnitCost": 30, "displayUnitCost": 30, "offeredQuantity": 5, "lotConditions": { "lotQuantity": 5, "normalPrice": 30, "promotionalPrice": 27, "maxRepetitions": 1 }, "rank": 1, "tied": true },
+    { "quoteId": "<oferta-35>", "announcedUnitCost": 35, "displayUnitCost": 35, "offeredQuantity": 3, "lotConditions": null, "rank": 2, "tied": false }
   ]
 }
 ```
 
-El ejemplo no afirma que 6 + 5 + 3 sea una asignación válida ni elige cómo repartir; solo muestra las ofertas vigentes y sus condiciones.
+El ejemplo no afirma que 6 + 5 + 3 sea una asignación válida ni elige cómo repartir; solo muestra las ofertas vigentes y sus condiciones. Para importes con más decimales, por ejemplo ofertas de `10.00001` y `10.00002`, ambas pueden mostrar `displayUnitCost: 10`, pero se ordenan por el valor completo y **no** se declaran empatadas.
 
 ### 9.5 Pruebas
 
@@ -145,11 +146,14 @@ El ejemplo no afirma que 6 + 5 + 3 sea una asignación válida ni elige cómo re
 
 - **Tres proveedores, dos ofertas parciales, empate, lotes y reemplazo:** la oferta anterior de 20 del mismo proveedor/producto queda histórica y no compite; las ofertas de 30 empatan en el primer lugar; la de 35 queda segunda; se verifican proveedor, cantidad disponible, reglas de lote, `rank`, `tied`, todos los IDs empatados y la ausencia de `unitPrice`/`subtotal` en la vista.
 - **Parcial más barata que una oferta completa:** el contrato anterior sigue declarando el subtotal de la oferta que cubre las 10 unidades (400), mientras la vista nueva pone primero la oferta parcial de 30 por unidad sin comparar sus 144 (6 unidades) contra 400 (10 unidades).
+- **Sin redondeo entre importes distintos:** `10.00002` del proveedor que ordenaría primero y `10.00001` del segundo no empatan; el segundo queda `rank: 1` y los IDs/empates reflejan solo el valor exacto. Ambos pueden compartir `displayUnitCost: 10`, lo que demuestra que la representación no decide.
+- **Empates reales con cinco decimales:** dos ofertas de `10.00001` comparten `rank: 1`, `tied: true`, `announcedUnitCostTies` y `lowestAnnouncedUnitCostQuoteIds`; una tercera de `10.00002` queda en `rank: 2` aunque su `displayUnitCost` también sea 10.
+- **Condiciones por lote:** el costo anunciado más bajo sin promoción queda primero; dos ofertas con el mismo `10.00002` pero lotes distintos (uno sin límite y otro con máximo 1) empatan en `rank: 2`; no se aplica el precio promocional sin cantidad elegida y se conservan `lotConditions`, `offeredQuantity` y `coversRequestedQuantity`.
 
 
 ### 9.6 Verificación
 
 - `node node_modules/typescript/bin/tsc --noEmit` y `node node_modules/typescript/bin/tsc`: sin errores.
-- Suite completa contra el replica set aislado `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`: **164 tests, 164 pass, 0 fail, 0 skipped**.
+- Suite completa contra el replica set aislado `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`: **167 tests, 167 pass, 0 fail, 0 skipped** (incluye OCR real y MongoDB real; ninguna prueba omitida). Los tres casos nuevos cubren `10.00001`/`10.00002`, empates reales de cinco decimales y condiciones por lote.
 - El cambio es local a esta copia de integración: no se modificó la interfaz, otras copias ni la configuración global, y no se publicó (sin push ni despliegue).
 

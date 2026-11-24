@@ -539,6 +539,12 @@ type OfferUnitCostView = {
   supplierName: string | null;
   /** `unitCost` anunciado por el proveedor; no es un precio promocional aplicado. */
   announcedUnitCost: number | null;
+  /**
+   * Representación de 4 decimales del costo anunciado, solo para mostrar.
+   * No se usa para ordenar, agrupar ni decidir empates: `announcedUnitCost`
+   * conserva el valor completo aceptado por el contrato.
+   */
+  displayUnitCost: number | null;
   offeredQuantity: number;
   coversRequestedQuantity: boolean;
   /** Reglas por lote tal como se anunciaron; no incluyen una aplicación concreta. */
@@ -602,17 +608,21 @@ const offerPriceView = (quote: ComparableQuoteView, item: ComparableItem, reques
 };
 
 /**
- * Costo anunciado con la precisión usada para mostrar precios unitarios
- * (4 decimales). Solo sirve para ordenar y agrupar empates; no es un precio de
- * venta ni aplica descuentos por lote.
+ * Representación de 4 decimales para mostrar el costo anunciado. Es solo
+ * informativa: NUNCA se usa para ordenar, agrupar ni declarar empates. El
+ * contrato guarda `unitCost` como número y acepta más de cuatro decimales; por
+ * eso 10.00001 y 10.00002 son importes distintos.
  */
-const roundAnnouncedUnitCost = (value: number) =>
+const displayAnnouncedUnitCost = (value: number) =>
   Math.round((value + Number.EPSILON) * 10000) / 10000;
 
 /**
  * Ordena TODAS las ofertas vigentes de un producto por costo unitario anunciado.
  *
  * Criterios deliberados:
+ * - Se compara el valor almacenado de `unitCost` sin redondear. El contrato
+ *   acepta más de cuatro decimales; 10.00001 y 10.00002 son importes distintos
+ *   y no pueden declararse empatados. `displayUnitCost` es solo presentación.
  * - No se comparan subtotales: cada oferta puede tener una cantidad disponible
  *   distinta y un subtotal no es comparable entre cantidades diferentes.
  * - Tampoco se deduce un precio promocional: sin una cantidad elegida no se sabe
@@ -625,8 +635,10 @@ const rankOffersByAnnouncedUnitCost = (offers: OfferPriceView[]) => {
   const priced = offers
     .filter(offer => offer.unitCost !== null && Number.isFinite(offer.unitCost))
     .sort((left, right) => {
-      const byCost = roundAnnouncedUnitCost(left.unitCost!) - roundAnnouncedUnitCost(right.unitCost!);
-      if (byCost !== 0) return byCost;
+      // Comparación exacta con el número almacenado. El contrato acepta todos
+      // los decimales de `unitCost`; redondear aquí ordenaría mal y convertiría
+      // importes distintos en un empate falso.
+      if (left.unitCost! !== right.unitCost!) return left.unitCost! < right.unitCost! ? -1 : 1;
       // Desempate estable para la salida; no expresa preferencia por proveedor.
       const bySupplier = (left.supplierId ?? '').localeCompare(right.supplierId ?? '');
       return bySupplier !== 0 ? bySupplier : left.quoteId.localeCompare(right.quoteId);
@@ -634,8 +646,9 @@ const rankOffersByAnnouncedUnitCost = (offers: OfferPriceView[]) => {
 
   const groups: { announcedUnitCost: number; offers: OfferPriceView[] }[] = [];
   for (const offer of priced) {
-    const announcedUnitCost = roundAnnouncedUnitCost(offer.unitCost!);
+    const announcedUnitCost = offer.unitCost!;
     const current = groups[groups.length - 1];
+    // Empate real: mismo valor almacenado. No se agrupa por representación.
     if (current && current.announcedUnitCost === announcedUnitCost) current.offers.push(offer);
     else groups.push({ announcedUnitCost, offers: [offer] });
   }
@@ -651,6 +664,7 @@ const rankOffersByAnnouncedUnitCost = (offers: OfferPriceView[]) => {
         supplierId: offer.supplierId,
         supplierName: offer.supplierName,
         announcedUnitCost: group.announcedUnitCost,
+        displayUnitCost: displayAnnouncedUnitCost(group.announcedUnitCost),
         offeredQuantity: offer.offeredQuantity,
         coversRequestedQuantity: offer.coversRequestedQuantity,
         lotConditions: offer.discount,
@@ -682,6 +696,7 @@ const rankOffersByAnnouncedUnitCost = (offers: OfferPriceView[]) => {
       supplierId: offer.supplierId,
       supplierName: offer.supplierName,
       announcedUnitCost: null,
+      displayUnitCost: null,
       offeredQuantity: offer.offeredQuantity,
       coversRequestedQuantity: offer.coversRequestedQuantity,
       lotConditions: offer.discount,
@@ -792,8 +807,8 @@ export const compareQuotes = async (requestId: string) => {
       historicalOffers,
       ...unitCostRanking,
       note: eligible.length
-        ? '`lowestSubtotal`, `lowestUnitPrice` y `quoteIds` solo consideran ofertas vigentes que cubren la cantidad solicitada y conservan todos los empates de subtotal. `currentOffersByUnitCost` ordena todas las ofertas vigentes del producto, incluidas las parciales, por costo unitario anunciado (`unitCost`), con proveedor, cantidad disponible y reglas por lote. No compara subtotales de cantidades distintas, no aplica precios promocionales sin una cantidad elegida y no elige proveedor.'
-        : 'Ninguna oferta vigente cubre por sí sola la cantidad solicitada; `lowestSubtotal`, `lowestUnitPrice` y `quoteIds` quedan vacíos. `currentOffersByUnitCost` sigue mostrando todas las ofertas vigentes, incluidas las parciales, por costo unitario anunciado (`unitCost`), con proveedor, cantidad disponible y reglas por lote, para que el usuario reparta el producto. No compara subtotales de cantidades distintas, no aplica precios promocionales sin una cantidad elegida y no elige proveedor.',
+        ? '`lowestSubtotal`, `lowestUnitPrice` y `quoteIds` solo consideran ofertas vigentes que cubren la cantidad solicitada y conservan todos los empates de subtotal. `currentOffersByUnitCost` ordena todas las ofertas vigentes del producto, incluidas las parciales, por costo unitario anunciado (`unitCost`) con la precisión guardada, sin redondear para decidir empates; `displayUnitCost` es solo una representación de 4 decimales. Incluye proveedor, cantidad disponible y reglas por lote. No compara subtotales de cantidades distintas, no aplica precios promocionales sin una cantidad elegida y no elige proveedor.'
+        : 'Ninguna oferta vigente cubre por sí sola la cantidad solicitada; `lowestSubtotal`, `lowestUnitPrice` y `quoteIds` quedan vacíos. `currentOffersByUnitCost` sigue mostrando todas las ofertas vigentes, incluidas las parciales, por costo unitario anunciado (`unitCost`) con la precisión guardada, sin redondear para decidir empates; `displayUnitCost` es solo una representación de 4 decimales. Incluye proveedor, cantidad disponible y reglas por lote, para que el usuario reparta el producto. No compara subtotales de cantidades distintas, no aplica precios promocionales sin una cantidad elegida y no elige proveedor.',
     };
   });
 
