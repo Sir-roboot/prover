@@ -1,6 +1,6 @@
 # Correcciones backend: coordinación entre registro de ofertas y cierre
 
-Fecha: 2026-11-23. Trabajo local sobre el Entregable 2 de PROVEr. No se hizo commit, push ni despliegue.
+Fecha: 2026-11-23. Trabajo local sobre el Entregable 2 de PROVEr. Sin push ni despliegue.
 
 ## 1. Problema corregido
 
@@ -48,7 +48,7 @@ Se agregó a `QuoteRequest` como `{ type: Number, default: 0, select: false }`.
 ## 5. Verificación ejecutada
 
 - `node node_modules/typescript/bin/tsc --noEmit` y `node node_modules/typescript/bin/tsc`: sin errores.
-- Suite completa contra la réplica aislada `127.0.0.1:27018` con `directConnection=true`: **57 tests, 57 pass, 0 fail, 0 skipped**. Incluye las pruebas de competencia entre cierre y alta (`tests/quoteConcurrency.test.ts`), las validaciones 400/404/409, las pruebas del flujo de pedidos (`tests/purchaseFlow.test.ts`, `tests/lotPricing.test.ts`), la confirmación efectiva y vigencia por fecha de carga (`tests/confirmationAndFreshness.test.ts`) y el loopback por defecto (`tests/config.test.ts`).
+- Suite completa contra la réplica aislada `127.0.0.1:27018` con `directConnection=true`: **61 tests, 61 pass, 0 fail, 0 skipped**. Incluye las pruebas de competencia entre cierre y alta (`tests/quoteConcurrency.test.ts`), las validaciones 400/404/409, las pruebas del flujo de pedidos con cierre parcial, selección vacía y excesos (`tests/purchaseFlow.test.ts`, `tests/lotPricing.test.ts`), la confirmación efectiva y vigencia por fecha de carga (`tests/confirmationAndFreshness.test.ts`) y el loopback por defecto (`tests/config.test.ts`).
 - Evidencia HTTP real con el servidor compilado y `examples/verify-purchase-flow.cjs`: selección manual, tres pedidos agrupados, bloqueo por precio reciente, confirmación, cierre, reapertura y pedidos `superseded`. Detalle en `docs/FLUJO_PEDIDOS_POR_PROVEEDOR.md`.
 - La ejecución inicial de la suite heredada, antes de configurar la URI de pruebas, usó el valor por defecto `127.0.0.1:27017`. Quedaron dos bases de prueba vacías con prefijo `prover_test_quote_concurrency_`, que se eliminaron para dejar el contenedor como estaba. La base `prover` no se modificó.
 

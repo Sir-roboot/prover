@@ -269,6 +269,152 @@ test('cierra explícitamente después de preparar y conserva los pedidos por pro
   assert.deepEqual(orders.body.orders.map((order: { status: string }) => order.status), ['prepared', 'prepared', 'prepared']);
 });
 
+test('cierra con compra parcial por producto y conserva lo cotizado', async t => {
+  if (skipWithoutReplica(t)) return;
+  const { quoteRequest, first, second, firstSupplier } = await seedScenario(10, 5);
+  const firstOffer = await createOffer(quoteRequest.id, offerBody(firstSupplier.id, [{ productId: first.id, quantity: 10, unitCost: 100 }]));
+  const secondOffer = await createOffer(quoteRequest.id, offerBody(firstSupplier.id, [{ productId: second.id, quantity: 5, unitCost: 20 }]));
+  assert.equal(firstOffer.status, 201, firstOffer.text);
+  assert.equal(secondOffer.status, 201, secondOffer.text);
+
+  // Solo se selecciona el primer producto; el segundo queda cotizado sin pedido.
+  const draft = await saveDraft(quoteRequest.id, [
+    { productId: first.id, quoteId: firstOffer.body._id, quantity: 10 },
+  ]);
+  assert.equal(draft.status, 200, draft.text);
+  assert.equal(draft.body.partial, true);
+  assert.equal(draft.body.canClose, true, JSON.stringify(draft.body.blockingReasons));
+  assert.deepEqual(draft.body.blockingReasons, []);
+  assert.match(draft.body.warnings.join(' '), /Sin selección/);
+  const secondAllocation = draft.body.allocations.find((allocation: { product: { id: string } }) => allocation.product.id === second.id);
+  assert.equal(secondAllocation.selectedQuantity, 0);
+  assert.equal(secondAllocation.complete, false);
+
+  const closed = await closeDraft(quoteRequest.id);
+  assert.equal(closed.status, 200, closed.text);
+  assert.equal(closed.body.orders.length, 1);
+  assert.equal(closed.body.orders[0].items.length, 1);
+  assert.equal(closed.body.orders[0].items[0].productId, first.id);
+  assert.equal(closed.body.orders[0].items[0].quantity, 10);
+  assert.equal(await PurchaseOrder.countDocuments({ requestId: quoteRequest._id }), 1);
+
+  // Lo cotizado se conserva: partidas solicitadas, cotizaciones y selección.
+  const storedRequest = await QuoteRequest.findById(quoteRequest.id).lean();
+  assert.equal(storedRequest?.status, 'closed');
+  assert.equal(storedRequest?.items.length, 2);
+  assert.equal(storedRequest?.items[0].quantity, 10);
+  assert.equal(storedRequest?.items[1].quantity, 5);
+  assert.equal(await Quote.countDocuments({ requestId: quoteRequest._id }), 2);
+  const storedDraft = await PurchaseDraft.findOne({ requestId: quoteRequest._id }).lean();
+  assert.equal(storedDraft?.selections.length, 1);
+  const closeEvent = storedDraft?.history?.find(event => event.action === 'closed');
+  assert.match(String(closeEvent?.detail), /compra parcial/i);
+  assert.match(String(closeEvent?.detail), /10\/10/);
+  assert.match(String(closeEvent?.detail), /0\/5/);
+});
+
+test('cierra con cantidades parciales y genera pedidos solo de lo seleccionado', async t => {
+  if (skipWithoutReplica(t)) return;
+  const { quoteRequest, first, second, firstSupplier } = await seedScenario(10, 5);
+  const firstOffer = await createOffer(quoteRequest.id, offerBody(firstSupplier.id, [{ productId: first.id, quantity: 10, unitCost: 100 }]));
+  const secondOffer = await createOffer(quoteRequest.id, offerBody(firstSupplier.id, [{ productId: second.id, quantity: 5, unitCost: 20 }]));
+  assert.equal(firstOffer.status, 201, firstOffer.text);
+  assert.equal(secondOffer.status, 201, secondOffer.text);
+
+  const draft = await saveDraft(quoteRequest.id, [
+    { productId: first.id, quoteId: firstOffer.body._id, quantity: 7 },
+    { productId: second.id, quoteId: secondOffer.body._id, quantity: 2 },
+  ]);
+  assert.equal(draft.status, 200, draft.text);
+  assert.equal(draft.body.partial, true);
+  assert.equal(draft.body.canClose, true, JSON.stringify(draft.body.blockingReasons));
+  assert.ok(draft.body.allocations.every((allocation: { partial: boolean }) => allocation.partial));
+  assert.match(draft.body.warnings.join(' '), /Compra parcial/);
+
+  const closed = await closeDraft(quoteRequest.id);
+  assert.equal(closed.status, 200, closed.text);
+  assert.equal(closed.body.orders.length, 1);
+  const order = closed.body.orders[0];
+  assert.equal(order.items.length, 2);
+  assert.deepEqual(order.items.map((item: { productId: string; quantity: number }) => [item.productId, item.quantity]).sort(),
+    [[first.id, 7], [second.id, 2]].sort());
+  assert.equal(order.subtotal, 740);
+  assert.equal(order.total, 740);
+  assert.equal(await PurchaseOrder.countDocuments({ requestId: quoteRequest._id }), 1);
+
+  const storedRequest = await QuoteRequest.findById(quoteRequest.id).lean();
+  assert.equal(storedRequest?.status, 'closed');
+  assert.equal(storedRequest?.items[0].quantity, 10);
+  assert.equal(storedRequest?.items[1].quantity, 5);
+  assert.equal(await Quote.countDocuments({ requestId: quoteRequest._id }), 2);
+});
+
+test('no cierra sin selección, responde conflicto claro y no crea pedidos', async t => {
+  if (skipWithoutReplica(t)) return;
+  const { quoteRequest } = await seedScenario(10, 5);
+
+  const draft = await saveDraft(quoteRequest.id, []);
+  assert.equal(draft.status, 200, draft.text);
+  assert.equal(draft.body.draft.status, 'draft');
+  assert.equal(draft.body.draft.selections.length, 0);
+  assert.equal(draft.body.partial, false);
+  assert.equal(draft.body.canClose, false);
+  assert.match(draft.body.blockingReasons.join(' '), /No hay partidas seleccionadas/);
+
+  const conflict = await closeDraft(quoteRequest.id);
+  assert.equal(conflict.status, 409, conflict.text);
+  assert.match(conflict.body.error, /No hay partidas seleccionadas/);
+  assert.equal(await PurchaseOrder.countDocuments({ requestId: quoteRequest._id }), 0);
+  const storedRequest = await QuoteRequest.findById(quoteRequest.id).lean();
+  assert.equal(storedRequest?.status, 'open');
+  const storedDraft = await PurchaseDraft.findOne({ requestId: quoteRequest._id }).lean();
+  assert.equal(storedDraft?.status, 'draft');
+  assert.equal(storedDraft?.selections.length, 0);
+});
+
+test('rechaza excesos de cantidad solicitada u ofrecida al guardar y cerrar', async t => {
+  if (skipWithoutReplica(t)) return;
+  const { quoteRequest, first, second, firstSupplier } = await seedScenario(10, 5);
+  const fullOffer = await createOffer(quoteRequest.id, offerBody(firstSupplier.id, [{ productId: first.id, quantity: 10, unitCost: 100 }]));
+  const shortOffer = await createOffer(quoteRequest.id, offerBody(firstSupplier.id, [{ productId: first.id, quantity: 5, unitCost: 95 }]));
+  const secondOffer = await createOffer(quoteRequest.id, offerBody(firstSupplier.id, [{ productId: second.id, quantity: 5, unitCost: 20 }]));
+  assert.equal(fullOffer.status, 201, fullOffer.text);
+  assert.equal(shortOffer.status, 201, shortOffer.text);
+  assert.equal(secondOffer.status, 201, secondOffer.text);
+
+  const overOffered = await saveDraft(quoteRequest.id, [{ productId: first.id, quoteId: shortOffer.body._id, quantity: 6 }]);
+  assert.equal(overOffered.status, 409, overOffered.text);
+  assert.match(overOffered.body.error, /excede la cantidad ofrecida/);
+
+  // La suma de varias ofertas no puede exceder lo solicitado.
+  const overRequested = await saveDraft(quoteRequest.id, [
+    { productId: first.id, quoteId: fullOffer.body._id, quantity: 10 },
+    { productId: first.id, quoteId: shortOffer.body._id, quantity: 1 },
+  ]);
+  assert.equal(overRequested.status, 409, overRequested.text);
+  assert.match(overRequested.body.error, /excede la solicitada/);
+
+  const valid = await saveDraft(quoteRequest.id, [{ productId: first.id, quoteId: fullOffer.body._id, quantity: 10 }]);
+  assert.equal(valid.status, 200, valid.text);
+
+  // Aunque el borrador se altere fuera del endpoint, el cierre no permite exceder.
+  await PurchaseDraft.updateOne({ requestId: quoteRequest._id }, { $set: { 'selections.0.quantity': 11 } });
+  const overRequestedClose = await closeDraft(quoteRequest.id);
+  assert.equal(overRequestedClose.status, 409, overRequestedClose.text);
+  assert.match(overRequestedClose.body.error, /excede la cantidad solicitada/);
+  assert.equal(await PurchaseOrder.countDocuments({ requestId: quoteRequest._id }), 0);
+  assert.equal((await QuoteRequest.findById(quoteRequest.id).lean())?.status, 'open');
+
+  await PurchaseDraft.updateOne({ requestId: quoteRequest._id }, {
+    $set: { 'selections.0.quoteId': shortOffer.body._id, 'selections.0.quantity': 6 },
+  });
+  const overOfferedClose = await closeDraft(quoteRequest.id);
+  assert.equal(overOfferedClose.status, 409, overOfferedClose.text);
+  assert.match(overOfferedClose.body.error, /excede la cantidad ofrecida/);
+  assert.equal(await PurchaseOrder.countDocuments({ requestId: quoteRequest._id }), 0);
+  assert.equal((await QuoteRequest.findById(quoteRequest.id).lean())?.status, 'open');
+});
+
 test('reabre con historial, conserva pedidos anteriores y permite corregir la compra', async t => {
   if (skipWithoutReplica(t)) return;
   const { quoteRequest, first, second, quotes } = await seedDiscountedOffers();
@@ -432,12 +578,12 @@ test('separa 400 de formato, 404 de referencias ausentes y 409 de estado en el b
   ]);
   assert.equal(overAllocation.status, 409);
 
-  const incomplete = await saveDraft(quoteRequest.id, [{ productId: first.id, quoteId: offerA.body._id, quantity: 8 }]);
-  assert.equal(incomplete.status, 200, incomplete.text);
-  assert.equal(incomplete.body.canClose, false);
-  const incompleteClose = await closeDraft(quoteRequest.id);
-  assert.equal(incompleteClose.status, 409);
-  assert.match(incompleteClose.body.error, /no cubre la cantidad solicitada/);
+  const partialDraft = await saveDraft(quoteRequest.id, [{ productId: first.id, quoteId: offerA.body._id, quantity: 8 }]);
+  assert.equal(partialDraft.status, 200, partialDraft.text);
+  assert.equal(partialDraft.body.canClose, true, JSON.stringify(partialDraft.body.blockingReasons));
+  assert.equal(partialDraft.body.partial, true);
+  assert.deepEqual(partialDraft.body.blockingReasons, []);
+  assert.match(partialDraft.body.warnings.join(' '), /Compra parcial/);
 
   const oldSelection = await request(app).post(`/api/quote-requests/${quoteRequest.id}/selection`).send({ quoteId: offerA.body._id });
   assert.equal(oldSelection.status, 409);

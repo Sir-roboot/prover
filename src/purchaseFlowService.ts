@@ -288,6 +288,9 @@ export const getDraftView = async (requestId: string) => {
       selectedQuantity,
       remaining,
       complete: sameQuantity(selectedQuantity, item.quantity),
+      // Compra parcial válida: se compra solo lo seleccionado. `complete` se
+      // conserva para los clientes anteriores.
+      partial: selectedQuantity > 0 && !sameQuantity(selectedQuantity, item.quantity),
       exceeded: selectedQuantity > item.quantity + 1e-9,
     };
   });
@@ -320,6 +323,7 @@ export const getDraftView = async (requestId: string) => {
 
   const pendingNotifications = (draft.notifications ?? []).filter(notification => !notification.acknowledgedAt);
   const blockingReasons: string[] = [];
+  const warnings: string[] = [];
   if (request.status !== 'open') blockingReasons.push('La solicitud está cerrada');
   if (draft.status !== 'draft') blockingReasons.push('El borrador está cerrado');
   if (!selections.length) blockingReasons.push('No hay partidas seleccionadas');
@@ -327,12 +331,20 @@ export const getDraftView = async (requestId: string) => {
     blockingReasons.push(`Hay ${pendingNotifications.length} precio(s) reciente(s) pendientes de confirmar`);
   }
   for (const allocation of allocations) {
+    const label = allocation.product.name ?? allocation.product.id;
     if (allocation.exceeded) {
-      blockingReasons.push(`La selección de ${allocation.product.name ?? allocation.product.id} excede la cantidad solicitada`);
+      blockingReasons.push(`La selección de ${label} excede la cantidad solicitada`);
+    } else if (allocation.selectedQuantity === 0) {
+      // Dejar una partida sin seleccionar ya no bloquea el cierre: simplemente
+      // no se generará pedido de ella y lo cotizado se conserva en la solicitud.
+      if (selections.length) {
+        warnings.push(`Sin selección para ${label}: no se generará pedido de ${allocation.requestedQuantity} ${allocation.product.unit ?? 'unidad(es)'}`);
+      }
     } else if (!allocation.complete) {
-      blockingReasons.push(`Faltan ${allocation.remaining} ${allocation.product.unit ?? 'unidad(es)'} de ${allocation.product.name ?? allocation.product.id}`);
+      warnings.push(`Compra parcial de ${label}: se comprarán ${allocation.selectedQuantity} de ${allocation.requestedQuantity} ${allocation.product.unit ?? 'unidad(es)'}`);
     }
   }
+  const partial = selections.length > 0 && allocations.some(allocation => allocation.selectedQuantity === 0 || allocation.partial);
 
   return {
     request: {
@@ -354,6 +366,8 @@ export const getDraftView = async (requestId: string) => {
     },
     groupedOrders: buildOrderGroups(selections, quotesById, suppliersById),
     allocations,
+    partial,
+    warnings,
     recentPrices,
     pendingNotifications,
     canClose: blockingReasons.length === 0,
@@ -416,6 +430,20 @@ export const saveDraft = async (requestId: string, input: DraftSelectionInput[])
       const requestedQuantity = requested.get(productId) ?? 0;
       if (selectedQuantity > requestedQuantity + 1e-9) {
         throw httpError(409, `La cantidad seleccionada excede la solicitada para el producto ${productId}`);
+      }
+    }
+    // La suma por oferta y producto tampoco puede exceder lo ofrecido, aunque
+    // una misma oferta llegara repetida por una vía distinta al controlador.
+    const selectedByOffer = new Map<string, number>();
+    for (const selection of selections) {
+      const key = `${String(selection.quoteId).toLowerCase()}:${String(selection.productId).toLowerCase()}`;
+      selectedByOffer.set(key, roundQuantity((selectedByOffer.get(key) ?? 0) + selection.quantity));
+    }
+    for (const [key, selectedQuantity] of selectedByOffer) {
+      const [quoteId, productId] = key.split(':');
+      const offerItem = quotesById.get(quoteId)?.items.find(item => String(item.productId).toLowerCase() === productId);
+      if (!offerItem || selectedQuantity > offerItem.quantity + 1e-9) {
+        throw httpError(409, 'La cantidad seleccionada excede la cantidad ofrecida');
       }
     }
 
@@ -675,10 +703,13 @@ export const confirmDraftPrices = async (requestId: string, input: ConfirmDraftP
 };
 
 /**
- * Cierre explícito: solo después de preparar la selección completa. Genera un
- * pedido persistido por proveedor (sin envío ni impuestos de compra), cierra la
- * solicitud y conserva el historial. Si algo falla, la transacción revierte toda
- * la preparación: no quedan pedidos ni estado parcial.
+ * Cierre explícito: prepara un pedido por proveedor con lo efectivamente
+ * seleccionado. No exige cubrir todas las partidas ni cantidades solicitadas:
+ * se admite la compra parcial y lo cotizado se conserva en la solicitud y sus
+ * cotizaciones. Genera un pedido persistido por proveedor (sin envío ni
+ * impuestos de compra), cierra la solicitud y conserva el historial. Si algo
+ * falla, la transacción revierte toda la preparación: no quedan pedidos ni
+ * estado parcial.
  */
 export const closeDraft = async (requestId: string) => {
   await runInTransaction(async session => {
@@ -690,7 +721,9 @@ export const closeDraft = async (requestId: string) => {
     if (draft.status !== 'draft') throw httpError(409, 'El borrador ya está cerrado');
 
     const selections = draft.selections as unknown as SelectionLike[];
-    if (!selections.length) throw httpError(409, 'No hay partidas seleccionadas');
+    if (!selections.length) {
+      throw httpError(409, 'No hay partidas seleccionadas; selecciona al menos una oferta y cantidad para cerrar');
+    }
     const pending = draft.notifications.filter(notification => !notification.acknowledgedAt);
     if (pending.length) {
       throw httpError(409, `Hay ${pending.length} precio(s) reciente(s) pendientes de confirmar`);
@@ -704,26 +737,41 @@ export const closeDraft = async (requestId: string) => {
       const productId = String(selection.productId);
       selectedTotals.set(productId, roundQuantity((selectedTotals.get(productId) ?? 0) + selection.quantity));
     }
+    for (const productId of selectedTotals.keys()) {
+      if (!requested.has(productId)) {
+        throw httpError(409, 'La selección incluye un producto que no pertenece a la solicitud');
+      }
+    }
     for (const [productId, requestedQuantity] of requested) {
       const selectedQuantity = selectedTotals.get(productId) ?? 0;
       const label = productNames.get(productId) ?? productId;
       if (selectedQuantity > requestedQuantity + 1e-9) {
         throw httpError(409, `La selección de ${label} excede la cantidad solicitada`);
       }
-      if (!sameQuantity(selectedQuantity, requestedQuantity)) {
-        throw httpError(409, `La selección de ${label} no cubre la cantidad solicitada`);
-      }
+      // Se permite seleccionar menos de lo solicitado: el cierre es parcial.
     }
 
     const quoteIds = [...new Set(selections.map(selection => idOf(selection.quoteId)))];
     const quotes = await Quote.find({ _id: { $in: quoteIds } }).session(session).lean() as unknown as QuoteLike[];
     if (quotes.length !== quoteIds.length) throw httpError(409, 'Una cotización del borrador ya no existe');
     const quotesById = new Map(quotes.map(quote => [idOf(quote._id), quote]));
+    const selectedByOffer = new Map<string, number>();
     for (const selection of selections) {
       const quote = quotesById.get(idOf(selection.quoteId));
       const item = quoteItemFor(quote, selection.productId);
-      if (!quote || String(quote.requestId) !== String(request._id) || !item || item.quantity < selection.quantity) {
+      if (!quote || String(quote.requestId) !== String(request._id) || !item) {
         throw httpError(409, 'Una cotización del borrador ya no corresponde a la selección');
+      }
+      const key = `${idOf(selection.quoteId)}:${idOf(selection.productId)}`;
+      selectedByOffer.set(key, roundQuantity((selectedByOffer.get(key) ?? 0) + selection.quantity));
+    }
+    // Se valida la suma por oferta y producto, no solo cada línea: ninguna
+    // selección puede exceder lo que esa oferta sigue ofreciendo.
+    for (const [key, selectedQuantity] of selectedByOffer) {
+      const [quoteId, productId] = key.split(':');
+      const offeredQuantity = quoteItemFor(quotesById.get(quoteId), productId)?.quantity ?? 0;
+      if (selectedQuantity > offeredQuantity + 1e-9) {
+        throw httpError(409, 'La cantidad seleccionada excede la cantidad ofrecida');
       }
     }
 
@@ -732,6 +780,19 @@ export const closeDraft = async (requestId: string) => {
     const suppliersById = new Map(suppliers.map(supplier => [String(supplier._id), { name: supplier.name }]));
     const groups = buildOrderGroups(selections, quotesById, suppliersById);
     const now = new Date();
+    // Resumen auditable de lo solicitado frente a lo efectivamente comprado.
+    // La solicitud y sus cotizaciones no se modifican: la información de lo
+    // cotizado permanece completa aunque el cierre sea parcial.
+    const coverage = [...requested.entries()].map(([productId, requestedQuantity]) => {
+      const selectedQuantity = selectedTotals.get(productId) ?? 0;
+      const label = productNames.get(productId) ?? productId;
+      return `${label}: ${selectedQuantity}/${requestedQuantity}`;
+    });
+    const partial = [...requested.entries()].some(([productId, requestedQuantity]) =>
+      !sameQuantity(selectedTotals.get(productId) ?? 0, requestedQuantity));
+    const closeDetail = partial
+      ? `Cierre explícito con compra parcial (seleccionado/solicitado): ${coverage.join('; ')}`
+      : 'Cierre explícito después de preparar los pedidos';
 
     const requestWrite = await QuoteRequest.findOneAndUpdate(
       { _id: request._id, status: 'open' },
@@ -748,7 +809,7 @@ export const closeDraft = async (requestId: string) => {
           history: {
             $each: [
               { action: 'orders-prepared', at: now, detail: `${groups.length} pedido(s) preparado(s)` },
-              { action: 'closed', at: now, detail: 'Cierre explícito después de preparar los pedidos' },
+              { action: 'closed', at: now, detail: closeDetail },
             ],
           },
         },
