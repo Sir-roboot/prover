@@ -6,7 +6,8 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "node tests/run-tests.cjs",
+    "test": "tsc && node tests/run-tests.cjs && jest --config jest.config.cjs --runInBand",
+    "test:jest": "tsc && jest --config jest.config.cjs --runInBand",
     "evidence:cleanup": "tsx src/imports/evidenceCleanup.ts"
   },
   "dependencies": {
@@ -27,6 +28,7 @@
     "@types/multer": "^2.2.0",
     "@types/node": "^22.10.5",
     "@types/supertest": "^6.0.3",
+    "jest": "^30.5.1",
     "pdf-lib": "^1.17.1",
     "supertest": "^7.1.4",
     "tsx": "^4.20.5",

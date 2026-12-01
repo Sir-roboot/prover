@@ -1,8 +1,8 @@
 # PROVEr
 
-Backend para que una PYME registre proveedores, configure precios de venta, compare cotizaciones recibidas por diferentes canales y tome una decisión de compra. Avance local del entregable 2 del proyecto integrador TDS, Otoño 2026.
+Backend para que una PYME registre proveedores, configure precios de venta, compare cotizaciones recibidas por diferentes canales y tome una decisión de compra. Proyecto integrador TDS, Otoño 2026: alcance de cierre para el entregable 4, con ejecución local.
 
-Al preparar el Entregable 2, el repositorio remoto público contenía el Entregable 1 y los cambios nuevos estaban en commits locales, pendientes de la revisión y autorización del estudiante para subirlos.
+El reporte de la entrega 2 conserva la situación de publicación existente al 24 de noviembre de 2026. Para evaluar la versión final, consulta la rama y el commit indicados en el reporte de cierre y verifica que estén disponibles en el repositorio remoto.
 
 ## Requisitos
 
@@ -20,7 +20,7 @@ Si usas un MongoDB instalado directamente, arráncalo con `--replSet rs0` e inic
 
 **Sin autenticación, la API escucha solo en `127.0.0.1` por defecto.** La variable `HOST` puede sobrescribir la interfaz, pero esta entrega no implementa identidad, autorización ni TLS: no debe exponerse fuera de localhost. Si se define un `HOST` no loopback, el servidor lo advierte al arrancar.
 
-Para compilar: `npm run build`; para ejecutar el compilado: `npm start`; para las pruebas: `npm test`. Las pruebas de integración necesitan un replica set; si no está disponible se marcan como omitidas, y si está pero es standalone, las pruebas de transacciones se omiten también. Puedes apuntar las pruebas a otro puerto con `PROVER_TEST_MONGODB=mongodb://127.0.0.1:27020` (sin nombre de base) o, preferentemente, con una URI completa mediante `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`; en ambos casos cada archivo usa una base de prueba única que elimina al terminar. La réplica aislada publicada en otro puerto requiere `directConnection=true`.
+Para compilar: `npm run build`; para ejecutar el compilado: `npm start`. `npm test` compila y ejecuta la suite previa con el ejecutor de Node y después las pruebas de integración con Jest. `npm run test:jest` ejecuta solamente las pruebas de Jest sobre la selección, el cierre y la reapertura. Ambas necesitan MongoDB; Jest exige un replica set o mongos y falla si no está disponible. En la suite de Node algunas pruebas se marcan como omitidas si falta la base o si es standalone, por lo que debe revisarse también el número de omisiones. Puedes apuntar las pruebas a otro puerto con `PROVER_TEST_MONGODB=mongodb://127.0.0.1:27020` (sin nombre de base) o, preferentemente, con una URI completa mediante `PROVER_TEST_MONGODB_URI=mongodb://127.0.0.1:27018/?directConnection=true`; en ambos casos cada archivo usa una base de prueba única que elimina al terminar. La réplica aislada publicada en otro puerto requiere `directConnection=true`.
 
 ## Flujo mínimo para demostrar las tres features
 

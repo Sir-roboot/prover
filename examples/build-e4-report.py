@@ -1,0 +1,123 @@
+"""Construye el reporte incremental E4 sin modificar el reporte histórico E2."""
+from argparse import ArgumentParser
+from html import escape
+from pathlib import Path
+import re
+from urllib.parse import urlparse
+
+parser = ArgumentParser()
+parser.add_argument('--codigo', required=True, help='Commit del código y las pruebas que se evaluaron')
+parser.add_argument('--fecha', required=True, help='Fecha de la revisión, en formato AAAA-MM-DD')
+parser.add_argument('--video', default='', help='URL pública o no listada de YouTube')
+args = parser.parse_args()
+if not re.fullmatch(r'[0-9a-f]{40}', args.codigo):
+    parser.error('--codigo debe ser un hash Git completo')
+if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', args.fecha):
+    parser.error('--fecha debe tener formato AAAA-MM-DD')
+if args.video and (urlparse(args.video).scheme != 'https' or urlparse(args.video).hostname not in
+                   {'youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com'}):
+    parser.error('--video debe ser un enlace HTTPS de YouTube')
+
+root = Path(__file__).resolve().parents[1]
+previous = (root / 'docs/entregable_2/PROVER_ENTREGABLE_2.html').read_text(encoding='utf-8')
+style = re.search(r'<style>(.*?)</style>', previous, re.S).group(1)
+body = previous.split('<body>', 1)[1].rsplit('</body>', 1)[0]
+# El anexo mantiene las capturas históricas en su ubicación original.
+body = body.replace('src="evidencia/', 'src="../entregable_2/evidencia/')
+body = body.replace('src="evidencia_final_2026-11-24/', 'src="../entregable_2/evidencia_final_2026-11-24/')
+video = (f'<a href="{escape(args.video, quote=True)}">{escape(args.video)}</a>' if args.video else
+         '<strong>PENDIENTE: insertar el enlace público o no listado que proporcione el estudiante.</strong>')
+state = 'Con enlace de video proporcionado' if args.video else 'BORRADOR: falta el enlace del video'
+code = escape(args.codigo)
+date = escape(args.fecha)
+
+front = f'''<section class="cover">
+  <div><p class="eyebrow">ITESO · Tecnologías de desarrollo en el servidor</p>
+  <h1>PROVEr</h1><p class="subtitle">Sistema de apoyo a compras, proveedores y cotizaciones</p>
+  <div class="cover-box"><p><strong>Proyecto integrador · Entregable 4 de 4</strong></p>
+  <p>Reporte incremental de cierre técnico</p><p><strong>{state}</strong></p></div></div>
+  <div><p><strong>Integrante:</strong> Santiago Ortiz Soto</p><p><strong>Grupo:</strong> O2026_ESI3944O</p>
+  <p><strong>Fecha de revisión:</strong> {date}</p>
+  <p><strong>Repositorio:</strong> <a href="https://github.com/Sir-roboot/prover">github.com/Sir-roboot/prover</a></p>
+  <p><strong>Rama prevista:</strong> main · <strong>Commit del código y pruebas:</strong> <code>{code}</code></p>
+  <p><strong>Publicación:</strong> comprobar que el commit esté en el repositorio remoto antes de entregar.</p></div>
+</section>
+<div class="notice"><strong>Estado:</strong> este reporte conserva como anexo el documento de E2, incluida la evidencia histórica de E1 y E2. Según indicó el estudiante, el profesor eliminó la entrega 3 y el curso pasó de E2 a E4. Las pruebas Jest aquí presentadas se prepararon para E4; no se presentan como una entrega 3 realizada. El video y su enlace son responsabilidad del estudiante.</div>
+
+<h2>1. Problema, usuarios y alcance final</h2>
+<p>Las pequeñas empresas reciben precios y condiciones por mensajes, documentos o contacto directo. PROVEr reúne esos datos para que la persona encargada de compras o la dueña del negocio compare ofertas, calcule precios de venta sugeridos y prepare pedidos sin sustituir su decisión.</p>
+<p>La versión revisada es una API local con catálogos de proveedores y productos, solicitudes de cotización, captura manual, importación asistida, comparación, historial y preparación de pedidos. La importación produce datos revisables: no confirma una compra ni selecciona automáticamente un proveedor. El sistema no envía pedidos a terceros.</p>
+<p>No se implementaron una interfaz final, identidad de usuario, permisos ni aislamiento entre empresas. La API está pensada para demostración local: no debe exponerse públicamente como servicio de compras real sin esas protecciones. Los roles y una posible configuración guiada quedan como trabajo futuro.</p>
+
+<h2>2. Arquitectura y repositorio</h2>
+<div class="diagram">Cliente HTTP → Express / routers → controladores → servicios y reglas → modelos Mongoose → MongoDB
+                              ← respuesta JSON y errores ←
+Importaciones → validación de contenido / extracción / revisión humana → confirmación transaccional
+Adjuntos y evidencia → almacenamiento local de archivos + referencias en MongoDB</div>
+<p><code>src/app.ts</code> monta las rutas. Los módulos <code>supplier*</code>, <code>product*</code> y <code>quoteRequest*</code> separan rutas, controladores y servicios; <code>purchaseFlow*</code> implementa el borrador y los pedidos. <code>models.ts</code> define la persistencia; <code>imports/</code> y <code>attachments/</code> procesan archivos. <code>tests/</code> conserva la regresión con Node y <code>tests-jest/</code> la feature evaluada con Jest. El README describe instalación, ejecución y límites.</p>
+<p>MongoDB funciona como replica set de un miembro para permitir transacciones. Las ofertas y el cierre compiten mediante una escritura condicionada sobre la solicitud; si el cierre gana, la operación de alta aborta y no persiste una oferta posterior.</p>
+
+<h2>3. Features y reglas de negocio</h2>
+<table><tr><th>Feature</th><th>Comportamiento implementado</th></tr>
+<tr><td>Catálogos y precios</td><td>Registra proveedores, departamentos y productos; calcula el precio sugerido con reglas configuradas y conserva el cálculo al registrar la cotización.</td></tr>
+<tr><td>Ofertas y comparación</td><td>Permite ofertas parciales, muestra precios y empates y conserva las ofertas históricas; la persona elige.</td></tr>
+<tr><td>Compra por proveedor</td><td>El borrador permite dividir un producto entre proveedores, respetar descuentos por lotes y cerrar con una selección parcial. Se genera un pedido por proveedor sin enviarlo automáticamente.</td></tr>
+<tr><td>Vigencia e historial</td><td>La última carga por proveedor y producto determina la oferta vigente; los cambios requieren confirmación y las ofertas anteriores permanecen en el historial.</td></tr>
+<tr><td>Archivos e importación</td><td>Admite CSV, XLSX, PDF y JPG/PNG; valida contenido, ofrece revisión humana y conserva evidencia según las reglas documentadas.</td></tr>
+<tr><td>Cierre y reapertura</td><td>Una solicitud cerrada no recibe nuevas ofertas. Al reabrir se conserva el historial de la decisión.</td></tr></table>
+<p>Los cargos adicionales de compra se muestran separados del costo unitario. No se inventan impuestos de compra. Las reglas de impuestos de venta son configuradas por el usuario.</p>
+
+<h2>4. Flujo principal y API</h2>
+<p>La persona registra proveedores, departamento y productos; crea una solicitud; carga ofertas; consulta la comparación; guarda una selección en el borrador y cierra para preparar pedidos. Si cambia una oferta vigente, revisa el aviso y confirma o modifica su selección. Puede reabrir y conservar las decisiones previas.</p>
+<table><tr><th>Método y endpoint</th><th>Propósito</th></tr>
+<tr><td><code>POST /api/suppliers</code>, <code>/api/departments</code>, <code>/api/products</code></td><td>Crear catálogos.</td></tr>
+<tr><td><code>POST /api/quote-requests</code></td><td>Crear solicitud abierta.</td></tr>
+<tr><td><code>POST /api/quote-requests/:id/offers</code></td><td>Registrar una oferta, incluidas ofertas parciales.</td></tr>
+<tr><td><code>GET /api/quote-requests/:id/comparison</code></td><td>Consultar comparación y empates.</td></tr>
+<tr><td><code>PUT /api/quote-requests/:id/draft</code></td><td>Guardar la selección manual, con cantidades y proveedores elegidos.</td></tr>
+<tr><td><code>POST /api/quote-requests/:id/draft/close</code></td><td>Cerrar una selección válida y preparar pedidos por proveedor.</td></tr>
+<tr><td><code>POST /api/quote-requests/:id/draft/reopen</code></td><td>Reabrir conservando el historial.</td></tr>
+<tr><td><code>GET /api/products/:id/quote-history</code></td><td>Consultar costos y sugerencias históricas.</td></tr>
+<tr><td><code>POST /api/imports/inspect</code> y <code>/api/imports/confirm</code></td><td>Inspeccionar y confirmar filas tras revisión humana.</td></tr></table>
+<p>Se conserva además la ruta compatible <code>POST /api/quote-requests/:id/selection</code> para elegir una cotización completa; el flujo de borrador admite la compra dividida y parcial. El detalle de contratos y ejemplos se encuentra en el README y en el anexo histórico.</p>
+
+<h2>5. Errores y seguridad</h2>
+<table><tr><th>HTTP</th><th>Ejemplo</th></tr><tr><td>400</td><td>Identificador o cuerpo inválido.</td></tr><tr><td>404</td><td>Identificador válido de un recurso que no existe.</td></tr><tr><td>409</td><td>Solicitud cerrada, oferta ajena, selección obsoleta o conflicto de estado.</td></tr><tr><td>500</td><td>Error interno; la respuesta no expone detalles internos.</td></tr></table>
+<p>Los adjuntos validan identificador y contenido, limitan el tamaño y usan limpieza compensatoria al fallar una operación. La API escucha en localhost por defecto. La validación de Host y Origin mitiga algunas solicitudes web, pero no sustituye autenticación, autorización ni TLS.</p>
+
+<h2>6. Testing: selección, cierre y reapertura</h2>
+<p>Se eligió el cierre de una solicitud por su relación con la integridad de ofertas y la elección humana. La ruta compatible de una cotización se prueba con Jest y MongoDB real; la regresión existente también cubre el flujo de pedidos divididos, sus transacciones y las carreras entre altas y cierre.</p>
+<table><tr><th>Tipo</th><th>Caso</th><th>Resultado esperado</th></tr>
+<tr><td>Happy path</td><td>Elegir manualmente una oferta empatada.</td><td>200; solicitud cerrada y elección persistida.</td></tr>
+<tr><td>Error</td><td>ID inválido o solicitud inexistente.</td><td>400 o 404, respectivamente.</td></tr>
+<tr><td>Error</td><td>Oferta de otra solicitud.</td><td>409; la solicitud sigue abierta.</td></tr>
+<tr><td>Edge case</td><td>Dos selecciones simultáneas.</td><td>Una respuesta 200 y una 409; solo una elección persistida.</td></tr>
+<tr><td>Edge case</td><td>Registrar una oferta después del cierre.</td><td>409; no aumenta el número de ofertas.</td></tr>
+<tr><td>Happy path</td><td>Reabrir y elegir otra oferta.</td><td>La selección cambia y el historial conserva ambos eventos.</td></tr></table>
+<p><strong>Resultado de la revisión del {date}:</strong> en una instalación limpia se ejecutaron <code>npm install</code>, <code>npm run build</code> y <code>npm test</code>. La regresión de Node registró <strong>183 pruebas aprobadas, 0 fallidas y 0 omitidas</strong>; Jest registró <strong>6 pruebas aprobadas, 0 fallidas</strong>. Las bases de prueba tienen nombres únicos y se eliminan al terminar. El resumen reproducible está en <code>docs/entregable_4/evidencia/RESULTADOS.md</code>.</p>
+
+<h2>7. Evidencia funcional y reproducibilidad</h2>
+<p>El anexo conserva requests y respuestas completas de las primeras entregas y las capturas HTTP paginadas del 24 de noviembre de 2026: comparación de ofertas, borrador dividido, cierre, pedidos persistidos, rechazo posterior al cierre, historial, importación, adjuntos y errores. Son evidencia histórica del commit identificado en ese anexo; los resultados de pruebas E4 corresponden al commit de código indicado en esta portada.</p>
+<div class="e2-code">npm install\n# Copiar .env.example a .env y ajustar si es necesario\ndocker compose up -d\nnpm run build\nnpm test\nnpm run dev\n# Al terminar: docker compose stop mongodb</div>
+<p>Requisitos: Node 20.16 o superior, npm, Docker Compose o MongoDB 7 con replica set. El servicio se publica en loopback por defecto y el volumen de MongoDB se conserva al detenerlo. No se debe subir un archivo <code>.env</code> con credenciales.</p>
+
+<h2>8. Repositorio y video</h2>
+<p>Repositorio: <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a>. Rama prevista: <code>main</code>. Commit del código y pruebas revisado: <code>{code}</code>. El reporte se incorpora después de ese commit; antes de entregar debe comprobarse que la rama remota incluya ambos.</p>
+<p><strong>Video de demostración en YouTube:</strong> {video}</p>
+<p>La consigna indica que el video debe ser accesible y mostrar request, componentes de backend, regla de negocio, persistencia, response y una ejecución real. Su enlace debe comprobarse antes de entregar.</p>
+<p><strong>Deploy:</strong> no se incluye una URL pública en esta versión; el despliegue es opcional y la implementación descrita se verifica localmente.</p>
+
+<h2>9. Conclusiones y mejoras futuras</h2>
+<p>PROVEr organiza ofertas dispersas y ayuda a preparar compras sin reemplazar la decisión de la persona. La separación entre rutas, servicios, modelos y reglas facilita estudiar cada flujo; la coordinación entre alta y cierre fue una decisión esencial para evitar guardar ofertas después de cerrar.</p>
+<p>La mayor dificultad técnica fue combinar importaciones, revisión humana, versiones de ofertas y concurrencia sin perder evidencia. Un problema detectado durante el desarrollo permitía que una oferta se guardara después del cierre: se corrigió coordinando ambas escrituras y se incorporaron pruebas de carrera. Los casos automáticos y la regresión permiten volver a verificar errores, estados y persistencia al modificar el sistema.</p>
+<p>En una iteración futura convendría definir desde el inicio los contratos y la estrategia de pruebas, incorporar autenticación y permisos configurables, diseñar la interfaz web y evaluar almacenamiento y procesamiento en la nube. El envío automático de pedidos y una eventual publicación requieren decisiones adicionales del usuario y medidas de seguridad.</p>
+<div class="page-break"></div><h2>Anexo: reporte incremental de E1 y E2</h2>
+<div class="notice">El contenido siguiente se conserva como registro histórico fechado de las entregas anteriores. Sus referencias a ramas, publicación, alcance y resultados describen ese momento y no sustituyen el estado de E4 indicado al principio.</div>
+'''
+
+out = root / 'docs/entregable_4/PROVER_ENTREGABLE_4.html'
+out.parent.mkdir(parents=True, exist_ok=True)
+out.write_text('<!doctype html><html lang="es"><head><meta charset="utf-8">'
+               '<title>PROVEr · Entregable 4</title><style>' + style + '</style></head><body>'
+               + front + body + '</body></html>', encoding='utf-8')
+print(out)
