@@ -81,6 +81,73 @@ function navigate(name: string): void {
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
+type TourStep = { title: string; page: string; instructions: string[] };
+const tourSteps: TourStep[] = [
+  { title: '1. Crear un departamento y un producto', page: 'productos', instructions: [
+    'En Productos, pulsa «Departamento». Como ejemplo, registra Bebidas con recargo de 30 % y sin impuesto.',
+    'Pulsa «Producto» y registra Agua de 1 L, unidad pieza, en el departamento Bebidas.',
+  ] },
+  { title: '2. Registrar proveedores', page: 'proveedores', instructions: [
+    'Agrega dos proveedores de ejemplo: Proveedor A y Proveedor B.',
+    'Para cada uno, escribe un contacto ficticio y un canal, por ejemplo correo.',
+  ] },
+  { title: '3. Crear una solicitud', page: 'solicitudes', instructions: [
+    'Pulsa «Nueva solicitud», escribe Compra de prueba y agrega el producto Agua de 1 L con cantidad 10.',
+    'Al crearla, la solicitud se selecciona para que puedas registrar sus ofertas.',
+  ] },
+  { title: '4. Registrar ofertas', page: 'solicitudes', instructions: [
+    'Pulsa «Registrar oferta» y captura para Proveedor A: 10 piezas a $100 cada una.',
+    'Registra otra oferta para Proveedor B: 10 piezas a $90 cada una. En ambas indica entrega, pago y canal; por ejemplo, 1 día, contado y correo.',
+    'También puedes capturar condiciones de descuento por lote si el proveedor las indicó.',
+  ] },
+  { title: '5. Comparar y guardar un borrador', page: 'solicitudes', instructions: [
+    'Revisa las ofertas vigentes, sus condiciones y cargos. El sistema informa precios, pero tú eliges.',
+    'Como ejemplo, escribe 4 piezas para Proveedor A y 6 para Proveedor B; luego pulsa «Guardar borrador».',
+    'El resumen agrupa la compra por proveedor y muestra por separado los cargos adicionales.',
+  ] },
+  { title: '6. Cerrar la solicitud', page: 'solicitudes', instructions: [
+    'Si aparecen avisos de cambios de precio, revísalos y confírmalos antes de continuar.',
+    'Pulsa «Preparar pedidos y cerrar» y confirma. Se pueden comprar cantidades parciales.',
+    'El cierre prepara los pedidos, pero no los envía automáticamente a los proveedores.',
+  ] },
+  { title: '7. Consultar pedidos e historial', page: 'pedidos', instructions: [
+    'Consulta los pedidos preparados para cada proveedor y sus cantidades.',
+    'En Solicitudes puedes reabrir una compra cerrada; en Productos puedes consultar el historial de precios.',
+  ] },
+  { title: '8. Importar una lista (opcional)', page: 'importar', instructions: [
+    'Selecciona una solicitud abierta y un archivo CSV, Excel, PDF, JPG o PNG.',
+    'Inspecciona el archivo, revisa las filas y confirma solo las ofertas que quieras guardar. Puedes omitir productos que no estén en la solicitud.',
+  ] },
+];
+let tourIndex = 0;
+function renderTour(goToSection: boolean): void {
+  const step = tourSteps[tourIndex];
+  if (goToSection) navigate(step.page);
+  $('#tour-title').textContent = step.title;
+  $('#tour-progress').textContent = `Paso ${tourIndex + 1} de ${tourSteps.length}`;
+  const list = document.createElement('ol');
+  step.instructions.forEach(instruction => { const item = document.createElement('li'); item.textContent = instruction; list.append(item); });
+  $('#tour-description').replaceChildren(list);
+  $<HTMLButtonElement>('#tour-previous').disabled = tourIndex === 0;
+  $('#tour-next').textContent = tourIndex === tourSteps.length - 1 ? 'Finalizar' : 'Siguiente';
+  $('#tour-go').textContent = `Ir a ${pageTitles[step.page]}`;
+}
+function closeTour(): void {
+  $('#tour-panel').hidden = true;
+  $('#tour-open').setAttribute('aria-expanded', 'false');
+  $<HTMLButtonElement>('#tour-open').focus();
+}
+$<HTMLButtonElement>('#tour-open').addEventListener('click', () => {
+  tourIndex = 0; $('#tour-panel').hidden = false; $('#tour-open').setAttribute('aria-expanded', 'true'); renderTour(true);
+});
+$<HTMLButtonElement>('#tour-close').addEventListener('click', closeTour);
+$<HTMLButtonElement>('#tour-previous').addEventListener('click', () => { if (tourIndex > 0) { tourIndex--; renderTour(true); } });
+$<HTMLButtonElement>('#tour-next').addEventListener('click', () => {
+  if (tourIndex === tourSteps.length - 1) closeTour();
+  else { tourIndex++; renderTour(true); }
+});
+$<HTMLButtonElement>('#tour-go').addEventListener('click', () => navigate(tourSteps[tourIndex].page));
+
 function renderDashboard(): void {
   $('#metric-open').textContent = String(state.requests.filter(request => request.status === 'open').length);
   $('#metric-closed').textContent = String(state.requests.filter(request => request.status === 'closed').length);

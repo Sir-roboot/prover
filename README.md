@@ -32,6 +32,8 @@ Para una instalación nueva se requiere npm, que normalmente se instala junto co
 
 Desde la interfaz se pueden registrar departamentos, productos y proveedores; crear solicitudes con varios productos; registrar ofertas manuales y sus descuentos por lote; comparar ofertas vigentes; repartir un producto entre proveedores; guardar un borrador, confirmar avisos de precio, cerrar y reabrir la solicitud y consultar pedidos e historial. La búsqueda de productos admite texto o una expresión regular opcional. Los pedidos se preparan para que el usuario contacte a los proveedores; no se envían automáticamente.
 
+Para probar el flujo desde cero, abre la aplicación y pulsa **Recorrido guiado** en la parte superior. La guía propone datos ficticios y explica cómo crear catálogos y solicitudes, comparar ofertas, preparar pedidos e importar una lista. La guía no registra datos por sí sola: los ejemplos se guardan en la base configurada únicamente cuando la persona realiza y confirma cada operación.
+
 La pantalla de importación permite subir archivos admitidos, inspeccionar el texto o las filas y confirmar manualmente las ofertas. En esta interfaz las filas se asocian a productos que ya pertenecen a la solicitud; las demás se omiten para capturarlas después. La API conserva sus capacidades adicionales de creación y asociación explícitas. Los archivos adjuntos se pueden subir o reemplazar desde cada oferta y descargar mediante el enlace correspondiente.
 
 Si usas un MongoDB instalado directamente, arráncalo con `--replSet rs0` e inicia el conjunto (`rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})`). `src/server.ts` comprueba al arrancar que haya replica set o mongos y falla con un mensaje claro si es standalone.

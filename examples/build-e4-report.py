@@ -72,7 +72,7 @@ Adjuntos y evidencia → almacenamiento local de archivos + referencias en Mongo
 
 <h2>3. Features y reglas de negocio</h2>
 <table><tr><th>Feature</th><th>Comportamiento implementado</th></tr>
-<tr><td>Interfaz web</td><td>Pantallas para catálogos, solicitudes, comparación, pedidos e importación revisada. El navegador usa la API del mismo servidor y Bootstrap local.</td></tr>
+<tr><td>Interfaz web</td><td>Pantallas para catálogos, solicitudes, comparación, pedidos e importación revisada. Incluye un recorrido guiado opcional. El navegador usa la API del mismo servidor y Bootstrap local.</td></tr>
 <tr><td>Catálogos y precios</td><td>Registra proveedores, departamentos y productos; calcula el precio sugerido con reglas configuradas y conserva el cálculo al registrar la cotización.</td></tr>
 <tr><td>Ofertas y comparación</td><td>Permite ofertas parciales, muestra precios y empates y conserva las ofertas históricas; la persona elige.</td></tr>
 <tr><td>Compra por proveedor</td><td>El borrador permite dividir un producto entre proveedores, respetar descuentos por lotes y cerrar con una selección parcial. Se genera un pedido por proveedor sin enviarlo automáticamente.</td></tr>
@@ -116,6 +116,8 @@ Adjuntos y evidencia → almacenamiento local de archivos + referencias en Mongo
 <p>Las siguientes capturas corresponden a la comprobación del 3 de diciembre de 2026 con datos ficticios. La primera muestra el resumen sin datos; la segunda muestra una solicitud con ofertas de dos proveedores y una compra parcial repartida.</p>
 <figure class="e2"><img src="evidencia/frontend-inicio.png" alt="Pantalla de resumen de PROVEr sin solicitudes registradas."><figcaption>Resumen y navegación de la interfaz.</figcaption></figure>
 <figure class="e2"><img src="evidencia/frontend-solicitud.png" alt="Solicitud con ofertas de dos proveedores y borrador de compra parcial."><figcaption>Comparación y borrador con cantidades seleccionadas manualmente.</figcaption></figure>
+<figure class="e2"><img src="evidencia/frontend-recorrido.png" alt="Recorrido guiado al consultar dos pedidos preparados."><figcaption>Recorrido guiado y consulta de pedidos con datos ficticios.</figcaption></figure>
+<p>El botón <strong>Recorrido guiado</strong> explica cómo crear datos de ejemplo, registrar ofertas, guardar el borrador, cerrar y consultar pedidos; la importación se muestra como paso opcional. La guía no realiza escrituras automáticamente: la persona decide y confirma cada operación.</p>
 <p>La pantalla de importación permite revisar y confirmar filas de productos que ya pertenecen a la solicitud; las demás pueden omitirse para capturarlas después. La aplicación también permite subir o reemplazar adjuntos de una oferta.</p>
 <div class="e2-code">npm install\n# Copiar .env.example a .env y ajustar si es necesario\ndocker compose up -d\nnpm run build\nnpm test\nnpm run dev\n# Al terminar: docker compose stop mongodb</div>
 <p>Requisitos: Node 20.16 o superior, npm, Docker Compose o MongoDB 7 con replica set. El servicio se publica en loopback por defecto y el volumen de MongoDB se conserva al detenerlo. No se debe subir un archivo <code>.env</code> con credenciales.</p>

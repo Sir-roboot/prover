@@ -9,6 +9,7 @@ test('la interfaz, sus estilos locales y el TypeScript compilado se sirven desde
   assert.match(page.headers['content-type'], /html/);
   assert.match(page.text, /PROVEr/);
   assert.match(page.text, /\/assets\/app\.js/);
+  assert.match(page.text, /Recorrido guiado/);
   const script = await request(app).get('/assets/app.js');
   assert.equal(script.status, 200);
   assert.match(script.headers['content-type'], /javascript/);
