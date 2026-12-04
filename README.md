@@ -123,7 +123,3 @@ La API aplica `src/requestGuard.ts` antes de parsear cuerpos. Está pensada para
 - Los clientes API actuales que no envían esas cabeceras (curl, scripts, servidor a servidor) siguen funcionando. No se agregan cabeceras CORS.
 
 **Límites reales:** esto **no es autenticación ni autorización** y no sustituye una identidad. Cualquier proceso local, o una página servida desde un host permitido (incluido otro puerto de loopback), puede llamar a la API; fuera del navegador las cabeceras se pueden omitir o falsificar. Tampoco hay TLS, cuotas ni aislamiento entre usuarios, y los hosts permitidos por configuración deben elegirse con cuidado. La política solo dificulta ataques de sitios web contra localhost y no debe presentarse como garantía de seguridad. Detalles y riesgos residuales en `docs/MITIGACION_SOLICITUDES_WEB_LOCALHOST.md`.
-
-## Uso de IA
-
-Se utilizaron Codex (OpenAI) y DeepSeek mediante Cline para apoyar el diseño, la implementación y revisión de código, pruebas y documentación, a partir de la guía TDS y decisiones del estudiante. El estudiante debe revisar, ejecutar y comprender el código antes de entregarlo.

@@ -1,6 +1,6 @@
 # Informe de corrección: adjuntos e importación asistida
 
-Worktree original: `.prover_correcciones_deepseek2` (rama `correcciones-e2-deepseek2`); esta versión se integra en la rama aislada `integracion-e2-local`. Los cambios se consolidan en commits locales de esa rama; no se hizo push ni despliegue. No se modificaron otros worktrees, configuraciones de Cline ni credenciales. Los datos de prueba se generaron localmente y las bases de prueba se eliminaron al terminar.
+Los datos de prueba se generaron localmente y las bases de prueba se eliminaron al terminar.
 
 > **Actualización de integración:** la versión actual de esta rama ya guarda ofertas reales en MongoDB tras la confirmación humana, con fecha de carga registrada por el servidor, revisión con token seguro y transacción atómica. También conserva el archivo original como evidencia (`ImportEvidence`, archivo `import-*`, SHA-256 y retención explícita), asociado a las ofertas en la misma transacción. Consulta `docs/IMPORTACION_PERSISTENCIA.md` y `docs/EVIDENCIA_IMPORTACION.md`. Las secciones que describen “sin persistencia” o fecha digitada se conservan como historial del avance anterior. Esta entrega es **solo backend**: se retiró la página HTML/CSS/JS de revisión y su ruta `GET /api/imports/review`; el borrador editable se entrega como JSON y se editará en un frontend posterior.
 

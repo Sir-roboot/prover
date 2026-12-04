@@ -151,12 +151,12 @@ section += '''
   <p>Faltan autenticación y permisos, separación entre empresas, integración externa, archivos en la nube, notificaciones, ampliación de pruebas, resolución de la carrera entre captura y cierre, CI/CD y despliegue. La versión actual es solo una demostración local.</p>
 '''
 
-annex = '<h2>Anexo. Transparencia sobre el uso de IA</h2>'
-if document.count(annex) != 1:
-    raise ValueError('No se encontr? el anexo esperado')
-start_annex = document.index(annex)
-end_annex = document.index('</body>', start_annex)
-document = document[:start_annex] + section + '\n' + document[end_annex:]
+start_annex = document.find('<h2>Anexo.')
+end_body = document.rfind('</body>')
+if end_body < 0:
+    raise ValueError('No se encontró el cierre del documento')
+insertion = start_annex if start_annex >= 0 else end_body
+document = document[:insertion] + section + '\n' + document[end_body:]
 replace_once('p { margin: 0 0 3mm; }', 'p { margin: 0 0 3mm; text-align: justify; }')
 output.parent.mkdir(parents=True, exist_ok=True)
 output.write_text(document, encoding='utf-8')

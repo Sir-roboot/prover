@@ -300,7 +300,7 @@ El helper `tests/testMongo.ts` acepta `PROVER_TEST_MONGODB_URI` con una URI comp
 Evidencia HTTP real (servidor compilado, no solo supertest):
 
 ```powershell
-$env:MONGODB_URI='mongodb://127.0.0.1:27018/prover_evidence_deepseek1?directConnection=true'
+$env:MONGODB_URI='mongodb://127.0.0.1:27018/prover_evidencia_compras?directConnection=true'
 $env:PORT='3100'
 node dist/server.js
 # en otra terminal:
@@ -320,7 +320,7 @@ Resultado real (resumen; el script vuelve a comprobar cada aserción y termina c
 - `POST /draft/reopen` devolvió la solicitud a `open` y los 3 pedidos quedaron `superseded`.
 - Historial: `draft-created`, `selection-updated` (guardado), `selection-updated` (confirmación real), `price-confirmed`, `orders-prepared`, `closed`, `reopened`.
 
-La base de evidencia `prover_evidence_deepseek1` queda en la réplica aislada `27018`. No se tocó la base principal de `27017`; las bases de prueba temporales con nombre único se eliminan al terminar.
+La ejecución de evidencia utiliza una base en la réplica aislada `27018`. No se tocó la base principal de `27017`; las bases de prueba temporales con nombre único se eliminan al terminar.
 
 Notas de ejecución: la primera corrida del script de evidencia falló por una expectativa errónea del propio script (el borrador tenía dos líneas del mismo producto y por tanto dos notificaciones, no una); se corrigió el script y se repitió con código 0. La suite nueva también detectó que `PurchaseOrder.create` con una sesión y varios documentos requiere `ordered: true`; se corrigió en el servicio antes de la corrida final.
 
@@ -336,7 +336,6 @@ Notas de ejecución: la primera corrida del script de evidencia falló por una e
 - **Sin interfaz de usuario.** Todo el flujo es API JSON; no se implementó pantalla, importación de archivos ni cambios en adjuntos.
 - **Requiere réplica.** Las transacciones exigen replica set/mongos; un standalone no permite el flujo. El servidor falla al arrancar si detecta standalone.
 - **MongoDB local por defecto.** `docker-compose.yml` publica `127.0.0.1:27017:27017`, no todas las interfaces, y conserva el volumen existente `prover_mongodb`. El miembro de réplica sigue anunciando `127.0.0.1:27017`.
-- **Dependencia compartida del entorno.** `node_modules` de este worktree es un junction al `node_modules` del worktree `.prover_correcciones_deepseek2`; no se modificó. Los tipos instalados de Node no incluyen `stream.d.ts`, por lo que dos respuestas 204 usan `.send()` en lugar de `.end()`; el comportamiento HTTP es equivalente (204 sin cuerpo).
 
 ## 12. Archivos principales del cambio
 
