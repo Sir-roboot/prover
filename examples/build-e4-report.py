@@ -8,12 +8,17 @@ from urllib.parse import urlparse
 parser = ArgumentParser()
 parser.add_argument('--codigo', required=True, help='Commit del código y las pruebas que se evaluaron')
 parser.add_argument('--fecha', required=True, help='Fecha de la revisión, en formato AAAA-MM-DD')
-parser.add_argument('--video', default='', help='URL pública o no listada de YouTube')
+video_options = parser.add_mutually_exclusive_group()
+video_options.add_argument('--video', default='', help='URL pública o no listada de YouTube')
+video_options.add_argument('--sin-video', action='store_true', help='Registrar que no se realizó el video')
+parser.add_argument('--fecha-pruebas', default='2026-12-01', help='Fecha en que se ejecutaron las pruebas')
 args = parser.parse_args()
 if not re.fullmatch(r'[0-9a-f]{40}', args.codigo):
     parser.error('--codigo debe ser un hash Git completo')
 if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', args.fecha):
     parser.error('--fecha debe tener formato AAAA-MM-DD')
+if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', args.fecha_pruebas):
+    parser.error('--fecha-pruebas debe tener formato AAAA-MM-DD')
 if args.video and (urlparse(args.video).scheme != 'https' or urlparse(args.video).hostname not in
                    {'youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com'}):
     parser.error('--video debe ser un enlace HTTPS de YouTube')
@@ -26,10 +31,18 @@ body = previous.split('<body>', 1)[1].rsplit('</body>', 1)[0]
 body = body.replace('src="evidencia/', 'src="../entregable_2/evidencia/')
 body = body.replace('src="evidencia_final_2026-11-24/', 'src="../entregable_2/evidencia_final_2026-11-24/')
 video = (f'<a href="{escape(args.video, quote=True)}">{escape(args.video)}</a>' if args.video else
+         '<strong>No se realizó el video.</strong>' if args.sin_video else
          '<strong>PENDIENTE: insertar el enlace público o no listado que proporcione el estudiante.</strong>')
-state = 'Con enlace de video proporcionado' if args.video else 'BORRADOR: falta el enlace del video'
+state = ('Reporte final · sin video' if args.sin_video else
+         'Con enlace de video proporcionado' if args.video else 'BORRADOR: falta el enlace del video')
+video_notice = ('El video solicitado en la consigna no se realizó y ese requisito no está cubierto.'
+                if args.sin_video else 'El video y su enlace son responsabilidad del estudiante.')
+video_explanation = ('La consigna solicita una demostración accesible en YouTube; este requisito queda sin cubrir.'
+                     if args.sin_video else
+                     'La consigna indica que el video debe ser accesible y mostrar request, componentes de backend, regla de negocio, persistencia, response y una ejecución real. Su enlace debe comprobarse antes de entregar.')
 code = escape(args.codigo)
 date = escape(args.fecha)
+test_date = escape(args.fecha_pruebas)
 
 front = f'''<section class="cover">
   <div><p class="eyebrow">ITESO · Tecnologías de desarrollo en el servidor</p>
@@ -37,12 +50,12 @@ front = f'''<section class="cover">
   <div class="cover-box"><p><strong>Proyecto integrador · Entregable 4 de 4</strong></p>
   <p>Reporte incremental de cierre técnico</p><p><strong>{state}</strong></p></div></div>
   <div><p><strong>Integrante:</strong> Santiago Ortiz Soto</p><p><strong>Grupo:</strong> O2026_ESI3944O</p>
-  <p><strong>Fecha de revisión:</strong> {date}</p>
+  <p><strong>Fecha del reporte:</strong> {date}</p>
   <p><strong>Repositorio:</strong> <a href="https://github.com/Sir-roboot/prover">github.com/Sir-roboot/prover</a></p>
   <p><strong>Rama prevista:</strong> main · <strong>Commit del código y pruebas:</strong> <code>{code}</code></p>
   <p><strong>Publicación:</strong> comprobar que el commit esté en el repositorio remoto antes de entregar.</p></div>
 </section>
-<div class="notice"><strong>Estado:</strong> este reporte conserva como anexo el documento de E2, incluida la evidencia histórica de E1 y E2. Según indicó el estudiante, el profesor eliminó la entrega 3 y el curso pasó de E2 a E4. Las pruebas Jest aquí presentadas se prepararon para E4; no se presentan como una entrega 3 realizada. El video y su enlace son responsabilidad del estudiante.</div>
+<div class="notice"><strong>Estado:</strong> este reporte conserva como anexo el documento de E2, incluida la evidencia histórica de E1 y E2. Según indicó el estudiante, el profesor eliminó la entrega 3 y el curso pasó de E2 a E4. Las pruebas Jest aquí presentadas se prepararon para E4; no se presentan como una entrega 3 realizada. {video_notice}</div>
 
 <h2>1. Problema, usuarios y alcance final</h2>
 <p>Las pequeñas empresas reciben precios y condiciones por mensajes, documentos o contacto directo. PROVEr reúne esos datos para que la persona encargada de compras o la dueña del negocio compare ofertas, calcule precios de venta sugeridos y prepare pedidos sin sustituir su decisión.</p>
@@ -94,7 +107,7 @@ Adjuntos y evidencia → almacenamiento local de archivos + referencias en Mongo
 <tr><td>Edge case</td><td>Dos selecciones simultáneas.</td><td>Una respuesta 200 y una 409; solo una elección persistida.</td></tr>
 <tr><td>Edge case</td><td>Registrar una oferta después del cierre.</td><td>409; no aumenta el número de ofertas.</td></tr>
 <tr><td>Happy path</td><td>Reabrir y elegir otra oferta.</td><td>La selección cambia y el historial conserva ambos eventos.</td></tr></table>
-<p><strong>Resultado de la revisión del {date}:</strong> en una instalación limpia se ejecutaron <code>npm install</code>, <code>npm run build</code> y <code>npm test</code>. La regresión de Node registró <strong>183 pruebas aprobadas, 0 fallidas y 0 omitidas</strong>; Jest registró <strong>6 pruebas aprobadas, 0 fallidas</strong>. Las bases de prueba tienen nombres únicos y se eliminan al terminar. El resumen reproducible está en <code>docs/entregable_4/evidencia/RESULTADOS.md</code>.</p>
+<p><strong>Resultado de la revisión del {test_date}:</strong> en una instalación limpia se ejecutaron <code>npm install</code>, <code>npm run build</code> y <code>npm test</code>. La regresión de Node registró <strong>183 pruebas aprobadas, 0 fallidas y 0 omitidas</strong>; Jest registró <strong>6 pruebas aprobadas, 0 fallidas</strong>. Las bases de prueba tienen nombres únicos y se eliminan al terminar. El resumen reproducible está en <code>docs/entregable_4/evidencia/RESULTADOS.md</code>.</p>
 
 <h2>7. Evidencia funcional y reproducibilidad</h2>
 <p>El anexo conserva requests y respuestas completas de las primeras entregas y las capturas HTTP paginadas del 24 de noviembre de 2026: comparación de ofertas, borrador dividido, cierre, pedidos persistidos, rechazo posterior al cierre, historial, importación, adjuntos y errores. Son evidencia histórica del commit identificado en ese anexo; los resultados de pruebas E4 corresponden al commit de código indicado en esta portada.</p>
@@ -104,7 +117,7 @@ Adjuntos y evidencia → almacenamiento local de archivos + referencias en Mongo
 <h2>8. Repositorio y video</h2>
 <p>Repositorio: <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a>. Rama prevista: <code>main</code>. Commit del código y pruebas revisado: <code>{code}</code>. El reporte se incorpora después de ese commit; antes de entregar debe comprobarse que la rama remota incluya ambos.</p>
 <p><strong>Video de demostración en YouTube:</strong> {video}</p>
-<p>La consigna indica que el video debe ser accesible y mostrar request, componentes de backend, regla de negocio, persistencia, response y una ejecución real. Su enlace debe comprobarse antes de entregar.</p>
+<p>{video_explanation}</p>
 <p><strong>Deploy:</strong> no se incluye una URL pública en esta versión; el despliegue es opcional y la implementación descrita se verifica localmente.</p>
 
 <h2>9. Conclusiones y mejoras futuras</h2>
@@ -117,7 +130,8 @@ Adjuntos y evidencia → almacenamiento local de archivos + referencias en Mongo
 
 out = root / 'docs/entregable_4/PROVER_ENTREGABLE_4.html'
 out.parent.mkdir(parents=True, exist_ok=True)
-out.write_text('<!doctype html><html lang="es"><head><meta charset="utf-8">'
-               '<title>PROVEr · Entregable 4</title><style>' + style + '</style></head><body>'
-               + front + body + '</body></html>', encoding='utf-8')
+document = ('<!doctype html><html lang="es"><head><meta charset="utf-8">'
+            '<title>PROVEr · Entregable 4</title><style>' + style + '</style></head><body>'
+            + front + body + '</body></html>')
+out.write_text(re.sub(r'[ \t]+(?=\r?$)', '', document, flags=re.M), encoding='utf-8')
 print(out)
