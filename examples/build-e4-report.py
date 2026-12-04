@@ -27,6 +27,39 @@ root = Path(__file__).resolve().parents[1]
 previous = (root / 'docs/entregable_2/PROVER_ENTREGABLE_2.html').read_text(encoding='utf-8')
 style = re.search(r'<style>(.*?)</style>', previous, re.S).group(1)
 body = previous.split('<body>', 1)[1].rsplit('</body>', 1)[0]
+# Se conservan los intercambios HTTP y las capturas históricas completos. La
+# portada y los estados de publicación de E2 son obsoletos en el cierre E4.
+def evidence_block(text: str, name: str) -> str:
+    start = f'<!-- {name}_INICIO -->'
+    end = f'<!-- {name}_FIN -->'
+    return text.split(start, 1)[1].split(end, 1)[0]
+
+http_evidence = evidence_block(body, 'EVIDENCIA_HTTP')
+image_evidence = evidence_block(body, 'EVIDENCIA_PAGINADA')
+
+def remove_once(pattern: str, label: str) -> None:
+    global body
+    body, count = re.subn(pattern, '', body, count=1, flags=re.S)
+    if count != 1:
+        raise ValueError(f'No se encontró el bloque histórico esperado: {label}')
+
+remove_once(r'^\s*<section class="cover">.*?</section>\s*', 'portada anterior')
+remove_once(r'<div class="notice"><strong>Actualización del Entregable 2:</strong>.*?</div>', 'estado anterior')
+remove_once(r'<h2>8\. Repositorio de GitHub</h2>.*?(?=<h2>9\. Conclusión del Entregable 1</h2>)', 'publicación anterior')
+remove_once(r'<h3>10\.1 Estimación del avance</h3>.*?(?=<h3>10\.2 Feature nueva:)', 'estimación anterior')
+remove_once(r'<p>Las dudas y decisiones se registran en .*?</p>', 'decisiones internas')
+remove_once(r'<p><strong>Advertencia de trazabilidad\.</strong>.*?</p>', 'recordatorio interno')
+remove_once(r'<tr><td>14</td><td>Revisar la evidencia y el reporte.*?</tr>', 'seguimiento documental')
+remove_once(r'<tr><td>Registro</td><td><code>%TEMP%.*?</tr>', 'registro temporal')
+remove_once(r'<tr><td>Commit documental</td>.*?</tr>', 'commit documental anterior')
+remove_once(r'<tr><td>Publicación</td>.*?</tr>', 'publicación anterior en pruebas')
+remove_once(r'<p>No están implementados: autenticación, identidad, sesiones, permisos por rol, Google Auth,.*?</p>', 'limitaciones históricas duplicadas')
+remove_once(r'<p><strong>Publicación:</strong> el repositorio público es .*?</p>', 'publicación anterior al cierre')
+remove_once(r'<p class="footer-note">Fin del reporte del Entregable 2\..*?</p>', 'pie anterior')
+body = body.replace('<h2>17. Conclusión y estado de publicación</h2>', '<h2>17. Conclusión del Entregable 2</h2>')
+body = body.replace('<strong>No existe</strong> una página HTML de revisión en la API actual: <code>GET /api/imports/review</code> no está montada y el alcance es backend JSON.', 'En la etapa E2 la revisión se realizaba mediante la API JSON; la interfaz de E4 se describe en el cierre de este reporte.')
+if evidence_block(body, 'EVIDENCIA_HTTP') != http_evidence or evidence_block(body, 'EVIDENCIA_PAGINADA') != image_evidence:
+    raise ValueError('La depuración modificó la evidencia histórica')
 # El anexo mantiene las capturas históricas en su ubicación original.
 body = body.replace('src="evidencia/', 'src="../entregable_2/evidencia/')
 body = body.replace('src="evidencia_final_2026-11-24/', 'src="../entregable_2/evidencia_final_2026-11-24/')
@@ -55,7 +88,7 @@ front = f'''<section class="cover">
   <p><strong>Rama:</strong> main · <strong>Commit del código y pruebas:</strong> <code>{code}</code></p>
   <p><strong>Publicación:</strong> código y pruebas disponibles en la rama main del repositorio.</p></div>
 </section>
-<div class="notice"><strong>Estado:</strong> este reporte conserva como anexo el documento de E2, incluida la evidencia histórica de E1 y E2. Según indicó el estudiante, el profesor eliminó la entrega 3 y el curso pasó de E2 a E4. Las pruebas Jest aquí presentadas se prepararon para E4; no se presentan como una entrega 3 realizada. {video_notice}</div>
+<div class="notice"><strong>Alcance del reporte:</strong> este documento integra el cierre de E4 y conserva como anexo la evidencia histórica de E1 y E2. Las pruebas Jest se incorporaron para el cierre. {video_notice}</div>
 
 <h2>1. Problema, usuarios y alcance final</h2>
 <p>Las pequeñas empresas reciben precios y condiciones por mensajes, documentos o contacto directo. PROVEr reúne esos datos para que la persona encargada de compras o la dueña del negocio compare ofertas, calcule precios de venta sugeridos y prepare pedidos sin sustituir su decisión.</p>
