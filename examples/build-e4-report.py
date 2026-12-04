@@ -96,10 +96,7 @@ front = f'''<section class="cover">
 <p>La interfaz utiliza HTML, CSS, Bootstrap y TypeScript, sin frameworks de JavaScript, y consume la API desde el mismo servidor. No se implementaron identidad de usuario, permisos ni aislamiento entre empresas. La aplicación está pensada para demostración local: no debe exponerse públicamente como servicio de compras real sin esas protecciones. Los roles y una posible configuración guiada quedan como trabajo futuro.</p>
 
 <h2>2. Arquitectura y repositorio</h2>
-<div class="diagram">Interfaz HTML / CSS / Bootstrap / TypeScript → HTTP → Express / routers → controladores → servicios y reglas → modelos Mongoose → MongoDB
-                              ← respuesta JSON y errores ←
-Importaciones → validación de contenido / extracción / revisión humana → confirmación transaccional
-Adjuntos y evidencia → almacenamiento local de archivos + referencias en MongoDB</div>
+<figure class="e2"><img src="evidencia/arquitectura-prover.svg" alt="Diagrama de arquitectura de PROVEr: persona, interfaz web, API Express, servicios, importación, MongoDB y archivos locales."><figcaption>Arquitectura de PROVEr y flujo de datos entre la interfaz, la API y la persistencia.</figcaption></figure>
 <p><code>public/</code> contiene el HTML y CSS; <code>frontend/</code>, el TypeScript compilado para el navegador. <code>src/app.ts</code> sirve la interfaz y monta las rutas. Los módulos <code>supplier*</code>, <code>product*</code> y <code>quoteRequest*</code> separan rutas, controladores y servicios; <code>purchaseFlow*</code> implementa el borrador y los pedidos. <code>models.ts</code> define la persistencia; <code>imports/</code> y <code>attachments/</code> procesan archivos. <code>tests/</code> conserva la regresión con Node y <code>tests-jest/</code> la feature evaluada con Jest. El README describe instalación, ejecución y límites.</p>
 <p>MongoDB funciona como replica set de un miembro para permitir transacciones. Las ofertas y el cierre compiten mediante una escritura condicionada sobre la solicitud; si el cierre gana, la operación de alta aborta y no persiste una oferta posterior.</p>
 

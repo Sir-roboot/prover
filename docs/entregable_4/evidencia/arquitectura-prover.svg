@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1180" viewBox="0 0 1200 1180" role="img" aria-labelledby="title desc">
+  <title id="title">Arquitectura de PROVEr</title>
+  <desc id="desc">La persona usa una interfaz web que se comunica por HTTP con Express. Las rutas derivan a servicios de compras o a importación y adjuntos. Mongoose persiste datos en MongoDB y los archivos originales se conservan en almacenamiento local.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#416b5b"/></marker>
+    <style>
+      .background{fill:#ffffff}.server{fill:#f5f8f5;stroke:#c5d7cc;stroke-width:2}
+      .person{fill:#e7f1e8;stroke:#a4c7ac;stroke-width:2}.web{fill:#edf5ef;stroke:#9fc8aa;stroke-width:2}
+      .route{fill:#dceee1;stroke:#87b698;stroke-width:2}.service{fill:#ffffff;stroke:#bfd3c4;stroke-width:2}
+      .data{fill:#e9f3f5;stroke:#9fc4c9;stroke-width:2}.files{fill:#fff5e5;stroke:#e2c695;stroke-width:2}
+      .arrow{fill:none;stroke:#416b5b;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;marker-start:url(#arrow);marker-end:url(#arrow)}
+      .link{fill:none;stroke:#416b5b;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;marker-end:url(#arrow)}
+      text{font-family:Arial,Helvetica,sans-serif;fill:#183c2c}.title{font-size:28px;font-weight:700}.subtitle{font-size:22px;fill:#49675a}
+      .label{font-size:20px;font-weight:700;letter-spacing:1px;fill:#698879}.small{font-size:19px;fill:#526c60}
+    </style>
+  </defs>
+  <rect class="background" width="1200" height="1180"/>
+
+  <rect class="person" x="330" y="25" width="540" height="85" rx="20"/>
+  <text class="title" x="600" y="63" text-anchor="middle">Persona compradora</text>
+  <text class="subtitle" x="600" y="92" text-anchor="middle">Captura datos y decide la compra</text>
+  <path class="arrow" d="M600 118 V155"/>
+
+  <rect class="web" x="190" y="165" width="820" height="125" rx="20"/>
+  <text class="title" x="600" y="207" text-anchor="middle">Navegador · Interfaz web</text>
+  <text class="subtitle" x="600" y="242" text-anchor="middle">HTML + CSS + Bootstrap + TypeScript compilado</text>
+  <text class="small" x="600" y="273" text-anchor="middle">Catálogos · ofertas · recorrido guiado · pedidos</text>
+  <rect class="server" x="60" y="365" width="1080" height="500" rx="24"/>
+  <path class="arrow" d="M600 298 V402"/>
+  <rect x="475" y="319" width="250" height="31" fill="#ffffff"/>
+  <text class="small" x="600" y="341" text-anchor="middle">HTTP / JSON · mismo origen</text>
+  <text class="label" x="86" y="396">SERVIDOR LOCAL · NODE.JS</text>
+  <rect class="route" x="160" y="410" width="880" height="95" rx="17"/>
+  <text class="title" x="600" y="448" text-anchor="middle">Express y routers</text>
+  <text class="subtitle" x="600" y="482" text-anchor="middle">Rutas /api/… y validación de Host / Origin</text>
+  <path class="arrow" d="M345 513 V555"/>
+  <path class="arrow" d="M855 513 V555"/>
+
+  <rect class="service" x="125" y="565" width="440" height="120" rx="17"/>
+  <text class="title" x="345" y="605" text-anchor="middle">Controladores y servicios</text>
+  <text class="subtitle" x="345" y="639" text-anchor="middle">Validaciones y reglas de negocio</text>
+  <text class="small" x="345" y="669" text-anchor="middle">Cotizaciones · precios · compras</text>
+  <rect class="service" x="635" y="565" width="440" height="120" rx="17"/>
+  <text class="title" x="855" y="605" text-anchor="middle">Importación y adjuntos</text>
+  <text class="subtitle" x="855" y="639" text-anchor="middle">Validación · extracción · OCR local</text>
+  <text class="small" x="855" y="669" text-anchor="middle">Confirmación y revisión humana</text>
+
+  <path class="arrow" d="M345 693 V716 H455 V744"/>
+  <path class="arrow" d="M855 693 V716 H745 V744"/>
+  <rect class="data" x="320" y="755" width="560" height="84" rx="17"/>
+  <text class="title" x="600" y="791" text-anchor="middle">Modelos Mongoose</text>
+  <text class="subtitle" x="600" y="822" text-anchor="middle">Datos y transacciones</text>
+
+  <path class="arrow" d="M500 847 V910 H310 V945"/>
+  <path class="arrow" d="M1082 625 H1120 V910 H890 V945"/>
+  <rect class="data" x="80" y="955" width="460" height="145" rx="20"/>
+  <text class="title" x="310" y="997" text-anchor="middle">MongoDB · replica set</text>
+  <text class="subtitle" x="310" y="1032" text-anchor="middle">Proveedores · productos · ofertas</text>
+  <text class="small" x="310" y="1065" text-anchor="middle">Solicitudes · pedidos · historial</text>
+  <rect class="files" x="660" y="955" width="460" height="145" rx="20"/>
+  <text class="title" x="890" y="997" text-anchor="middle">Archivos locales</text>
+  <text class="subtitle" x="890" y="1032" text-anchor="middle">Adjuntos y originales importados</text>
+  <text class="small" x="890" y="1065" text-anchor="middle">Las referencias se guardan en MongoDB</text>
+  <text class="small" x="600" y="1150" text-anchor="middle">Las flechas representan intercambio de datos, no envío automático de pedidos.</text>
+</svg>
