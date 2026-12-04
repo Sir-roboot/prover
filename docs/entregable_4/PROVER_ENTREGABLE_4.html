@@ -59,7 +59,7 @@
   <div><p><strong>Integrante:</strong> Santiago Ortiz Soto</p><p><strong>Grupo:</strong> O2026_ESI3944O</p>
   <p><strong>Fecha del reporte:</strong> 2026-12-03</p>
   <p><strong>Repositorio:</strong> <a href="https://github.com/Sir-roboot/prover">github.com/Sir-roboot/prover</a></p>
-  <p><strong>Rama:</strong> main · <strong>Commit del código y pruebas:</strong> <code>04d08fda95104b12b989b58068b44c3d4d116d21</code></p>
+  <p><strong>Rama:</strong> main · <strong>Commit del código y pruebas:</strong> <code>6c57b8beacd23d45c755acff668e1005019998ec</code></p>
   <p><strong>Publicación:</strong> código y pruebas disponibles en la rama main del repositorio.</p></div>
 </section>
 <div class="notice"><strong>Alcance del reporte:</strong> este documento integra el cierre de E4 y resume la evolución de E1 y E2. La evidencia histórica completa se conserva por separado y está enlazada en la sección 7. Las pruebas Jest se incorporaron para el cierre. El video solicitado en la consigna no se realizó y ese requisito no está cubierto.</div>
@@ -126,10 +126,10 @@
 <p><strong>Resultado de la revisión del 2026-12-03:</strong> en una instalación limpia se ejecutaron <code>npm install</code>, <code>npm run build</code> y <code>npm test</code>. La regresión de Node registró <strong>185 pruebas aprobadas, 0 fallidas y 0 omitidas</strong>; Jest registró <strong>6 pruebas aprobadas, 0 fallidas</strong>. Además se probó en navegador el flujo de catálogos, ofertas, compra dividida, cierre, reapertura, importación y confirmación de cambios de precio, con datos ficticios. Las bases de prueba tienen nombres únicos y se eliminan al terminar. El resumen reproducible está en <code>docs/entregable_4/evidencia/RESULTADOS.md</code>.</p>
 
 <h2>7. Evidencia funcional y reproducibilidad</h2>
-<p>La evidencia completa de E1 y E2 permanece disponible en el repositorio: incluye las peticiones y respuestas íntegras y las capturas históricas. Las verificaciones HTTP del 24 de noviembre de 2026 corresponden al commit <code>9bd1045</code>; las pruebas de cierre corresponden al commit de código indicado en la portada.</p>
-<ul><li><a href="https://github.com/Sir-roboot/prover/blob/17e72ac6649accfae3a4f617ce501953604453cd/docs/entregable_4/PROVER_ENTREGABLE_4.pdf">Reporte completo con anexos históricos</a></li>
-<li><a href="https://github.com/Sir-roboot/prover/blob/17e72ac6649accfae3a4f617ce501953604453cd/docs/entregable_2/evidencia/requests.json">Peticiones y respuestas completas de E1</a></li>
-<li><a href="https://github.com/Sir-roboot/prover/blob/17e72ac6649accfae3a4f617ce501953604453cd/docs/entregable_2/evidencia_final_2026-11-24/capturas_e2_integracion_2026-11-24.json">Intercambios HTTP completos de E2</a></li></ul>
+<p>La evidencia completa de E1 y E2 permanece disponible en el repositorio: incluye las peticiones y respuestas íntegras y las capturas históricas. Las verificaciones HTTP del 24 de noviembre de 2026 corresponden al commit <code>7fa50ff</code>, equivalente en contenido al <code>9bd1045</code> citado en las capturas históricas; las pruebas de cierre corresponden al commit de código indicado en la portada.</p>
+<ul><li><a href="https://github.com/Sir-roboot/prover/blob/466355aac51d163f828504fc4a24690578342f5d/docs/entregable_4/PROVER_ENTREGABLE_4.pdf">Reporte completo con anexos históricos</a></li>
+<li><a href="https://github.com/Sir-roboot/prover/blob/466355aac51d163f828504fc4a24690578342f5d/docs/entregable_2/evidencia/requests.json">Peticiones y respuestas completas de E1</a></li>
+<li><a href="https://github.com/Sir-roboot/prover/blob/466355aac51d163f828504fc4a24690578342f5d/docs/entregable_2/evidencia_final_2026-11-24/capturas_e2_integracion_2026-11-24.json">Intercambios HTTP completos de E2</a></li></ul>
 <h3>7.1 Interfaz web local</h3>
 <p>Las siguientes capturas corresponden a la comprobación del 3 de diciembre de 2026 con datos ficticios. La primera muestra el resumen sin datos; la segunda muestra una solicitud con ofertas de dos proveedores y una compra parcial repartida.</p>
 <figure class="e2"><img src="evidencia/frontend-inicio.png" alt="Pantalla de resumen de PROVEr sin solicitudes registradas."><figcaption>Resumen y navegación de la interfaz.</figcaption></figure>
@@ -150,7 +150,7 @@ npm run dev
 <p>Requisitos: Node 20.16 o superior, npm, Docker Compose o MongoDB 7 con replica set. El servicio se publica en loopback por defecto y el volumen de MongoDB se conserva al detenerlo. No se debe subir un archivo <code>.env</code> con credenciales.</p>
 
 <h2>8. Repositorio y video</h2>
-<p>Repositorio: <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a>. Rama: <code>main</code>. Commit del código y pruebas revisado y publicado: <code>04d08fda95104b12b989b58068b44c3d4d116d21</code>. El reporte se incorpora en un commit posterior de la misma rama.</p>
+<p>Repositorio: <a href="https://github.com/Sir-roboot/prover">https://github.com/Sir-roboot/prover</a>. Rama: <code>main</code>. Commit del código y pruebas revisado y publicado: <code>6c57b8beacd23d45c755acff668e1005019998ec</code>. El reporte se incorpora en un commit posterior de la misma rama.</p>
 <p><strong>Video de demostración en YouTube:</strong> <strong>No se realizó el video.</strong></p>
 <p>La consigna solicita una demostración accesible en YouTube; este requisito queda sin cubrir.</p>
 <p><strong>Deploy:</strong> no se incluye una URL pública en esta versión; el despliegue es opcional y la implementación descrita se verifica localmente.</p>
