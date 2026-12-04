@@ -12,6 +12,7 @@ video_options = parser.add_mutually_exclusive_group()
 video_options.add_argument('--video', default='', help='URL pública o no listada de YouTube')
 video_options.add_argument('--sin-video', action='store_true', help='Registrar que no se realizó el video')
 parser.add_argument('--fecha-pruebas', default='2026-12-01', help='Fecha en que se ejecutaron las pruebas')
+parser.add_argument('--completo', action='store_true', help='Generar una copia con el anexo histórico completo')
 args = parser.parse_args()
 if not re.fullmatch(r'[0-9a-f]{40}', args.codigo):
     parser.error('--codigo debe ser un hash Git completo')
@@ -76,6 +77,28 @@ video_explanation = ('La consigna solicita una demostración accesible en YouTub
 code = escape(args.codigo)
 date = escape(args.fecha)
 test_date = escape(args.fecha_pruebas)
+scope = ('este documento integra el cierre de E4 y conserva como anexo la evidencia histórica de E1 y E2.'
+         if args.completo else
+         'este documento integra el cierre de E4 y resume la evolución de E1 y E2. La evidencia histórica completa se conserva por separado y está enlazada en la sección 7.')
+evolution = '''<h3>1.1 Evolución de las entregas</h3>
+<table><tr><th>Entrega</th><th>Avance incorporado</th></tr>
+<tr><td>Entregable 1</td><td>Definición del problema y primera API con proveedores, productos, reglas de precios, solicitudes y comparación de cotizaciones.</td></tr>
+<tr><td>Entregable 2</td><td>Compra parcial por proveedor, historial de precios y decisiones, descuentos por lote, adjuntos, importación revisada y correcciones de consistencia, validación y arquitectura.</td></tr>
+<tr><td>Entregable 4</td><td>Cierre técnico con interfaz web y recorrido guiado, pruebas Jest y de regresión, evidencia funcional y documentación final.</td></tr></table>'''
+data_model = '''<h3>2.1 Datos y persistencia</h3>
+<table><tr><th>Entidad</th><th>Información principal</th></tr>
+<tr><td>Proveedor, departamento y producto</td><td>Contactos, catálogo y reglas para calcular precios de venta.</td></tr>
+<tr><td>Solicitud y cotización</td><td>Productos solicitados, cantidades, ofertas, condiciones, historial y estado de la compra.</td></tr>
+<tr><td>Borrador y pedido</td><td>Selecciones manuales, avisos de precio y pedidos preparados por proveedor.</td></tr>
+<tr><td>Revisión y evidencia de importación</td><td>Datos revisables, fecha de carga y referencias a los archivos originales.</td></tr></table>'''
+evidence_intro = ('''<p>La evidencia completa de E1 y E2 permanece disponible en el repositorio: incluye las peticiones y respuestas íntegras y las capturas históricas. Las verificaciones HTTP del 24 de noviembre de 2026 corresponden al commit <code>9bd1045</code>; las pruebas de cierre corresponden al commit de código indicado en la portada.</p>
+<ul><li><a href="https://github.com/Sir-roboot/prover/blob/17e72ac6649accfae3a4f617ce501953604453cd/docs/entregable_4/PROVER_ENTREGABLE_4.pdf">Reporte completo con anexos históricos</a></li>
+<li><a href="https://github.com/Sir-roboot/prover/blob/17e72ac6649accfae3a4f617ce501953604453cd/docs/entregable_2/evidencia/requests.json">Peticiones y respuestas completas de E1</a></li>
+<li><a href="https://github.com/Sir-roboot/prover/blob/17e72ac6649accfae3a4f617ce501953604453cd/docs/entregable_2/evidencia_final_2026-11-24/capturas_e2_integracion_2026-11-24.json">Intercambios HTTP completos de E2</a></li></ul>''' if not args.completo else
+'''<p>El anexo conserva requests y respuestas completas de las primeras entregas y las capturas HTTP paginadas del 24 de noviembre de 2026: comparación de ofertas, borrador dividido, cierre, pedidos persistidos, rechazo posterior al cierre, historial, importación, adjuntos y errores. Son evidencia histórica del commit identificado en ese anexo; los resultados de pruebas E4 corresponden al commit de código indicado en esta portada.</p>''')
+error_evidence = '''<h3>7.2 Manejo de error comprobado</h3>
+<p>Esta petición real de E2 intentó registrar una oferta después del cierre de la solicitud. La API respondió 409 y no insertó la oferta.</p>
+<figure class="e2"><img src="../entregable_2/evidencia_final_2026-11-24/paginas/06_rechazo_oferta_tras_cierre_409_p01.png" alt="Petición completa y respuesta 409 por solicitud cerrada."><figcaption>Petición y respuesta del rechazo de una oferta posterior al cierre.</figcaption></figure>'''
 
 front = f'''<section class="cover">
   <div><p class="eyebrow">ITESO · Tecnologías de desarrollo en el servidor</p>
@@ -88,17 +111,19 @@ front = f'''<section class="cover">
   <p><strong>Rama:</strong> main · <strong>Commit del código y pruebas:</strong> <code>{code}</code></p>
   <p><strong>Publicación:</strong> código y pruebas disponibles en la rama main del repositorio.</p></div>
 </section>
-<div class="notice"><strong>Alcance del reporte:</strong> este documento integra el cierre de E4 y conserva como anexo la evidencia histórica de E1 y E2. Las pruebas Jest se incorporaron para el cierre. {video_notice}</div>
+<div class="notice"><strong>Alcance del reporte:</strong> {scope} Las pruebas Jest se incorporaron para el cierre. {video_notice}</div>
 
 <h2>1. Problema, usuarios y alcance final</h2>
 <p>Las pequeñas empresas reciben precios y condiciones por mensajes, documentos o contacto directo. PROVEr reúne esos datos para que la persona encargada de compras o la dueña del negocio compare ofertas, calcule precios de venta sugeridos y prepare pedidos sin sustituir su decisión.</p>
 <p>La versión revisada es una aplicación web local con catálogos de proveedores y productos, solicitudes de cotización, captura manual, importación asistida, comparación, historial y preparación de pedidos. La importación produce datos revisables: no confirma una compra ni selecciona automáticamente un proveedor. El sistema no envía pedidos a terceros.</p>
 <p>La interfaz utiliza HTML, CSS, Bootstrap y TypeScript, sin frameworks de JavaScript, y consume la API desde el mismo servidor. No se implementaron identidad de usuario, permisos ni aislamiento entre empresas. La aplicación está pensada para demostración local: no debe exponerse públicamente como servicio de compras real sin esas protecciones. Los roles y una posible configuración guiada quedan como trabajo futuro.</p>
+{'' if args.completo else evolution}
 
 <h2>2. Arquitectura y repositorio</h2>
 <figure class="e2"><img src="evidencia/arquitectura-prover.svg" alt="Diagrama de arquitectura de PROVEr: persona, interfaz web, API Express, servicios, importación, MongoDB y archivos locales."><figcaption>Arquitectura de PROVEr y flujo de datos entre la interfaz, la API y la persistencia.</figcaption></figure>
 <p><code>public/</code> contiene el HTML y CSS; <code>frontend/</code>, el TypeScript compilado para el navegador. <code>src/app.ts</code> sirve la interfaz y monta las rutas. Los módulos <code>supplier*</code>, <code>product*</code> y <code>quoteRequest*</code> separan rutas, controladores y servicios; <code>purchaseFlow*</code> implementa el borrador y los pedidos. <code>models.ts</code> define la persistencia; <code>imports/</code> y <code>attachments/</code> procesan archivos. <code>tests/</code> conserva la regresión con Node y <code>tests-jest/</code> la feature evaluada con Jest. El README describe instalación, ejecución y límites.</p>
 <p>MongoDB funciona como replica set de un miembro para permitir transacciones. Las ofertas y el cierre compiten mediante una escritura condicionada sobre la solicitud; si el cierre gana, la operación de alta aborta y no persiste una oferta posterior.</p>
+{'' if args.completo else data_model}
 
 <h2>3. Features y reglas de negocio</h2>
 <table><tr><th>Feature</th><th>Comportamiento implementado</th></tr>
@@ -123,7 +148,7 @@ front = f'''<section class="cover">
 <tr><td><code>POST /api/quote-requests/:id/draft/reopen</code></td><td>Reabrir conservando el historial.</td></tr>
 <tr><td><code>GET /api/products/:id/quote-history</code></td><td>Consultar costos y sugerencias históricas.</td></tr>
 <tr><td><code>POST /api/imports/inspect</code> y <code>/api/imports/confirm</code></td><td>Inspeccionar y confirmar filas tras revisión humana.</td></tr></table>
-<p>Se conserva además la ruta compatible <code>POST /api/quote-requests/:id/selection</code> para elegir una cotización completa; el flujo de borrador admite la compra dividida y parcial. El detalle de contratos y ejemplos se encuentra en el README y en el anexo histórico.</p>
+<p>Se conserva además la ruta compatible <code>POST /api/quote-requests/:id/selection</code> para elegir una cotización completa; el flujo de borrador admite la compra dividida y parcial. El detalle de contratos y ejemplos se encuentra en el README y en la evidencia histórica.</p>
 
 <h2>5. Errores y seguridad</h2>
 <table><tr><th>HTTP</th><th>Ejemplo</th></tr><tr><td>400</td><td>Identificador o cuerpo inválido.</td></tr><tr><td>404</td><td>Identificador válido de un recurso que no existe.</td></tr><tr><td>409</td><td>Solicitud cerrada, oferta ajena, selección obsoleta o conflicto de estado.</td></tr><tr><td>500</td><td>Error interno; la respuesta no expone detalles internos.</td></tr></table>
@@ -141,7 +166,7 @@ front = f'''<section class="cover">
 <p><strong>Resultado de la revisión del {test_date}:</strong> en una instalación limpia se ejecutaron <code>npm install</code>, <code>npm run build</code> y <code>npm test</code>. La regresión de Node registró <strong>185 pruebas aprobadas, 0 fallidas y 0 omitidas</strong>; Jest registró <strong>6 pruebas aprobadas, 0 fallidas</strong>. Además se probó en navegador el flujo de catálogos, ofertas, compra dividida, cierre, reapertura, importación y confirmación de cambios de precio, con datos ficticios. Las bases de prueba tienen nombres únicos y se eliminan al terminar. El resumen reproducible está en <code>docs/entregable_4/evidencia/RESULTADOS.md</code>.</p>
 
 <h2>7. Evidencia funcional y reproducibilidad</h2>
-<p>El anexo conserva requests y respuestas completas de las primeras entregas y las capturas HTTP paginadas del 24 de noviembre de 2026: comparación de ofertas, borrador dividido, cierre, pedidos persistidos, rechazo posterior al cierre, historial, importación, adjuntos y errores. Son evidencia histórica del commit identificado en ese anexo; los resultados de pruebas E4 corresponden al commit de código indicado en esta portada.</p>
+{evidence_intro}
 <h3>7.1 Interfaz web local</h3>
 <p>Las siguientes capturas corresponden a la comprobación del 3 de diciembre de 2026 con datos ficticios. La primera muestra el resumen sin datos; la segunda muestra una solicitud con ofertas de dos proveedores y una compra parcial repartida.</p>
 <figure class="e2"><img src="evidencia/frontend-inicio.png" alt="Pantalla de resumen de PROVEr sin solicitudes registradas."><figcaption>Resumen y navegación de la interfaz.</figcaption></figure>
@@ -149,6 +174,7 @@ front = f'''<section class="cover">
 <figure class="e2"><img src="evidencia/frontend-recorrido.png" alt="Recorrido guiado al consultar dos pedidos preparados."><figcaption>Recorrido guiado y consulta de pedidos con datos ficticios.</figcaption></figure>
 <p>El botón <strong>Recorrido guiado</strong> explica cómo crear datos de ejemplo, registrar ofertas, guardar el borrador, cerrar y consultar pedidos; la importación se muestra como paso opcional. La guía no realiza escrituras automáticamente: la persona decide y confirma cada operación.</p>
 <p>La pantalla de importación permite revisar y confirmar filas de productos que ya pertenecen a la solicitud; las demás pueden omitirse para capturarlas después. La aplicación también permite subir o reemplazar adjuntos de una oferta.</p>
+{'' if args.completo else error_evidence}
 <div class="e2-code">npm install\n# Copiar .env.example a .env y ajustar si es necesario\ndocker compose up -d\nnpm run build\nnpm test\nnpm run dev\n# Al terminar: docker compose stop mongodb</div>
 <p>Requisitos: Node 20.16 o superior, npm, Docker Compose o MongoDB 7 con replica set. El servicio se publica en loopback por defecto y el volumen de MongoDB se conserva al detenerlo. No se debe subir un archivo <code>.env</code> con credenciales.</p>
 
@@ -162,14 +188,14 @@ front = f'''<section class="cover">
 <p>PROVEr organiza ofertas dispersas y ayuda a preparar compras sin reemplazar la decisión de la persona. La separación entre rutas, servicios, modelos y reglas facilita estudiar cada flujo; la coordinación entre alta y cierre fue una decisión esencial para evitar guardar ofertas después de cerrar.</p>
 <p>La mayor dificultad técnica fue combinar importaciones, revisión humana, versiones de ofertas y concurrencia sin perder evidencia. Un problema detectado durante el desarrollo permitía que una oferta se guardara después del cierre: se corrigió coordinando ambas escrituras y se incorporaron pruebas de carrera. Los casos automáticos y la regresión permiten volver a verificar errores, estados y persistencia al modificar el sistema.</p>
 <p>En una iteración futura convendría definir desde el inicio los contratos y la estrategia de pruebas, incorporar autenticación y permisos configurables, ampliar la interfaz web y evaluar almacenamiento y procesamiento en la nube. El envío automático de pedidos y una eventual publicación requieren decisiones adicionales del usuario y medidas de seguridad.</p>
-<div class="page-break"></div><h2>Anexo: reporte incremental de E1 y E2</h2>
-<div class="notice">El contenido siguiente se conserva como registro histórico fechado de las entregas anteriores. Sus referencias a ramas, publicación, alcance y resultados describen ese momento y no sustituyen el estado de E4 indicado al principio.</div>
 '''
 
-out = root / 'docs/entregable_4/PROVER_ENTREGABLE_4.html'
+annex = ('<div class="page-break"></div><h2>Anexo: reporte incremental de E1 y E2</h2>'
+         '<div class="notice">El contenido siguiente conserva el registro histórico de las entregas anteriores.</div>' + body) if args.completo else ''
+out = root / ('docs/entregable_4/PROVER_ENTREGABLE_4_COMPLETO.html' if args.completo else 'docs/entregable_4/PROVER_ENTREGABLE_4.html')
 out.parent.mkdir(parents=True, exist_ok=True)
 document = ('<!doctype html><html lang="es"><head><meta charset="utf-8">'
             '<title>PROVEr · Entregable 4</title><style>' + style + '</style></head><body>'
-            + front + body + '</body></html>')
+            + front + annex + '</body></html>')
 out.write_text(re.sub(r'[ \t]+(?=\r?$)', '', document, flags=re.M), encoding='utf-8')
 print(out)
