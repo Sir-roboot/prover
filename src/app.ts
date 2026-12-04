@@ -1,4 +1,5 @@
 import express from 'express';
+import path from 'node:path';
 import { errorHandler } from './http';
 import { requestGuard } from './requestGuard';
 import supplierRoutes from './supplierRoutes';
@@ -19,6 +20,13 @@ app.use(requestGuard());
 // Las revisiones de importación pueden incluir varias filas; 1 MB es suficiente
 // para el JSON revisado y evita el límite por defecto de 100 KB.
 app.use(express.json({ limit: '1mb' }));
+
+// La interfaz y la API comparten origen. Solo se expone el CSS de Bootstrap,
+// nunca el directorio completo de dependencias ni los archivos TypeScript.
+const projectRoot = path.resolve(__dirname, '..');
+app.use('/vendor/bootstrap', express.static(path.join(projectRoot, 'node_modules', 'bootstrap', 'dist', 'css')));
+app.use('/assets', express.static(path.join(projectRoot, 'dist', 'frontend')));
+app.use(express.static(path.join(projectRoot, 'public')));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 

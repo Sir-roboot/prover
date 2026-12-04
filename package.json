@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "dev": "tsc -p tsconfig.frontend.json && tsx watch src/server.ts",
+    "build": "tsc && tsc -p tsconfig.frontend.json",
+    "build:frontend": "tsc -p tsconfig.frontend.json",
     "start": "node dist/server.js",
-    "test": "tsc && node tests/run-tests.cjs && jest --config jest.config.cjs --runInBand",
+    "test": "tsc && tsc -p tsconfig.frontend.json && node tests/run-tests.cjs && jest --config jest.config.cjs --runInBand",
     "test:jest": "tsc && jest --config jest.config.cjs --runInBand",
     "evidence:cleanup": "tsx src/imports/evidenceCleanup.ts"
   },
@@ -14,6 +15,7 @@
     "@napi-rs/canvas": "^0.1.100",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/spa": "^1.0.0",
+    "bootstrap": "^5.3.9",
     "dotenv": "^16.6.1",
     "exceljs": "^4.4.0",
     "express": "^5.1.0",

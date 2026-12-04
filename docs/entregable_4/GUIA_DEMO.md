@@ -10,4 +10,4 @@ El estudiante graba y publica el video. Esta guía propone un recorrido de 60 a 
 
 Preparación sugerida: iniciar la réplica con `docker compose up -d`, iniciar la API según el README y crear previamente proveedores, productos, solicitud, ofertas y un borrador. Utilizar datos ficticios. El ejemplo `examples/verify-purchase-flow.cjs` documenta el recorrido completo, pero crea datos en la base a la que esté conectado el servidor: usar una base de demostración separada. Al terminar, detener MongoDB con `docker compose stop mongodb`.
 
-El proyecto no incluye interfaz final ni envío automático a proveedores: la demostración puede hacerse con un cliente HTTP y mostrando JSON.
+La interfaz web se abre en `http://localhost:3000/` con el servidor activo. También se puede usar un cliente HTTP para mostrar la petición y la respuesta JSON. El sistema no envía pedidos automáticamente a los proveedores.

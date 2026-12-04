@@ -1,6 +1,6 @@
 # PROVEr
 
-Backend para que una PYME registre proveedores, configure precios de venta, compare cotizaciones recibidas por diferentes canales y tome una decisión de compra. Proyecto integrador TDS, Otoño 2026: alcance de cierre para el entregable 4, con ejecución local.
+Aplicación local para que una PYME registre proveedores, configure precios de venta, compare cotizaciones recibidas por diferentes canales y tome una decisión de compra. Incluye una API y una interfaz web en HTML, CSS, Bootstrap y TypeScript sin frameworks de JavaScript.
 
 El reporte de la entrega 2 conserva la situación de publicación existente al 24 de noviembre de 2026. Para evaluar la versión final, consulta la rama y el commit indicados en el reporte de cierre y verifica que estén disponibles en el repositorio remoto.
 
@@ -14,7 +14,25 @@ Node.js 20.16+ (probado con 20.20), npm, MongoDB 7 **como replica set** (o Docke
 2. Copiar `.env.example` a `.env` y ajustar `MONGODB_URI` si hace falta (por defecto `mongodb://127.0.0.1:27017/prover?replicaSet=rs0`).
 3. Iniciar MongoDB como replica set: `docker compose up -d` (el servicio `mongodb-init` ejecuta `rs.initiate` una vez). Verifica con `docker compose logs mongodb-init` y `docker compose exec mongodb mongosh --quiet --eval "rs.status().ok"`. El puerto se publica por defecto solo en `127.0.0.1:27017`; el volumen existente `prover_mongodb` se conserva.
 4. `npm run dev`
-5. Probar `GET http://localhost:3000/api/health`.
+5. Abrir `http://localhost:3000/` para utilizar la interfaz, o probar `GET http://localhost:3000/api/health`.
+
+La interfaz usa el mismo servidor y origen que la API; Bootstrap se sirve desde la instalación local y no requiere CDN. `npm run build` compila tanto el backend como el TypeScript del navegador. `npm run dev` compila primero la interfaz e inicia el servidor en modo desarrollo. Si cambias archivos de `frontend/` mientras el servidor está activo, ejecuta `npm run build:frontend` para actualizar el JavaScript del navegador y recarga la página. También puedes usar `npm run build` y `npm start`.
+
+Si las dependencias ya están instaladas pero el comando `npm` no está disponible en la terminal, se puede compilar y ejecutar con Node directamente:
+
+```powershell
+node node_modules/typescript/bin/tsc
+node node_modules/typescript/bin/tsc -p tsconfig.frontend.json
+node dist/server.js
+```
+
+Para una instalación nueva se requiere npm, que normalmente se instala junto con Node.js.
+
+## Interfaz web
+
+Desde la interfaz se pueden registrar departamentos, productos y proveedores; crear solicitudes con varios productos; registrar ofertas manuales y sus descuentos por lote; comparar ofertas vigentes; repartir un producto entre proveedores; guardar un borrador, confirmar avisos de precio, cerrar y reabrir la solicitud y consultar pedidos e historial. La búsqueda de productos admite texto o una expresión regular opcional. Los pedidos se preparan para que el usuario contacte a los proveedores; no se envían automáticamente.
+
+La pantalla de importación permite subir archivos admitidos, inspeccionar el texto o las filas y confirmar manualmente las ofertas. En esta interfaz las filas se asocian a productos que ya pertenecen a la solicitud; las demás se omiten para capturarlas después. La API conserva sus capacidades adicionales de creación y asociación explícitas. Los archivos adjuntos se pueden subir o reemplazar desde cada oferta y descargar mediante el enlace correspondiente.
 
 Si usas un MongoDB instalado directamente, arráncalo con `--replSet rs0` e inicia el conjunto (`rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})`). `src/server.ts` comprueba al arrancar que haya replica set o mongos y falla con un mensaje claro si es standalone.
 
@@ -47,7 +65,7 @@ La evidencia E2 de integración (35 intercambios HTTP reales, JSON completo y ca
 
 ## Importación asistida (borrador editable)
 
-`POST /api/imports/inspect` recibe `multipart/form-data` con `file` (5 MB). Antes de procesarlo, el servidor captura la fecha real de carga con su propio reloj, crea una revisión con un token aleatorio y guarda solo el hash del token. La respuesta incluye `revisionId`, `uploadedAt`, `extraction`, `draft` editable como JSON y `evidence` con el archivo original conservado (nombre seguro, tamaño y SHA-256). Inspeccionar no crea ofertas ni productos: registra la revisión y conserva el archivo para auditoría. `POST /api/imports/confirm` recibe `revisionId`, `requestId`, `confirmedByHuman`, las filas revisadas y, opcionalmente, `evidence`; cada producto incluido requiere `requestedQuantity` explícita y única, y las cantidades ofrecidas por distintos proveedores no se suman. Recupera la fecha almacenada, valida todo y guarda las ofertas reales en MongoDB de forma atómica, asociando la evidencia en la misma transacción. Un producto nuevo solo se crea con `create: true`; un producto existente fuera de la solicitud solo se asocia con `associateToRequest: true`. Rechaza `confirmedUploadedAt`/`uploadedAt` enviados por el navegador. `GET /api/imports/capabilities` informa formatos, retención de evidencia y disponibilidad de OCR, y `POST /api/imports/ocr-check` ejecuta una autoprueba real de OCR. Esta entrega es solo de backend: no incluye página de revisión ni enlaces de navegación; el `draft` JSON se editará y enviará desde un frontend posterior.
+`POST /api/imports/inspect` recibe `multipart/form-data` con `file` (5 MB). Antes de procesarlo, el servidor captura la fecha real de carga con su propio reloj, crea una revisión con un token aleatorio y guarda solo el hash del token. La respuesta incluye `revisionId`, `uploadedAt`, `extraction`, `draft` editable como JSON y `evidence` con el archivo original conservado (nombre seguro, tamaño y SHA-256). Inspeccionar no crea ofertas ni productos: registra la revisión y conserva el archivo para auditoría. `POST /api/imports/confirm` recibe `revisionId`, `requestId`, `confirmedByHuman`, las filas revisadas y, opcionalmente, `evidence`; cada producto incluido requiere `requestedQuantity` explícita y única, y las cantidades ofrecidas por distintos proveedores no se suman. Recupera la fecha almacenada, valida todo y guarda las ofertas reales en MongoDB de forma atómica, asociando la evidencia en la misma transacción. Un producto nuevo solo se crea con `create: true`; un producto existente fuera de la solicitud solo se asocia con `associateToRequest: true`. Rechaza `confirmedUploadedAt`/`uploadedAt` enviados por el navegador. `GET /api/imports/capabilities` informa formatos, retención de evidencia y disponibilidad de OCR, y `POST /api/imports/ocr-check` ejecuta una autoprueba real de OCR. La interfaz web permite revisar y confirmar filas de productos ya presentes en la solicitud.
 
 Formatos: CSV, XLSX (primera hoja), PDF con capa de texto, PDF escaneado e imágenes JPG/PNG. El OCR es local con tesseract.js (español e inglés) y solo se aplica a imágenes y PDF sin texto. Toda extracción exige revisión humana. El JSON editable permite asociar proveedores, productos y departamentos existentes; los productos nuevos solo se crean si la fila confirma `create: true` y aporta nombre, unidad y departamento existente. Si no se marca, la fila se omite con su motivo. No se inventan precios ni departamentos.
 
